@@ -4,8 +4,9 @@
 - Date: 2026-11-13
 - Code: config `packages/config/src/schema.ts` (`MCP_CALLER_IDENTITY`), `connectors.ts` (`mcpCallerIdentity`);
   engine `packages/engine/src/connectors/mcp.ts` (`callerStatement`, `CALLER_META_KEY`, `McpSession.callTool`'s
-  `meta`), `crypto.ts` (`signJwtHs256`); server `apps/server/src/engine.ts`; tests
-  `packages/engine/test/mcp-caller-identity.test.ts`, `packages/config/src/index.test.ts`
+  `meta`), `crypto.ts` (`signJwtHs256`, `signJwtEs256`, `mcpCallerKey`); server `apps/server/src/engine.ts`,
+  `jwks.ts`; tests `packages/engine/test/mcp-caller-identity.test.ts`, `packages/config/src/index.test.ts`,
+  `apps/server/test/jwks.test.ts`
 
 ## Context
 
@@ -109,3 +110,43 @@ are the run's own, as the server process holds them.
 A server that hands out private text should check them like the rest: a missing `brain` is a caller it knows nothing
 about, a program on a computer keeps what it reads and has tools of its own that the instance never sees, and a
 provider is a company the text would be sent to. An instance from before this addendum sends none of the four.
+
+## Addendum (2026-11-30): a key pair for a server that holds no secret, and a statement bound to its call
+
+§6 kept statements a third party could check for a server that needs them. One does: a gateway in front of tools,
+run apart from the instance, that must check every call with a public key and must know the statement was made for
+exactly the call it came with. Two changes, both in standard formats:
+
+1. **`host=es256` lists a host whose statements the instance signs with its own key.** In `MCP_CALLER_IDENTITY` a
+   host's value may be the literal `es256` instead of a secret (no secret is that short, so the two never meet).
+   Such a host gets the same statement, signed ES256 (RFC 7518 §3.4: P-256 and SHA-256, the signature R and S as 64
+   bytes), with the header `{"alg":"ES256","typ":"JWT","kid":<kid>}`. The key is the instance's own: a P-256 private
+   key derived from `AGENTES_SECRET` like the instance's other keys (purpose `mcp-caller-key`, reduced into the
+   curve's range), built in the process and never stored or sent. A new `AGENTES_SECRET` is a new key; a server
+   that checks with the old one refuses the calls until it fetches the new one. `kid` is the key's RFC 7638
+   thumbprint. Hosts with a secret keep HS256; one list can hold both.
+
+2. **Every statement, in both modes, names its call.** Two claims join the table of §2:
+
+   | Claim | What it is |
+   | --- | --- |
+   | `tool` | The tool's name exactly as the request's `params.name` has it |
+   | `args` | base64url (no padding) SHA-256 of the RFC 8785 (JCS) form of the request's `params.arguments` as sent (`{}` for none) |
+
+   `args` is taken of the arguments the request carries, after they are made JSON, so a server computes it from
+   what it received and gets the same digest. A statement copied onto another call within its 60 seconds names the
+   wrong tool or the wrong arguments.
+
+3. **The public half is served.** `GET /.well-known/jwks.json` answers, with no sign-in, a JWK Set (RFC 7517 §5)
+   with the one key: `kty`, `crv`, `x`, `y`, `kid`, `alg: "ES256"`, `use: "sig"`, never `d`. It is served whatever
+   the list holds: the key exists either way, its public half is no secret, and a route that comes and goes with a
+   setting is one more thing to get wrong. It is cached for an hour, like the OAuth discovery documents.
+
+4. **What a verifier checks.** The algorithm pinned to ES256 (never what the header asks for); the `kid` among the
+   keys of the instance's JWKS, fetched again when it meets one it doesn't know; then as §7: `aud` its own host,
+   `iss` the instance it expects, `exp` not passed and `iat` not in the future, with little slack for clocks, a
+   `jti` it hasn't seen within the statement's life; and `tool` and `args` equal to the name and the digest of the
+   arguments of the call it holds. A server with a secret should check `tool` and `args` too.
+
+The instance sends the two claims to every listed host from this addendum on; a server that ignores them is
+unchanged.

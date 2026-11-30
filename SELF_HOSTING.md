@@ -1069,6 +1069,8 @@ carries, in the request's `params._meta["chat.agentes/caller"]`, a JWT signed wi
 | `iss` | This instance: the origin of `PUBLIC_URL` |
 | `aud` | The server's host |
 | `org`, `agent`, `conn` | The ids of the workspace, the agent and the connection |
+| `tool` | The tool's name, as the request's `params.name` has it |
+| `args` | base64url SHA-256 of the request's `params.arguments` in RFC 8785 (JCS) form: the statement is good for this call alone |
 | `run` | The run's id (absent for the rare call made outside a run) |
 | `user` | The id of the person the run acts for; absent when nobody is behind it, as in a routine's run |
 | `brain` | What thinks for the run: `model` for a model this server calls, else the kind of the program on a computer (`claude_code`, `codex`, …) |
@@ -1081,8 +1083,13 @@ your instance, that `exp` hasn't passed and that this `jti` wasn't used before; 
 and `agent` you expect. Refuse a call with a tool error, not HTTP 401, which marks the connection as
 needing to be reconnected. Listing the tools carries no statement, since no agent is calling yet, so keep
 the tools' names and descriptions free of anything private. A host that isn't listed gets nothing, and
-neither does a server over http or on a port other than 443. [ADR 0181](docs/adr/0181-mcp-caller-identity.md)
-has the rest.
+neither does a server over http or on a port other than 443.
+
+A server that should check the statement with a public key instead (a gateway that holds no secret of
+yours) is listed as `host=es256`: its statements are signed ES256 with this instance's own P-256 key,
+whose public half is at `{PUBLIC_URL}/.well-known/jwks.json`, found there by the header's `kid`. The key
+is derived from `AGENTES_SECRET`: a new `AGENTES_SECRET` is a new key, which such a server finds when it
+fetches the JWKS again. [ADR 0181](docs/adr/0181-mcp-caller-identity.md) has the rest.
 
 **A listed server can mark an answer as confidential (optional).** When a tool of such a server answers
 with somebody's private text (a secret, a person's record), it can add

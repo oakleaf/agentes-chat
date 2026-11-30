@@ -34,7 +34,7 @@ export function composioAuthConfigs(config: Pick<Config, "COMPOSIO_AUTH_CONFIGS"
   );
 }
 
-/** `MCP_CALLER_IDENTITY` by host: the secret each listed MCP server checks the caller's statement with. */
+/** `MCP_CALLER_IDENTITY` by host: the secret each listed MCP server checks the caller's statement with, or `es256`. */
 export function mcpCallerIdentity(config: Pick<Config, "MCP_CALLER_IDENTITY">): Map<string, string> {
   return new Map(
     (config.MCP_CALLER_IDENTITY ?? "")

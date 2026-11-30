@@ -1,15 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, createPublicKey, verify } from "node:crypto";
 import { eq, schema } from "@agenteschat/db";
 import {
   CALLER_META_KEY,
   type ConnectorDeps,
+  canonicalJson,
   connectCustomServer,
   createApiKeyConnection,
   createConnectorToolSource,
   createToolGateway,
   decideApproval,
   drainOutbox,
+  mcpCallerKey,
   postPersonMessage,
   saveCustomTools,
 } from "../src";
@@ -29,6 +31,9 @@ const SERVER = "https://tools.example.com/mcp";
 const SECRET = "test-secret-".padEnd(32, "x");
 const NOW = new Date("2026-03-04T05:06:07Z");
 const INPUT = { owner: "acme", repo: "app", pullNumber: 42 };
+/** base64url SHA-256 of a text: what the `args` claim is of the arguments' RFC 8785 form. */
+const digestOf = (text: string) => createHash("sha256").update(text).digest("base64url");
+const INPUT_DIGEST = digestOf('{"owner":"acme","pullNumber":42,"repo":"app"}');
 
 type FakeMcp = ReturnType<typeof fakeGithubMcp>;
 
@@ -130,6 +135,8 @@ test("a listed host: each tool call carries a statement signed with its secret t
     agent: f.agent.id,
     run: ctx.runId,
     conn,
+    tool: "pull_request_read",
+    args: INPUT_DIGEST,
     user: f.owner.id,
     channel: f.general.id,
     thread: ctx.threadRootId,
@@ -138,6 +145,9 @@ test("a listed host: each tool call carries a statement signed with its secret t
     jti: expect.stringMatching(/^[0-9a-f-]{36}$/),
   });
   expect(second?.claims.jti).not.toBe(first?.claims.jti);
+  // `args` is of the arguments exactly as they went over the wire.
+  const sent = toolCalls(mcp)[0]?.params?.arguments;
+  expect(first?.claims.args).toBe(digestOf(canonicalJson(JSON.parse(JSON.stringify(sent)))));
   expect(verified(statements[0], "other-secret-".padEnd(32, "x"))).toBeNull();
 
   const others = mcp.requests.filter((r) => r.method !== "tools/call");
@@ -287,4 +297,87 @@ test("nothing for a host that isn't listed, a listed one on another port or over
     await f.db.update(schema.connectorConnections).set({ serverUrl }).where(eq(schema.connectorConnections.id, conn));
     expect(await statementWith(["tools.example.com"])).toEqual([undefined]);
   }
+});
+
+test("a host listed as es256: the statement is signed ES256 with the instance's own key, which its public JWK checks", async () => {
+  f = await setup();
+  const mcp = fakeGithubMcp();
+  const deps = depsOf(f, mcp);
+  const conn = await connectTools(f, deps);
+  const key = mcpCallerKey("m".repeat(48));
+  const source = createConnectorToolSource({
+    ...deps,
+    now: () => NOW,
+    callerIdentity: new Map([["tools.example.com", "es256"]]),
+    callerKey: key,
+  });
+  const ctx = await runContext(f);
+  const tool = (await source.tools(ctx)).find((t) => t.name === "tools_pull_request_read");
+  await tool?.execute(INPUT, ctx);
+  const statement = statementOf(toolCalls(mcp)[0] as FakeMcp["requests"][number]);
+  const [header = "", payload = "", signature = ""] = String(statement).split(".");
+  const json = (part: string) => JSON.parse(Buffer.from(part, "base64url").toString()) as Record<string, unknown>;
+
+  // RFC 7638: the thumbprint of the required members, in order, with no whitespace.
+  const { x, y } = key.publicJwk;
+  const kid = digestOf(`{"crv":"P-256","kty":"EC","x":"${x}","y":"${y}"}`);
+  expect(json(header)).toEqual({ alg: "ES256", typ: "JWT", kid });
+  expect(key.publicJwk).toEqual({ kty: "EC", crv: "P-256", x, y, kid, alg: "ES256", use: "sig" });
+  expect(Buffer.from(signature, "base64url")).toHaveLength(64);
+  const publicKey = createPublicKey({ key: key.publicJwk, format: "jwk" });
+  const check = (signed: string) =>
+    verify(
+      "sha256",
+      Buffer.from(signed),
+      { key: publicKey, dsaEncoding: "ieee-p1363" },
+      Buffer.from(signature, "base64url"),
+    );
+  expect(check(`${header}.${payload}`)).toBe(true);
+  expect(check(`${header}.${payload}x`)).toBe(false);
+  expect(json(payload)).toMatchObject({
+    iss: "https://chat.example.com",
+    aud: "tools.example.com",
+    org: f.org.id,
+    agent: f.agent.id,
+    run: ctx.runId,
+    conn,
+    tool: "pull_request_read",
+    args: INPUT_DIGEST,
+    exp: NOW.getTime() / 1000 + 60,
+  });
+
+  // Nested arguments, names out of order, text beyond ASCII, numbers: `args` is of their RFC 8785 form as sent.
+  await tool?.execute({ z: { b: [3, { y: "é", x: -0 }], a: 1.5e-7 }, a: "日本", m: null, u: undefined }, ctx);
+  const nested = statementOf(toolCalls(mcp)[1] as FakeMcp["requests"][number]);
+  expect(json(String(nested).split(".")[1] ?? "").args).toBe(
+    digestOf('{"a":"日本","m":null,"z":{"a":1.5e-7,"b":[3,{"x":0,"y":"é"}]}}'),
+  );
+
+  // The key is AGENTES_SECRET's: the same secret, the same key; a new one, a new key.
+  expect(mcpCallerKey("m".repeat(48)).publicJwk).toEqual(key.publicJwk);
+  expect(mcpCallerKey("n".repeat(48)).publicJwk.kid).not.toBe(kid);
+});
+
+test("args is of RFC 8785's form: the RFC's own vectors", () => {
+  // RFC 8785 §3.2.2 and appendix: numbers as ECMAScript writes them, strings with only the escapes JSON needs.
+  const rfc = String.raw`{"numbers": [333333333.33333329, 1E30, 4.50, 2e-3, 0.000000000000000000000000001],
+    "string": "\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/", "literals": [null, true, false]}`;
+  expect(canonicalJson(JSON.parse(rfc))).toBe(
+    // Only ASCII in a raw template: Bun's transpiler writes any other character there as an escape.
+    `{"literals":[null,true,false],"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],"string":"€$${String.raw`\u000f\nA'B\"\\\\\"/"}`}`,
+  );
+  // RFC 8785 §3.2.3: names sorted by their UTF-16 code units.
+  const sorting = JSON.parse(String.raw`{"\u20ac": "Euro Sign", "\r": "Carriage Return",
+    "\ufb33": "Hebrew Letter Dalet With Dagesh", "1": "One", "\ud83d\ude00": "Emoji: Grinning Face",
+    "\u0080": "Control", "\u00f6": "Latin Small Letter O With Diaeresis"}`);
+  // Read the values off the text: an object parsed again would put the integer-like name "1" first.
+  expect([...canonicalJson(sorting).matchAll(/:"([^"]*)"/g)].map((m) => m[1])).toEqual([
+    "Carriage Return",
+    "One",
+    "Control",
+    "Latin Small Letter O With Diaeresis",
+    "Euro Sign",
+    "Emoji: Grinning Face",
+    "Hebrew Letter Dalet With Dagesh",
+  ]);
 });

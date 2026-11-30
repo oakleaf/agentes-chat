@@ -22,6 +22,7 @@ import { compressJson } from "./http/compress";
 import { errorPages, isPageRequest } from "./http/error-page";
 import { apiError, domainErrorResponse, routeOf, validationHook } from "./http/errors";
 import { isLoopbackHost } from "./http/native-hosts";
+import { registerJwks } from "./jwks";
 import { busyResponse } from "./load-shed";
 import { createLogger, type Logger, loggedPath } from "./logger";
 import { ownHosts } from "./operator/hosts";
@@ -157,6 +158,7 @@ export interface AppOptions {
  * - `/api/v1/*`           public: integration apps' API, `agi_` bearer tokens only (ADR 0251)
  * - `/api/push-relay/v1/*` other installations' phone pushes, server to server (only with PUSH_RELAY_SERVE, ADR 0152)
  * - `/mcp`                AI apps' MCP endpoint, bearer tokens only (ADR 0119); `/.well-known/oauth-*` its discovery
+ * - `/.well-known/jwks.json` public: the key MCP caller statements to an `es256` host are signed with (ADR 0181)
  * - `/api/ws`             WebSocket (real-time)
  * - `/api/live`           WebSocket: one live file, a spreadsheet, presentation or canvas (ADR 0196)
  * - `/api/openapi.json`   OpenAPI 3.1 document; `/api/reference` interactive docs
@@ -431,6 +433,7 @@ export function createApp(options: AppOptions) {
   if (options.services) {
     registerConnectScripts(app, { log, ...options.services });
     registerAppLinks(app, options.services.config);
+    registerJwks(app, options.services.config);
     registerAppsRoot(app, { log, ...options.services }, { version, fetchDocument: options.appsFetchDocument });
   }
   app.notFound((c) =>

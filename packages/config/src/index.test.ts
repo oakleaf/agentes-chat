@@ -245,7 +245,7 @@ describe("loadConfig", () => {
     );
   });
 
-  test("MCP_CALLER_IDENTITY: host=secret pairs, a bare lower-case host and a long secret, each host once, never shown", () => {
+  test("MCP_CALLER_IDENTITY: host=secret pairs, a bare lower-case host and a long secret or es256, each host once, never shown", () => {
     const secret = "s".repeat(32);
     const padded = `${"p".repeat(30)}==`;
     expect(loadConfig(valid).MCP_CALLER_IDENTITY).toBeUndefined();
@@ -256,6 +256,12 @@ describe("loadConfig", () => {
       ["mcp.example.org", padded],
     ]);
     expect(redactConfig(two).MCP_CALLER_IDENTITY).toBe("********");
+    // `es256`: the instance's own key signs, beside hosts with a secret.
+    const keyed = loadConfig({ ...valid, MCP_CALLER_IDENTITY: `gate.example.com=es256,tools.example.com=${secret}` });
+    expect([...mcpCallerIdentity(keyed)]).toEqual([
+      ["gate.example.com", "es256"],
+      ["tools.example.com", secret],
+    ]);
     for (const malformed of [
       `tools.example.com=${"s".repeat(31)}`,
       `Tools.example.com=${secret}`,
@@ -265,6 +271,9 @@ describe("loadConfig", () => {
       `tools.example.com.=${secret}`,
       `tools.example.com=${secret}, mcp.example.org=${secret}`,
       `tools.example.com=${secret},`,
+      "tools.example.com=ES256",
+      "tools.example.com=es256x",
+      "tools.example.com=hs256",
       "tools.example.com",
       secret,
     ]) {
@@ -275,6 +284,9 @@ describe("loadConfig", () => {
     const twice = () =>
       loadConfig({ ...valid, MCP_CALLER_IDENTITY: `tools.example.com=${secret},tools.example.com=${padded}` });
     expect(twice).toThrow(/MCP_CALLER_IDENTITY: names a host more than once/);
+    expect(() =>
+      loadConfig({ ...valid, MCP_CALLER_IDENTITY: `tools.example.com=es256,tools.example.com=${secret}` }),
+    ).toThrow(/MCP_CALLER_IDENTITY: names a host more than once/);
     // A refusal names the setting, never what it holds.
     try {
       twice();

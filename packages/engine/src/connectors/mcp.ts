@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type ComposioClient, composioFile, FileTooLargeError } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
@@ -11,7 +12,7 @@ import { runAuthorityById } from "../authority";
 import { MODEL_IMAGE_BYTES, sniffModelImage } from "../avatars";
 import { CONFIDENTIAL_META_KEY } from "../confidential";
 import { connectorKeyOf } from "../connector-usage";
-import { signJwtHs256 } from "../crypto";
+import { type CallerKey, signJwtEs256, signJwtHs256 } from "../crypto";
 import { cutText, formatBytes } from "../format";
 import { type GitHubAppAccess, githubCallAuth, githubListingHeaders } from "../git/github-call";
 import { githubItemOfCall, recordGitHubItem } from "../git/github-events";
@@ -21,6 +22,7 @@ import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-gu
 import { replyThreadOf } from "../runs";
 import { maskValues } from "../tool-detail";
 import { MAX_RESULT_CHARS } from "../tools/gateway";
+import { canonicalJson } from "../tools/json-schema";
 import type { ToolContext, ToolDefinition, ToolSource } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
 import { CONNECTOR_CATALOG, type ConnectorTool, connectorScope, fillTitle } from "./catalog";
@@ -382,6 +384,19 @@ const STALE_MAX_MS = 10 * LIST_TTL_MS;
 /** Where a tool call's signed caller statement goes in the request's `params._meta` (ADR 0181). */
 export const CALLER_META_KEY = "chat.agentes/caller";
 const CALLER_STATEMENT_SECONDS = 60;
+/** What `MCP_CALLER_IDENTITY` holds for a host whose statements the instance signs with its own key (ADR 0181). */
+const CALLER_KEY_PAIR = "es256";
+
+/**
+ * A statement's `args` (ADR 0181): base64url SHA-256 of the arguments as they go on the wire (JSON), in RFC 8785's
+ * form. Of a JSON value, `canonicalJson` is that form: members sorted by their names' UTF-16 code units, strings and
+ * numbers as `JSON.stringify` writes them.
+ */
+function argumentsDigest(args: Record<string, unknown>): string {
+  return createHash("sha256")
+    .update(canonicalJson(JSON.parse(JSON.stringify(args))))
+    .digest("base64url");
+}
 
 /** Read before Composio's own words in its executor's description: what asks a person and what doesn't. */
 const EXECUTOR_NOTE =
@@ -406,6 +421,8 @@ export function createConnectorToolSource(
     githubApp?: GitHubAppAccess;
     /** `MCP_CALLER_IDENTITY`, secret by host: a server by address there is told who calls its tools (ADR 0181). */
     callerIdentity?: ReadonlyMap<string, string>;
+    /** The instance's own key, for a host listed as `es256` (ADR 0181's addendum of 2026-11-30). */
+    callerKey?: CallerKey;
   },
 ): ToolSource {
   const connect = deps.connect ?? connectOverHttp;
@@ -570,12 +587,18 @@ export function createConnectorToolSource(
   /**
    * What a tool call to a listed host carries in `params._meta` (ADR 0181): a JWT signed with that host's secret that
    * says which workspace, agent, run and connection is calling, the person the run acts for, what thinks for the run
-   * and the conversation it answers in. Nothing for any other host, nor over http, where anyone on the way could read
-   * it and send it again within its life.
+   * and the conversation it answers in, bound to exactly this call: the tool's name and a digest of the arguments as
+   * sent. A host listed as `es256` gets it signed with the instance's own key instead, which anyone may check. Nothing
+   * for any other host, nor over http, where anyone on the way could read it and send it again within its life.
    */
-  async function callerStatement(connection: ConnectorConnection, ctx: ToolContext) {
+  async function callerStatement(
+    connection: ConnectorConnection,
+    ctx: ToolContext,
+    tool: string,
+    args: Record<string, unknown>,
+  ) {
     const secret = listedSecret(connection);
-    if (!secret) return undefined;
+    if (!secret || (secret === CALLER_KEY_PAIR && !deps.callerKey)) return undefined;
     const url = new URL(connection.serverUrl);
     // Who the audit log's `tool.call` row says is behind the run; a call with no run has nobody.
     const user = ctx.runId ? (await runAuthorityById(ctx.db, ctx.orgId, ctx.runId)).personId : null;
@@ -589,6 +612,8 @@ export function createConnectorToolSource(
       agent: ctx.agentId,
       ...(ctx.runId ? { run: ctx.runId } : {}),
       conn: connection.id,
+      tool,
+      args: argumentsDigest(args),
       ...(user ? { user } : {}),
       ...(brain ? { brain } : {}),
       ...(provider ? { provider } : {}),
@@ -598,7 +623,11 @@ export function createConnectorToolSource(
       exp: iat + CALLER_STATEMENT_SECONDS,
       jti: crypto.randomUUID(),
     };
-    return { [CALLER_META_KEY]: signJwtHs256(claims, secret) };
+    const statement =
+      secret === CALLER_KEY_PAIR && deps.callerKey
+        ? signJwtEs256(claims, deps.callerKey)
+        : signJwtHs256(claims, secret);
+    return { [CALLER_META_KEY]: statement };
   }
 
   /** Which of a connection's tools are watched for changes (ADR 0117): not Composio's (pinned by toolkit version), not ours. */
@@ -692,8 +721,6 @@ export function createConnectorToolSource(
           };
         },
         execute: async (input, ctx) => {
-          // Never through Composio: no server at its address ever reads a request of ours.
-          const meta = composio ? undefined : await callerStatement(connection, ctx);
           let args = input;
           if (composio && deps.composio) {
             const client = deps.composio.client;
@@ -717,6 +744,8 @@ export function createConnectorToolSource(
               };
             args = prepared;
           }
+          // Never through Composio: no server at its address ever reads a request of ours.
+          const meta = composio ? undefined : await callerStatement(connection, ctx, tool.name, args);
           let result: McpCallResult;
           try {
             result = await withSession(connection, (s) => s.callTool(tool.name, args, meta));

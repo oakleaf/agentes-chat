@@ -125,6 +125,7 @@ import {
   locksTurn,
   type MailDeps,
   type McpConnect,
+  mcpCallerKey,
   messageRouter,
   missionTurnPermissions,
   noteWakeIntent,
@@ -569,6 +570,7 @@ export function buildEngine(o: EngineOptions) {
         judge: context.judge,
         githubApp: githubAppAccess,
         callerIdentity: mcpCallerIdentity(config),
+        callerKey: mcpCallerKey(config.AGENTES_SECRET),
       }),
       // Connectors of our own (ADR 0170): no MCP server, every tool served here.
       createNativeConnectorToolSource({

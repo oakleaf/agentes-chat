@@ -1,10 +1,14 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createECDH,
   createHash,
   createHmac,
+  createPrivateKey,
   hkdfSync,
+  type KeyObject,
   randomBytes,
+  sign,
   timingSafeEqual,
 } from "node:crypto";
 import type { KeyWrapper } from "@agenteschat/adapters";
@@ -26,7 +30,8 @@ export type KeyPurpose =
   | "human-pass"
   | "github-app-manifest"
   | "operator-input-digest"
-  | "connector-media";
+  | "connector-media"
+  | "mcp-caller-key";
 
 function deriveKey(masterSecret: string, purpose: KeyPurpose): Buffer {
   return Buffer.from(hkdfSync("sha256", masterSecret, "agentes.chat", `agentes.chat/${purpose}/v1`, 32));
@@ -179,6 +184,56 @@ export function signJwtHs256(claims: Record<string, unknown>, secret: string): s
   const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const signed = `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}`;
   return `${signed}.${createHmac("sha256", secret).update(signed).digest("base64url")}`;
+}
+
+/** The order of P-256's base point (SEC 2, §2.4.2): a private key is a number from 1 to one less than it. */
+const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+
+/** The public half of the caller key as a JWK (RFC 7517, 7518 §6.2.1): never `d`. */
+export interface CallerPublicJwk {
+  kty: "EC";
+  crv: "P-256";
+  x: string;
+  y: string;
+  kid: string;
+  alg: "ES256";
+  use: "sig";
+}
+
+export interface CallerKey {
+  privateKey: KeyObject;
+  publicJwk: CallerPublicJwk;
+}
+
+/**
+ * The instance's own P-256 key for caller statements a third party checks (ADR 0181, addendum of 2026-11-30): derived
+ * from AGENTES_SECRET like every other key here, so it never leaves the process, and a new AGENTES_SECRET is a new
+ * key. `kid` is its RFC 7638 thumbprint.
+ */
+export function mcpCallerKey(masterSecret: string): CallerKey {
+  const seed = BigInt(`0x${deriveKey(masterSecret, "mcp-caller-key").toString("hex")}`);
+  const d = Buffer.from(((seed % (P256_ORDER - 1n)) + 1n).toString(16).padStart(64, "0"), "hex");
+  const ecdh = createECDH("prime256v1");
+  ecdh.setPrivateKey(d);
+  const point = ecdh.getPublicKey(); // uncompressed: 0x04, x, y
+  const x = point.subarray(1, 33).toString("base64url");
+  const y = point.subarray(33).toString("base64url");
+  // RFC 7638 §3.2: the required members only, in lexicographic order, with no whitespace.
+  const kid = createHash("sha256")
+    .update(JSON.stringify({ crv: "P-256", kty: "EC", x, y }))
+    .digest("base64url");
+  return {
+    privateKey: createPrivateKey({ key: { kty: "EC", crv: "P-256", x, y, d: d.toString("base64url") }, format: "jwk" }),
+    publicJwk: { kty: "EC", crv: "P-256", x, y, kid, alg: "ES256", use: "sig" },
+  };
+}
+
+/** A compact JWS (RFC 7515) of `claims` as a JWT, signed ES256 (RFC 7518 §3.4: the signature is R and S, 64 bytes). */
+export function signJwtEs256(claims: Record<string, unknown>, key: CallerKey): string {
+  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const signed = `${part({ alg: "ES256", typ: "JWT", kid: key.publicJwk.kid })}.${part(claims)}`;
+  const signature = sign("sha256", Buffer.from(signed), { key: key.privateKey, dsaEncoding: "ieee-p1363" });
+  return `${signed}.${signature.toString("base64url")}`;
 }
 
 /** URL-safe random token, e.g. for invitation links. */
