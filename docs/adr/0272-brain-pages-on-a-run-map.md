@@ -32,15 +32,22 @@ the agent's answer would show a person what the agent may read, not what they ma
    `<target>___<brain>__get_page`), the newest first. Never the agent's connection nor the team's: what shows is what
    the person may read themselves.
    - Their own connection to the same server (`serverKey`) answers for the brain: the passage is read
-     (`around_chunk_id`), or the page itself when the page changed since the search.
-   - Another server's brain of that name is the same brain only when it holds that passage on that page: GBrain
-     refuses a `get_page` around a chunk the page does not hold. A brain's name alone proves nothing (every person's
-     own brain is called `brain`), so without a passage only the same server is asked. This is what lets a search an
-     agent made through its own gateway, which no person signs in to, open with the person's own sign-in to the
-     brain's door.
-   - No such connection answers `no_connection`; their sign-in not reaching it, or no brain of theirs holding the
-     passage, `not_readable`. The read is the person's own, outside any run, so it is not a run's tool call and has no
+     (`around_chunk_id`) on each of its targets that names the brain, or, when the page changed since the search and
+     only one target can be meant, the page itself.
+   - Another server is asked only where this workspace's own connections (a team's or an agent's) reach the brain, so
+     a page's name never goes to a server of the person's that has nothing to do with the workspace. There its brain of
+     that name counts only when it answers with the passage (a `window`): GBrain refuses a chunk the page does not
+     hold, and a server that ignores the argument and sends a whole page proves nothing. A brain's name alone proves
+     nothing (every person's own brain is called `brain`), so without a passage only the same server is asked. This is
+     what lets a search an agent made through its own gateway, which no person signs in to, open with the person's
+     own sign-in to the brain's door. A connection that fails is passed over for the next.
+   - Limits: a chunk id is a brain database's own number, so two unrelated brains could hold the same one on a page of
+     the same name; the workspace's door rule narrows that to brains the workspace reaches. A page re-chunked since the
+     search no longer holds the passage on another server, and answers `no_connection` there.
+   - No connection of theirs reaching the brain answers `no_connection`; their sign-in to it not reaching the page,
+     `not_readable`. The read is the person's own, outside any run, so it is not a run's tool call and has no
      approval. What shows is the passage around the match (or the page's text), never stored here.
+
 4. **The step names its call's place in the run's trace** (`trace: { traceId, spanId }`) only when the call carried
    the run's `traceparent` (`traced`): a catalog or Composio call never did. An approved call's step names it too.
 5. **The map** is a panel over the page from "Map" on a run's last reply, for people who see agents' work: its agent,

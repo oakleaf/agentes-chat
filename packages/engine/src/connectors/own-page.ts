@@ -26,10 +26,12 @@ export type OwnPage =
  * if they may read it themselves. One read tool, the brain's `get_page` (`<brain>__get_page`, or behind a gateway's
  * target `<target>___<brain>__get_page`), on a working connection that lists it, the newest first.
  *
- * Their own connection to the server the search went to (`serverId`, by `serverKey`) answers for the brain. Another
- * server's brain of the same name is the same brain only when it holds the passage the search matched: it is read
- * around that passage (`around_chunk_id`), and a brain that has no such passage on that page refuses (a brain's name
- * alone is no proof: every person's own brain is called `brain`). Without a passage only the same server is asked.
+ * Their own connection to the server the search went to (`serverId`, by `serverKey`) answers for the brain: the
+ * passage the search matched (`around_chunk_id`), or the page itself when it changed since and one target is meant.
+ * Another server is asked only when this workspace's own connections reach the brain there (`doorsOf`), and its brain
+ * of the same name counts only when it answers with that passage (a `window`): a brain without that passage on that
+ * page refuses, and one that ignores the argument proves nothing (every person's own brain is called `brain`).
+ * Without a passage only the same server is asked. A connection that fails is passed over for the next.
  */
 export async function readOwnPage(
   deps: CustomDeps,
@@ -83,21 +85,65 @@ export async function readOwnPage(
       throw error;
     }
   };
-  const same = rows.find((r) => key !== null && serverKey(r.connection.serverUrl) === key);
-  if (same) {
-    // The same server: the passage first; a page edited since the search no longer has it, the page itself then.
-    let answer = around ? await call(same, around) : null;
-    if (!answer || answer.isError) answer = await call(same, page);
+  /** The passage read around the search's match, or null: refused, failed, or a whole page (no proof it holds it). */
+  const passage = async (row: (typeof rows)[number]) => {
+    if (!around) return null;
+    const answer = await call(row, around).catch(() => null);
+    return answer && !answer.isError && hasWindow(answer.content) ? answer : null;
+  };
+  const same = rows.filter((r) => key !== null && serverKey(r.connection.serverUrl) === key);
+  if (same.length > 0) {
+    for (const row of same) {
+      const answer = await passage(row);
+      if (answer) return shown(answer.content, input.slug, row.connection);
+    }
+    // A page edited since the search no longer has the passage: the page itself, where only one target can be meant.
+    const [only] = same;
+    if (same.length > 1 || !only) return { found: false, reason: "not_readable" };
+    const answer = await call(only, page);
     return answer.isError
       ? { found: false, reason: "not_readable" }
-      : shown(answer.content, input.slug, same.connection);
+      : shown(answer.content, input.slug, only.connection);
   }
-  if (!around || rows.length === 0) return { found: false, reason: "no_connection" };
-  for (const row of rows) {
-    const answer = await call(row, around);
-    if (!answer.isError) return shown(answer.content, input.slug, row.connection);
+  // Another server only when this workspace itself reaches the brain there (its door), never any server of the
+  // person's: the page's name goes only where the brain may be.
+  const doors = await doorsOf(deps, orgId, input.brain);
+  for (const row of rows.filter((r) => doors.has(serverKey(r.connection.serverUrl)))) {
+    const answer = await passage(row);
+    if (answer) return shown(answer.content, input.slug, row.connection);
   }
-  return { found: false, reason: "not_readable" };
+  return { found: false, reason: "no_connection" };
+}
+
+/** The servers this workspace's own connections (a team's or an agent's, not a person's) reach the brain on. */
+async function doorsOf(deps: CustomDeps, orgId: string, brain: string): Promise<Set<string>> {
+  const names = [`${brain}__get_page`, `${brain}__search`];
+  const rows = await deps.db
+    .select({ serverUrl: connectorConnections.serverUrl })
+    .from(connectorConnections)
+    .innerJoin(customTools, eq(customTools.connectionId, connectorConnections.id))
+    .where(
+      and(
+        eq(connectorConnections.orgId, orgId),
+        isNull(connectorConnections.ownerUserId),
+        isNull(connectorConnections.revokedAt),
+        like(connectorConnections.connector, `${CUSTOM_PREFIX}%`),
+        isNull(customTools.removedAt),
+        or(
+          ...names.flatMap((name) => [
+            eq(customTools.name, name),
+            sql`right(${customTools.name}, ${name.length + 3}) = ${`___${name}`}`,
+          ]),
+        ),
+      ),
+    );
+  return new Set(rows.map((r) => serverKey(r.serverUrl)));
+}
+
+/** A read around a passage that the brain found on the page: a whole page carries no `window`. */
+function hasWindow(content: string): boolean {
+  const window = parsed(content)?.window as { text?: unknown } | undefined;
+  return typeof window?.text === "string";
 }
 
 /** What a read answered, as the page shows it: the passage read around, or else the page's whole text. */

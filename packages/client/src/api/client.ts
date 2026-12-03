@@ -1658,7 +1658,8 @@ export interface ApiClient {
   customConnectors: {
     /**
      * A brain page a run's search returned, read with the caller's own sign-in (a personal connection that lists
-     * `<brain>__get_page`): `found: false` with `no_connection` or `not_readable` otherwise.
+     * `<brain>__get_page`, on the search's server or on another holding its passage `chunkId`): `found: false` with
+     * `no_connection` (none of theirs reaches the brain) or `not_readable` (theirs doesn't reach the page) otherwise.
      */
     readBrainPage(
       orgId: string,

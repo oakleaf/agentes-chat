@@ -37,12 +37,15 @@ const quoted = (slug: string, text: string) =>
  * A brain behind a gateway, in process: `gw___acme__search` as a gateway names a target's tool, and `getPage` as a
  * person's own sign-in lists it; `notes/secret` is a page that sign-in doesn't reach. `brain.example.com` and
  * `door.example.com` serve one brain (page `notes/page-N` holds passage 999+N); `other-brain.example.com` another brain
- * of the same name, whose passages are numbered apart. `calls`: what was called.
+ * of the same name, whose passages are numbered apart; `lax.example.com` ignores `around_chunk_id` and answers with the
+ * whole page. `calls`: what was called, with the server it went to.
  */
 function fakeBrain(getPage = "acme__get_page") {
-  const calls: { name: string; args: Record<string, unknown>; meta?: Record<string, unknown> }[] = [];
+  const calls: { host: string; name: string; args: Record<string, unknown>; meta?: Record<string, unknown> }[] = [];
   const connect: McpConnect = async (connection) => {
-    const base = new URL(connection.serverUrl).host === "other-brain.example.com" ? 5000 : 1000;
+    const host = new URL(connection.serverUrl).host;
+    const base = host === "other-brain.example.com" ? 5000 : 1000;
+    const lax = host === "lax.example.com";
     const server = new McpServer({ name: "fake-brain", version: "1" });
     server.registerTool(
       "gw___acme__search",
@@ -64,7 +67,9 @@ function fakeBrain(getPage = "acme__get_page") {
       },
       async (args) =>
         args.slug === "notes/secret" ||
-        (args.around_chunk_id !== undefined && args.around_chunk_id !== base - 1 + Number(args.slug.split("-").pop()))
+        (!lax &&
+          args.around_chunk_id !== undefined &&
+          args.around_chunk_id !== base - 1 + Number(args.slug.split("-").pop()))
           ? { content: [{ type: "text", text: "not_found" }], isError: true }
           : {
               content: [
@@ -74,7 +79,7 @@ function fakeBrain(getPage = "acme__get_page") {
                     slug: args.slug,
                     title: quoted(args.slug, `Title of ${args.slug}`),
                     compiled_truth: quoted(args.slug, `The text of ${args.slug}.`),
-                    ...(args.around_chunk_id === undefined
+                    ...(lax || args.around_chunk_id === undefined
                       ? {}
                       : { window: { text: quoted(args.slug, `The passage of ${args.slug}.`) } }),
                     revision: "rev-1",
@@ -92,7 +97,7 @@ function fakeBrain(getPage = "acme__get_page") {
           arguments: Record<string, unknown>;
           _meta?: Record<string, unknown>;
         };
-        calls.push({ name: p.name, args: p.arguments, meta: p._meta });
+        calls.push({ host, name: p.name, args: p.arguments, meta: p._meta });
       }
       return send(message, options);
     };
@@ -181,7 +186,7 @@ test("a page opens only with the person's own sign-in: never the team's, never s
   const page = { serverId, brain: "acme", sourceId: "brain", slug: "notes/page-20", chunkId: 1019 };
   // Only the team's connection lists it (off for agents): no person's own, so nothing is read.
   expect(await readOwnPage(deps, w.owner.id, w.org.id, page)).toEqual({ found: false, reason: "no_connection" });
-  // Their own sign-in to another server with a brain of the same name: it holds no such passage, so nothing shows.
+  // Their own sign-in to a server this workspace doesn't reach the brain on: the page's name never goes there.
   const elsewhere = await connectCustomServer(deps, w.owner.id, w.org.id, {
     serverUrl: "https://other-brain.example.com/mcp",
     apiKey: "ana-other-key",
@@ -189,8 +194,8 @@ test("a page opens only with the person's own sign-in: never the team's, never s
     personal: true,
   });
   if (elsewhere.status !== "connected") throw new Error(`expected connected, got ${elsewhere.status}`);
-  expect(await readOwnPage(deps, w.owner.id, w.org.id, page)).toEqual({ found: false, reason: "not_readable" });
-  expect(brain.calls.at(-1)?.args).toMatchObject({ slug: "notes/page-20", around_chunk_id: 1019 });
+  expect(await readOwnPage(deps, w.owner.id, w.org.id, page)).toEqual({ found: false, reason: "no_connection" });
+  expect(brain.calls.filter((c) => c.host === "other-brain.example.com" && c.name.endsWith("get_page"))).toEqual([]);
   const own = await connectCustomServer(deps, w.owner.id, w.org.id, {
     serverUrl: "https://brain.example.com/mcp",
     apiKey: "ana-own-key",
@@ -261,14 +266,28 @@ test("a person's own sign-in to the gateway the agent searched through opens the
 
 test("a search through a gateway no person signs in to opens with the person's own sign-in to the brain's door", async () => {
   const { w, deps, brain, serverId } = await brainWorld();
-  await connectCustomServer(deps, w.owner.id, w.org.id, {
-    serverUrl: "https://door.example.com/mcp",
-    apiKey: "ana-door-key",
-    label: "My door",
-    personal: true,
-  });
+  // The workspace reaches the brain at its door and at a lax server too (its own connections, not a person's).
+  for (const host of ["door", "lax", "other-brain"])
+    await connectCustomServer(deps, w.owner.id, w.org.id, {
+      serverUrl: `https://${host}.example.com/mcp`,
+      apiKey: `team-${host}-key`,
+      label: `Team ${host}`,
+    });
+  // The person's own: the door, then (newer, so asked first) a server that ignores the passage, and another brain.
+  for (const [host, label] of [
+    ["door", "My door"],
+    ["lax", "My lax door"],
+    ["other-brain", "My other brain"],
+  ])
+    await connectCustomServer(deps, w.owner.id, w.org.id, {
+      serverUrl: `https://${host}.example.com/mcp`,
+      apiKey: `ana-${host}-key`,
+      label,
+      personal: true,
+    });
   const page = { serverId, brain: "acme", sourceId: "brain", slug: "notes/page-7" };
-  // The door holds the passage the search matched: the same brain.
+  // The door holds the passage the search matched: the same brain. The other brain refuses the passage, and the lax
+  // server's whole page proves nothing: both are passed over.
   expect(await readOwnPage(deps, w.owner.id, w.org.id, { ...page, chunkId: 1006 })).toMatchObject({
     found: true,
     text: "The passage of notes/page-7.",
@@ -279,7 +298,11 @@ test("a search through a gateway no person signs in to opens with the person's o
     found: false,
     reason: "no_connection",
   });
-  expect(brain.calls.filter((c) => c.name === "acme__get_page")).toHaveLength(1);
+  expect(brain.calls.filter((c) => c.name === "acme__get_page").map((c) => c.host)).toEqual([
+    "other-brain.example.com",
+    "lax.example.com",
+    "door.example.com",
+  ]);
 });
 
 test("only a search's JSON rows are read as pages", () => {
