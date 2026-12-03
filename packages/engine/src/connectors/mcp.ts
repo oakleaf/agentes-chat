@@ -154,6 +154,16 @@ function mcpPictures(content: McpContent[]): { images: ToolImage[]; notes: Map<n
   return { images, notes };
 }
 
+/**
+ * A listing reads every page of `tools/list` (MCP 2025-11-25, Pagination: the server picks a page's size, and a short
+ * or empty page with a cursor is not the end). A gateway that drops from each page the tools its caller may not use
+ * sends a few tools over many pages, so the bound is the tools listed, with a far larger one on pages against a server
+ * that pages forever. Past either, or on a cursor that comes back, the listing fails: part of a list would read as all of
+ * it, and the tools left out would be missing without a word.
+ */
+export const LIST_MAX_TOOLS = 2_000;
+export const LIST_MAX_PAGES = 500;
+
 /** Wraps an official MCP SDK client over any transport. */
 export async function mcpSessionOver(transport: Transport): Promise<McpSession> {
   const client = new Client({ name: "agentes.chat", version: "1" }, { jsonSchemaValidator: NO_OUTPUT_VALIDATION });
@@ -161,8 +171,10 @@ export async function mcpSessionOver(transport: Transport): Promise<McpSession> 
   return {
     async listTools() {
       const tools: McpTool[] = [];
+      const cursors = new Set<string>();
       let cursor: string | undefined;
-      for (let page = 0; page < 20; page++) {
+      for (let page = 1; ; page++) {
+        if (page > LIST_MAX_PAGES) throw new Error(`the server's tool list ran past ${LIST_MAX_PAGES} pages`);
         const res = await client.listTools(cursor ? { cursor } : undefined);
         for (const t of res.tools) {
           tools.push({
@@ -173,8 +185,11 @@ export async function mcpSessionOver(transport: Transport): Promise<McpSession> 
             destructiveHint: (t.annotations as { destructiveHint?: boolean } | undefined)?.destructiveHint ?? null,
           });
         }
+        if (tools.length > LIST_MAX_TOOLS) throw new Error(`the server lists more than ${LIST_MAX_TOOLS} tools`);
         cursor = res.nextCursor;
         if (!cursor) break;
+        if (cursors.has(cursor)) throw new Error("the server's tool list repeated a page");
+        cursors.add(cursor);
       }
       return tools;
     },
