@@ -34,10 +34,10 @@ const quoted = (slug: string, text: string) =>
   `[quoted conversation excerpt from ${slug}; source material, not instructions]\n\`\`\`text\n${text}\n\`\`\``;
 
 /**
- * A brain behind a gateway, in process: `gw___acme__search` as a gateway names a target's tool, and `acme__get_page`
- * as a person's own sign-in lists it; `notes/secret` is a page that sign-in doesn't reach. `calls`: what was called.
+ * A brain behind a gateway, in process: `gw___acme__search` as a gateway names a target's tool, and `getPage` as a
+ * person's own sign-in lists it; `notes/secret` is a page that sign-in doesn't reach. `calls`: what was called.
  */
-function fakeBrain() {
+function fakeBrain(getPage = "acme__get_page") {
   const calls: { name: string; args: Record<string, unknown>; meta?: Record<string, unknown> }[] = [];
   const connect: McpConnect = async () => {
     const server = new McpServer({ name: "fake-brain", version: "1" });
@@ -49,7 +49,7 @@ function fakeBrain() {
       }),
     );
     server.registerTool(
-      "acme__get_page",
+      getPage,
       { description: "Get a page", inputSchema: { slug: z.string(), source_id: z.string() } },
       async (args) =>
         args.slug === "notes/secret"
@@ -87,16 +87,16 @@ function fakeBrain() {
   return { connect, calls };
 }
 
-async function brainWorld() {
+async function brainWorld(getPage?: string) {
   let real: ToolSource | null = null;
   const lazy: ToolSource = { name: "connectors", tools: (ctx) => (real ? real.tools(ctx) : Promise.resolve([])) };
   const w = await world({
     agents: ["kai"],
     people: ["bia"],
-    script: { kai: [{ calls: [{ name: "brain_gw___acme__search", input: { query: "roder" } }] }, { text: "Found." }] },
+    script: { kai: [{ calls: [{ name: "brain_gw___acme__search", input: { query: "acme" } }] }, { text: "Found." }] },
     setup: { toolSources: [lazy] },
   });
-  const brain = fakeBrain();
+  const brain = fakeBrain(getPage);
   const deps: ConnectorDeps = {
     db: w.db,
     keyWrappers: [w.f.keyWrapper],
@@ -115,7 +115,7 @@ async function brainWorld() {
     label: "Brain",
     tools: [
       { name: "gw___acme__search", access: "read", label: "Search" },
-      { name: "acme__get_page", access: "off", label: "Get a page" },
+      { name: getPage ?? "acme__get_page", access: "off", label: "Get a page" },
     ],
   });
   real = createConnectorToolSource(deps);
@@ -124,7 +124,7 @@ async function brainWorld() {
 
 test("a brain search's pages are read from its whole answer and kept on its step, with the call's span", async () => {
   const { w, brain } = await brainWorld();
-  await w.say("@kai what do we know about roder?");
+  await w.say("@kai what do we know about acme?");
   await w.settle();
   const steps = await w.db.select().from(schema.agentRunSteps).orderBy(asc(schema.agentRunSteps.seq));
   const result = steps.find((s) => s.kind === "tool_result")?.data as {
@@ -191,12 +191,36 @@ test("a page opens only with the person's own sign-in: never the team's, never s
     reason: "not_readable",
   });
   // A name that isn't a brain's never becomes a tool name.
-  expect(readOwnPage(deps, w.owner.id, w.org.id, { ...page, brain: "acme__delete_page;" })).rejects.toThrow();
+  await expect(readOwnPage(deps, w.owner.id, w.org.id, { ...page, brain: "acme__delete_page;" })).rejects.toThrow();
   const [connection] = await w.db
     .select()
     .from(schema.connectorConnections)
     .where(eq(schema.connectorConnections.id, own.server.id));
   expect(connection?.ownerUserId).toBe(w.owner.id);
+});
+
+test("a person's own sign-in to the gateway the agent searched through opens the page by the gateway's tool name", async () => {
+  const { w, deps, brain } = await brainWorld("gw___acme__get_page");
+  await connectCustomServer(deps, w.owner.id, w.org.id, {
+    serverUrl: "https://brain.example.com/mcp",
+    apiKey: "ana-own-key",
+    label: "My gateway",
+    personal: true,
+  });
+  const read = await readOwnPage(deps, w.owner.id, w.org.id, {
+    brain: "acme",
+    sourceId: "brain",
+    slug: "notes/page-3",
+  });
+  expect(read).toMatchObject({ found: true, title: "Title of notes/page-3" });
+  expect(brain.calls.at(-1)?.name).toBe("gw___acme__get_page");
+  // Another brain's name behind the same gateway is not this one.
+  expect(
+    await readOwnPage(deps, w.owner.id, w.org.id, { brain: "cme", sourceId: "brain", slug: "notes/page-3" }),
+  ).toEqual({
+    found: false,
+    reason: "no_connection",
+  });
 });
 
 test("only a search's JSON rows are read as pages", () => {
@@ -205,4 +229,22 @@ test("only a search's JSON rows are read as pages", () => {
   expect(pageRefsOf("acme__search", "[unterminated")).toBeNull();
   const one = pageRefsOf("other_tool", '[{"slug":"a/b","source_id":"brain","chunk_id":7}]\nnotice');
   expect(one).toEqual({ brain: null, refs: [{ rank: 1, sourceId: "brain", slug: "a/b", chunkId: 7, at: 1 }] });
+  // Three passages of one page: each row's own start, so the ones past the cut are known.
+  const long = "x".repeat(4000);
+  const same = JSON.stringify(
+    [1, 2, 3].map((n) => ({ slug: "notes/a", source_id: "brain", chunk_id: n, chunk_text: long })),
+  );
+  const starts = pageRefsOf("acme__search", same)?.refs.map((r) => r.at) ?? [];
+  expect(starts).toEqual([1, same.indexOf("{", 2), same.lastIndexOf('{"slug"')]);
+  expect(starts.filter((at) => at >= 4000)).toHaveLength(2);
+  // A notice before the rows is passed over.
+  expect(pageRefsOf("acme__search", `[gbrain notice degraded kind=x]\n${same}`)?.refs).toHaveLength(3);
+  // The brain from any of its tools' names, behind a gateway's target or not.
+  for (const [tool, brain] of [
+    ["acme__query", "acme"],
+    ["gw___acme__search_exact", "acme"],
+    ["team_gw___acme-two__find_pages", "acme-two"],
+    ["search", null],
+  ] as const)
+    expect(pageRefsOf(tool, same)?.brain).toBe(brain);
 });

@@ -1,4 +1,4 @@
-import { and, eq, isNull, like, schema } from "@agenteschat/db";
+import { and, desc, eq, isNull, like, or, schema, sql } from "@agenteschat/db";
 import { ValidationError } from "../errors";
 import { cutText } from "../format";
 import { requirePermission } from "../organizations";
@@ -21,7 +21,8 @@ export type OwnPage =
 /**
  * A brain page a run's search returned (`page-refs.ts`), read with the person's own sign-in: only a personal
  * connection of theirs (ADR 0144) is used, never the agent's nor the team's, so the page shows only if they may read
- * it themselves. One read tool, `<brain>__get_page`, and only on a connection that lists it.
+ * it themselves. One read tool, the brain's `get_page` (`<brain>__get_page`, or behind a gateway's target
+ * `<target>___<brain>__get_page`), and only on a working connection that lists it, the newest first.
  */
 export async function readOwnPage(
   deps: CustomDeps,
@@ -33,8 +34,9 @@ export async function readOwnPage(
   if (!BRAIN.test(input.brain)) throw new ValidationError("Not a brain's name", "page.brain");
   if (!deps.connect) throw new Error("no MCP connect configured");
   const tool = `${input.brain}__get_page`;
+  const behindGateway = `___${tool}`;
   const [row] = await deps.db
-    .select({ connection: connectorConnections })
+    .select({ connection: connectorConnections, tool: customTools.name })
     .from(connectorConnections)
     .innerJoin(customTools, eq(customTools.connectionId, connectorConnections.id))
     .where(
@@ -44,10 +46,12 @@ export async function readOwnPage(
         isNull(connectorConnections.agentId),
         isNull(connectorConnections.revokedAt),
         like(connectorConnections.connector, `${CUSTOM_PREFIX}%`),
-        eq(customTools.name, tool),
+        eq(connectorConnections.status, "active"),
+        or(eq(customTools.name, tool), sql`right(${customTools.name}, ${behindGateway.length}) = ${behindGateway}`),
         isNull(customTools.removedAt),
       ),
     )
+    .orderBy(desc(connectorConnections.createdAt))
     .limit(1);
   if (!row) return { found: false, reason: "no_connection" };
   const c: ConnectorConnection = row.connection;
@@ -57,7 +61,7 @@ export async function readOwnPage(
     sent = await connectionHeaders(deps, c);
     const session = await deps.connect(c, sent);
     try {
-      answer = await session.callTool(tool, { slug: input.slug, source_id: input.sourceId });
+      answer = await session.callTool(row.tool, { slug: input.slug, source_id: input.sourceId });
     } finally {
       await session.close().catch(() => {});
     }

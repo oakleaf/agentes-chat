@@ -5,7 +5,7 @@ setupDom();
 
 import type { Run, RunStep } from "@agenteschat/client";
 import { cleanup, fireEvent } from "@testing-library/react";
-import { RunMap } from "@/components/RunMap";
+import { RunMap, RunMapButton } from "@/components/RunMap";
 import { ADA_ID, createFakeApi, GENERAL_ID, seedState } from "./fake-api";
 import { renderPage, settle } from "./render";
 
@@ -31,7 +31,7 @@ function seeded() {
     trigger: "mention",
     status: "done",
     error: null,
-    what: "what do we know about roder?",
+    what: "what do we know about acme?",
     turns: 2,
     inputTokens: 0,
     outputTokens: 0,
@@ -62,7 +62,7 @@ function seeded() {
       seq: 3,
       kind: "tool_call",
       createdAt: at,
-      data: { toolUseId: "t2", name: "brain_gw___acme__search", connector: "Brain", input: { query: "roder" } },
+      data: { toolUseId: "t2", name: "brain_gw___acme__search", connector: "Brain", input: { query: "acme" } },
     },
     {
       seq: 4,
@@ -86,8 +86,10 @@ function seeded() {
 test("the map shows the skill it loaded, the search, and every page the whole answer named; a page opens with the viewer's own sign-in", async () => {
   const api = createFakeApi(seeded());
   const read = spyOn(api.customConnectors, "readBrainPage");
-  const { container } = await renderPage(<RunMap runId={RUN_ID} onClose={() => {}} />, { api, org: true });
+  await renderPage(<RunMap runId={RUN_ID} onClose={() => {}} />, { api, org: true });
   await settle(5);
+  // Drawn over the page, outside the message row whose box would clip it.
+  const container = document.body;
   const calls = [...container.querySelectorAll(".run-map__call")];
   expect(calls.map((c) => c.getAttribute("data-kind"))).toEqual(["skill", "tool"]);
   expect(calls[0]?.textContent).toContain("brain-research");
@@ -104,4 +106,20 @@ test("the map shows the skill it loaded, the search, and every page the whole an
   expect(read).toHaveBeenCalledWith(expect.any(String), { brain: "acme", sourceId: "brain", slug: "notes/page-20" });
   // The fake has no connection of the viewer's own: it says how to read it, and shows nothing of the page.
   expect(container.textContent).toContain("Conecte este cérebro como você mesmo");
+});
+
+test("a map stays open when its reply is drawn anew, as when its run ends", async () => {
+  const api = createFakeApi(seeded());
+  const first = await renderPage(<RunMapButton runId={RUN_ID} />, { api, org: true });
+  const button = first.container.querySelector("button");
+  if (!button) throw new Error("no button");
+  fireEvent.click(button);
+  await settle(5);
+  expect(document.body.querySelector(".run-map")).not.toBeNull();
+  first.unmount();
+  expect(document.body.querySelector(".run-map")).toBeNull();
+  const again = await renderPage(<RunMapButton runId={RUN_ID} />, { api, org: true });
+  await settle(5);
+  expect(again.container.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
+  expect(document.body.querySelectorAll(".run-map__page")).toHaveLength(20);
 });

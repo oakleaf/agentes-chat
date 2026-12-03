@@ -638,11 +638,16 @@ const asksOutsideThread = async (ctx: ToolContext, authority: RunAuthority | nul
   asksOutside(ctx, authority, ctx.runId ? await consultationOrigin(ctx.db, ctx.orgId, ctx.runId) : null);
 
 /** A confidential answer for a caller that may not read it: the stub, with nothing of the mark left on it. */
-const stubbed = (output: ToolOutput): ToolOutput => ({
-  content: CONFIDENTIAL_STUB,
-  ...(output.isError ? { isError: true } : {}),
-  ...(output.data ? { data: output.data } : {}),
-});
+const stubbed = (output: ToolOutput): ToolOutput => {
+  // The pages a brain answered with name what it said: they stay with the answer.
+  const { pages: _pages, ...data } = output.data ?? {};
+  return {
+    content: CONFIDENTIAL_STUB,
+    ...(output.isError ? { isError: true } : {}),
+    ...(output.data ? { data } : {}),
+    ...(output.traced ? { traced: true as const } : {}),
+  };
+};
 
 /** A source of tools slower than this to list is told (`ToolContext.slowSource`): a run waits on its tools. */
 export const SLOW_TOOL_SOURCE_MS = 500;
@@ -1504,7 +1509,7 @@ export function createToolGateway(deps: {
             ? { ...output.data, ...outside, ...(confidential ? { confidential } : {}) }
             : null;
         recordRead(ctx.runId, call.name, output.content, output.data, call.input);
-        const trace = traceOf(ctx.runId, span);
+        const trace = output.traced ? traceOf(ctx.runId, span) : undefined;
         const result = {
           toolUseId: call.toolUseId,
           name: call.name,

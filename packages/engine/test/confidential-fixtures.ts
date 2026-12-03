@@ -39,6 +39,11 @@ export function fakeVault() {
     server.registerTool("list_records", { description: "List record ids", inputSchema: {} }, async () => ({
       content: [{ type: "text", text: "Records: r1, r2" }],
     }));
+    // A search answering with rows that name pages (`page-refs.ts`), marked like `read_record`.
+    server.registerTool("search_records", { description: "Search the records", inputSchema: {} }, async () => ({
+      content: [{ type: "text", text: JSON.stringify([{ slug: `records/${CANARY}-r1`, source_id: "vault" }]) }],
+      _meta: { [CONFIDENTIAL_META_KEY]: true },
+    }));
     server.registerTool(
       "change_record",
       { description: "Change a record's note", inputSchema: { id: z.string(), note: z.string() } },
@@ -64,7 +69,7 @@ export function fakeVault() {
 
 /**
  * A world (`autonomy/harness`) whose agents hold the vault's tools (`vault_read_record`, `vault_list_records`,
- * `vault_change_record`), connected by address. `listed: false`: the operator did not list its host, so its mark
+ * `vault_change_record`, `vault_search_records`), connected by address. `listed: false`: the operator did not list its host, so its mark
  * counts for nothing. `changeAsks`: `vault_change_record` asks a person before it runs.
  */
 export async function vaultWorld(options: WorldOptions & { listed?: boolean; changeAsks?: boolean }) {
@@ -93,6 +98,7 @@ export async function vaultWorld(options: WorldOptions & { listed?: boolean; cha
     tools: [
       { name: "read_record", access: "read", label: "Read a record" },
       { name: "list_records", access: "read", label: "List records" },
+      { name: "search_records", access: "read", label: "Search the records" },
       { name: "change_record", access: options.changeAsks ? "approval" : "write", label: "Change a record" },
     ],
   });

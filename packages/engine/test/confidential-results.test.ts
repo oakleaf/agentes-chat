@@ -453,6 +453,14 @@ describe("a run that does not think through the Model Gateway", () => {
     expect(JSON.stringify(await w.stored())).not.toMatch(/"confidential"|sealedBody/);
   });
 
+  test("the pages a stubbed search named are not kept on its step", async () => {
+    const w = await vaultWorld({ agents: ["kai"] });
+    const { run, ctx } = await runOf(w, "claude_code");
+    const out = await gatewayOf(w).invoke(ctx, { toolUseId: "t1", name: "vault_search_records", input: {} });
+    expect(out).toMatchObject({ type: "result", output: { content: CONFIDENTIAL_STUB } });
+    expect(JSON.stringify(await w.steps([run.id]))).not.toContain(CANARY);
+  });
+
   test("a run that thinks with another provider than the thread's first reader is given the stub for a result", async () => {
     const w = await vaultWorld({ agents: ["kai"] });
     const gateway = gatewayOf(w);

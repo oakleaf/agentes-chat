@@ -807,6 +807,7 @@ export function createConnectorToolSource(
             },
             // Only a listed server's word counts: any other could lock a run by saying so.
             ...(vouched && result.meta?.[CONFIDENTIAL_META_KEY] === true ? { confidential: true as const } : {}),
+            ...(meta?.traceparent ? { traced: true as const } : {}),
           };
         },
       };

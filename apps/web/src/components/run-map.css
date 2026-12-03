@@ -1,14 +1,14 @@
 .run-map {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: var(--space-4);
+  bottom: var(--space-4);
   z-index: 40;
-  width: min(480px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(480px, calc(100vw - var(--space-8)));
+  max-height: calc(100vh - var(--space-8));
   overflow: auto;
-  padding: 10px 12px 12px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
   border: 1px solid var(--line2);
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: var(--surface-raised, var(--surface));
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
 }
@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .run-map__svg {
   display: block;
@@ -58,16 +58,16 @@
   animation: run-map-pulse 1.2s ease-in-out infinite;
 }
 .run-map__call[data-failed] rect {
-  stroke: #d64545;
+  stroke: var(--danger);
 }
-.run-map__page {
+.run-map__page[role="button"] {
   cursor: pointer;
 }
 .run-map__page circle {
   transform-box: fill-box;
   transform-origin: center;
-  fill: #e0a106;
-  stroke: #e0a106;
+  fill: var(--attention);
+  stroke: var(--attention);
   stroke-width: 2;
   animation: run-map-light 0.6s ease-out both;
 }
@@ -90,20 +90,20 @@
   fill: var(--muted);
 }
 .run-map__note {
-  margin: 6px 0 0;
-  font-size: 12px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
   color: var(--ink2);
 }
 .run-map__read h4 {
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
 }
 .run-map__read pre {
-  max-height: 220px;
+  max-height: 40vh;
   overflow: auto;
-  margin: 6px 0 0;
+  margin: var(--space-1) 0 0;
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 @keyframes run-map-pulse {
   50% {

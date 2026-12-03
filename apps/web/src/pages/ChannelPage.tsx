@@ -5106,7 +5106,8 @@ export const TimelineMessage = memo(function TimelineMessage({
             {/* Its subagents and workflows at work, in a code session (ADR 0215). */}
             <LiveSubagents work={live.work ?? []} agentName={name} color={colorOf(agent)} />
             <RunBrowserCard run={live} name={name} />
-            <RunMapButton runId={live.runId} />
+            {/* Not before the run has its id: a provisional row only stands for it. */}
+            {shows && !live.provisional && <RunMapButton runId={live.runId} />}
             <span className="ac-visually-hidden">{t("channel.writing")}</span>
           </Parts>
         ) : live ? (
@@ -5286,7 +5287,9 @@ export const TimelineMessage = memo(function TimelineMessage({
                   skipScreens={onCards}
                 />
               )}
-            {m.author.type === "agent" && replyRun && !m.local && <RunMapButton runId={replyRun} />}
+            {shows && lastOfRun && m.author.type === "agent" && replyRun && !m.local && (
+              <RunMapButton runId={replyRun} />
+            )}
             {/* What waits for a person's click comes last, after the words and the tools. */}
             {approvalId && (
               <MessageApproval messageId={m.id} approvalId={approvalId} agent={agent} members={dir.memberById} />

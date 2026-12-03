@@ -17,7 +17,7 @@
     "span": "Aufruf {{span}} in Trace {{trace}}",
     "pastCut": "nach den ersten 4000 Zeichen des Schritts",
     "readWith": "Mit deiner eigenen Anmeldung gelesen: {{connection}}",
-    "noConnection": "Verbinde dieses Gehirn mit deinem eigenen Konto, um seine Seiten zu lesen: Connectors, dein eigenes Konto.",
+    "noConnection": "Verbinde dieses Gehirn mit deinem eigenen Konto, um seine Seiten zu lesen: Konnektoren, dein eigenes Konto.",
     "notReadable": "Deine eigene Anmeldung erreicht diese Seite nicht."
   },
   "common": {

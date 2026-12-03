@@ -2,7 +2,8 @@ import type { BrainPageRead, RunStep } from "@agenteschat/client";
 import { useApi } from "@agenteschat/client";
 import { appearanceStyle, Button } from "@agenteschat/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
@@ -10,14 +11,17 @@ import { lookOf } from "@/lib/look";
 import { useStreams } from "@/realtime/context";
 import "./run-map.css";
 
-const W = 460;
-const H = 300;
-const AGENT = { x: 48, y: H / 2 };
+const AGENT_X = 48;
 const CALL_X = 170;
-const PAGE_X = [300, 390];
+const PAGE_X = 300;
+const COLUMN_W = 150;
+const ROW_H = 27;
+const ROWS = 10;
+const CALL_H = 40;
 /** The step keeps this much of a tool's answer (`shown` in the engine's Tool Gateway). */
 const SHOWN_CHARS = 4000;
-const LIVE_STATUSES = new Set(["queued", "running", "waiting_approval"]);
+/** A run in one of these is over: its map stops asking for its steps. */
+const ENDED = new Set(["done", "failed", "canceled"]);
 
 interface PageRef {
   rank: number;
@@ -30,7 +34,6 @@ interface PageRef {
 interface MapCall {
   id: string;
   name: string;
-  connector: string | null;
   /** A skill it loaded (`load_skill`): its name. */
   skill: string | null;
   running: boolean;
@@ -40,14 +43,17 @@ interface MapCall {
   trace: { traceId: string; spanId: string } | null;
 }
 
+interface LiveCall {
+  id: string;
+  tool: string;
+  detail: string | null;
+  running: boolean;
+}
+
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 
 /** The run's calls from its steps, and the ones live work started before their step was read. */
-function callsOf(
-  steps: RunStep[],
-  live: { id: string; tool: string; connector: string | null; detail: string | null; running: boolean }[],
-  runLive: boolean,
-): MapCall[] {
+function callsOf(steps: RunStep[], live: LiveCall[], runLive: boolean): MapCall[] {
   const results = new Map(steps.filter((s) => s.kind === "tool_result").map((s) => [str(s.data.toolUseId), s.data]));
   const calls: MapCall[] = steps
     .filter((s) => s.kind === "tool_call")
@@ -58,14 +64,11 @@ function callsOf(
       const pages = (data.pages ?? null) as { brain: string | null; refs: PageRef[] } | null;
       const skill = (data.skill ?? null) as { name?: string } | null;
       const name = str(s.data.name) ?? "";
+      const input = (s.data.input ?? {}) as Record<string, unknown>;
       return {
         id,
         name,
-        connector: str(s.data.connector),
-        skill:
-          name === "load_skill"
-            ? (skill?.name ?? str(s.data.detail) ?? str((s.data.input as Record<string, unknown>)?.name))
-            : null,
+        skill: name === "load_skill" ? (skill?.name ?? str(s.data.detail) ?? str(input.name)) : null,
         running: !result && runLive,
         failed: result?.isError === true,
         brain: pages?.brain ?? null,
@@ -73,17 +76,16 @@ function callsOf(
         trace: (result?.trace ?? null) as MapCall["trace"],
       };
     });
-  const known = new Set(calls.map((c) => c.id));
+  const known = new Map(calls.map((c) => [c.id, c]));
   for (const w of live) {
-    if (known.has(w.id)) {
-      const c = calls.find((x) => x.id === w.id);
-      if (c && w.running) c.running = true;
+    const c = known.get(w.id);
+    if (c) {
+      if (w.running) c.running = true;
       continue;
     }
     calls.push({
       id: w.id,
       name: w.tool,
-      connector: w.connector,
       skill: w.tool === "load_skill" ? w.detail : null,
       running: w.running,
       failed: false,
@@ -95,17 +97,41 @@ function callsOf(
   return calls;
 }
 
-/** "roder_governedwork_cfo_gwbrain___governedwork__search" → "search": what the tool does, its server said apart. */
+/** A connected server's tool name, its server's prefix and a gateway's target set apart: what the tool does. */
 const shortName = (name: string) => name.split("__").pop() || name;
-const pageLabel = (slug: string) => {
+/** A page's last path part, on two lines when long (never cut: the whole name is its meaning). */
+const pageLines = (slug: string): string[] => {
   const last = slug.split("/").pop() ?? slug;
-  return last.length > 16 ? `${last.slice(0, 15)}…` : last;
+  if (last.length <= 20) return [last];
+  const cut = last.lastIndexOf("-", Math.ceil(last.length / 2));
+  const at = cut > 4 ? cut + 1 : Math.ceil(last.length / 2);
+  return [last.slice(0, at), last.slice(at)];
 };
+
+/** Which runs' maps are open: kept outside the reply, which is drawn anew when its run ends. */
+const openMaps = (() => {
+  let open = new Set<string>();
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    get: () => open,
+    toggle: (runId: string) => {
+      open = new Set(open);
+      if (!open.delete(runId)) open.add(runId);
+      for (const fn of listeners) fn();
+    },
+  };
+})();
 
 /**
  * One run on a small map: its agent, each tool it called (lit while it runs) and the skills it loaded, and the brain
- * pages a search answered with, read from the whole answer (the step's text keeps its first 4000 characters; a page
- * past them is drawn hollow). A page opens with the viewer's own sign-in, never the agent's.
+ * pages its searches answered with, read from the whole answer (the step's text keeps its first 4000 characters; a
+ * page past them is drawn hollow). A page opens with the viewer's own sign-in, never the agent's.
  */
 export function RunMap({ runId, onClose }: { runId: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -113,134 +139,188 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
   const api = useApi();
   const dir = useDirectory(org.id);
   const liveWork = useStreams((s) => s.runs[runId]?.work ?? null);
-  const isLive = useStreams((s) => Boolean(s.runs[runId]));
+  // A failed run keeps its row until someone dismisses it: it is no longer at work.
+  const isLive = useStreams((s) => Boolean(s.runs[runId]) && s.runs[runId]?.status !== "failed");
   const run = useQuery({
     queryKey: ["run-map", org.id, runId],
     queryFn: () => api.agents.run(org.id, runId),
-    refetchInterval: (q) => (isLive || LIVE_STATUSES.has(q.state.data?.run.status ?? "running") ? 1500 : false),
+    retry: false,
+    refetchInterval: (q) =>
+      q.state.status === "error" ? false : isLive || !ENDED.has(q.state.data?.run.status ?? "running") ? 1500 : false,
   });
   const [open, setOpen] = useState<{ brain: string; ref: PageRef } | null>(null);
   const read = useMutation({
     mutationFn: (p: { brain: string; ref: PageRef }) =>
       api.customConnectors.readBrainPage(org.id, { brain: p.brain, sourceId: p.ref.sourceId, slug: p.ref.slug }),
   });
-  const runLive = isLive || LIVE_STATUSES.has(run.data?.run.status ?? "running");
+  const runLive = isLive || (run.data ? !ENDED.has(run.data.run.status) : !run.isError);
   const live = (liveWork ?? []).flatMap((w) =>
-    w.kind === "call" ? [{ id: w.id, tool: w.tool, connector: w.connector, detail: w.detail, running: w.running }] : [],
+    w.kind === "call" ? [{ id: w.id, tool: w.tool, detail: w.detail, running: w.running }] : [],
   );
   const calls = callsOf(run.data?.steps ?? [], live, runLive);
   const agent = run.data ? dir.agentById.get(run.data.run.agentId) : undefined;
+  // Every search's pages, in the order its calls came, each with the call that found it.
+  const pages = calls.flatMap((c, call) => c.pages.map((ref) => ({ ref, call, brain: c.brain })));
+  const columns = Math.max(1, Math.ceil(pages.length / ROWS));
+  const W = Math.max(460, PAGE_X + columns * COLUMN_W);
+  const H = Math.max(300, calls.length * CALL_H + 20, Math.min(pages.length, ROWS) * ROW_H + 20);
+  const agentY = H / 2;
   const callY = (i: number) => (H / (calls.length + 1)) * (i + 1);
-  const searched = calls.find((c) => c.pages.length > 0) ?? null;
-  const searchedAt = searched ? calls.indexOf(searched) : -1;
-  const pastCount = searched ? searched.pages.filter((p) => p.at >= SHOWN_CHARS).length : 0;
-  const pageAt = (i: number) => ({ x: PAGE_X[i < 10 ? 0 : 1] ?? 390, y: 22 + (i % 10) * 27 });
-  const openPage = (ref: PageRef) => {
-    if (!searched?.brain) return;
-    const p = { brain: searched.brain, ref };
+  const pageAt = (i: number) => ({ x: PAGE_X + Math.floor(i / ROWS) * COLUMN_W, y: 22 + (i % ROWS) * ROW_H });
+  const past = pages.filter((p) => p.ref.at >= SHOWN_CHARS).length;
+  const traces = calls.flatMap((c) => (c.pages.length > 0 && c.trace ? [c.trace] : []));
+  const openPage = (brain: string, ref: PageRef) => {
+    const p = { brain, ref };
     setOpen(p);
     read.mutate(p);
   };
-  return (
-    <section className="run-map" aria-label={t("runMap.title")}>
+  return createPortal(
+    <section
+      className="run-map"
+      aria-label={t("runMap.title")}
+      style={agent ? appearanceStyle(lookOf(agent)) : undefined}
+    >
       <header className="run-map__head">
         <strong>{t("runMap.title")}</strong>
-        <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("runMap.close")}>
-          ×
-        </Button>
+        <Button variant="ghost" size="sm" iconOnly icon="close" aria-label={t("runMap.close")} onClick={onClose} />
       </header>
-      <svg className="run-map__svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("runMap.title")}>
-        <g className="run-map__edges">
-          {calls.map((c, i) => (
-            <line
-              key={`a>${c.id}`}
-              x1={AGENT.x}
-              y1={AGENT.y}
-              x2={CALL_X - 46}
-              y2={callY(i)}
-              data-lit={c.running || undefined}
-            />
-          ))}
-          {searched?.pages.map((p, i) => (
-            <line key={`s>${p.rank}`} x1={CALL_X + 46} y1={callY(searchedAt)} x2={pageAt(i).x - 6} y2={pageAt(i).y} />
-          ))}
-        </g>
-        <g className="run-map__agent" style={agent ? appearanceStyle(lookOf(agent)) : undefined}>
-          <circle cx={AGENT.x} cy={AGENT.y} r={22} data-running={runLive || undefined} />
-          <text x={AGENT.x} y={AGENT.y + 40}>
-            {agent?.name ?? ""}
-          </text>
-        </g>
-        {calls.map((c, i) => (
-          <g
-            key={c.id}
-            className="run-map__call"
-            data-kind={c.skill !== null ? "skill" : "tool"}
-            data-running={c.running || undefined}
-            data-failed={c.failed || undefined}
-          >
-            <title>{c.skill !== null ? t("runMap.skill", { name: c.skill }) : c.name}</title>
-            <rect x={CALL_X - 46} y={callY(i) - 14} width={92} height={28} rx={8} />
-            <text x={CALL_X} y={callY(i) + 4}>
-              {c.skill !== null ? c.skill : shortName(c.name)}
+      {run.isError && !run.data ? (
+        <p className="run-map__note">{t("common.gone")}</p>
+      ) : (
+        // biome-ignore lint/a11y/useSemanticElements: a drawing whose page nodes are buttons (an `img` would hide them)
+        <svg className="run-map__svg" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={t("runMap.title")}>
+          <g className="run-map__edges">
+            {calls.map((c, i) => (
+              <line
+                key={`a>${c.id}`}
+                x1={AGENT_X}
+                y1={agentY}
+                x2={CALL_X - 46}
+                y2={callY(i)}
+                data-lit={c.running || undefined}
+              />
+            ))}
+            {pages.map((p, i) => (
+              <line
+                key={`s>${p.call}:${p.ref.rank}`}
+                x1={CALL_X + 46}
+                y1={callY(p.call)}
+                x2={pageAt(i).x - 6}
+                y2={pageAt(i).y}
+              />
+            ))}
+          </g>
+          <g className="run-map__agent">
+            <circle cx={AGENT_X} cy={agentY} r={22} data-running={runLive || undefined} />
+            <text x={AGENT_X} y={agentY + 40}>
+              {agent?.name ?? ""}
             </text>
           </g>
-        ))}
-        {searched?.pages.map((p, i) => {
-          const at = pageAt(i);
-          const past = p.at >= SHOWN_CHARS;
-          return (
-            // biome-ignore lint/a11y/useSemanticElements: an SVG node acting as a button
+          {calls.map((c, i) => (
             <g
-              key={p.rank}
-              className="run-map__page"
-              data-past={past || undefined}
-              data-open={(open?.ref.rank === p.rank && open?.ref.slug === p.slug) || undefined}
-              role="button"
-              tabIndex={0}
-              onClick={() => openPage(p)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openPage(p)}
+              key={c.id}
+              className="run-map__call"
+              data-kind={c.skill !== null ? "skill" : "tool"}
+              data-running={c.running || undefined}
+              data-failed={c.failed || undefined}
             >
-              <title>
-                {`${p.sourceId}:${p.slug} · chunk ${p.chunkId ?? "?"}${past ? ` · ${t("runMap.pastCut")}` : ""}`}
-              </title>
-              <circle cx={at.x} cy={at.y} r={6} />
-              <text x={at.x + 10} y={at.y + 4}>
-                {pageLabel(p.slug)}
+              <title>{c.skill !== null ? t("runMap.skill", { name: c.skill }) : c.name}</title>
+              <rect x={CALL_X - 46} y={callY(i) - 14} width={92} height={28} rx={8} />
+              <text x={CALL_X} y={callY(i) + 4}>
+                {c.skill ?? shortName(c.name)}
               </text>
             </g>
-          );
-        })}
-        {calls.length === 0 && (
-          <text className="run-map__empty" x={W / 2} y={H / 2}>
-            {t("runMap.waiting")}
-          </text>
-        )}
-      </svg>
-      {searched && (
+          ))}
+          {pages.map((p, i) => {
+            const at = pageAt(i);
+            const hollow = p.ref.at >= SHOWN_CHARS;
+            const brain = p.brain;
+            const lines = pageLines(p.ref.slug);
+            const label = `${p.ref.sourceId}:${p.ref.slug} · chunk ${p.ref.chunkId ?? "?"}${hollow ? ` · ${t("runMap.pastCut")}` : ""}`;
+            const key = `${p.call}:${p.ref.rank}`;
+            const dot = (
+              <>
+                <title>{label}</title>
+                <circle cx={at.x} cy={at.y} r={6} />
+                <text x={at.x + 10} y={at.y + (lines.length > 1 ? -2 : 4)}>
+                  {lines.map((line, n) => (
+                    <tspan key={line} x={at.x + 10} dy={n === 0 ? 0 : 11}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </>
+            );
+            // A page from a tool whose brain isn't known can't be asked for: drawn, not offered.
+            if (!brain)
+              return (
+                <g key={key} className="run-map__page" data-past={hollow || undefined} data-closed>
+                  {dot}
+                </g>
+              );
+            const go = () => openPage(brain, p.ref);
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: an SVG node acting as a button
+              <g
+                key={key}
+                className="run-map__page"
+                data-past={hollow || undefined}
+                data-open={open?.ref === p.ref || undefined}
+                role="button"
+                aria-label={label}
+                tabIndex={0}
+                onClick={go}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  go();
+                }}
+              >
+                {dot}
+              </g>
+            );
+          })}
+          {calls.length === 0 && (
+            <text className="run-map__empty" x={W / 2} y={H / 2}>
+              {t("runMap.waiting")}
+            </text>
+          )}
+        </svg>
+      )}
+      {pages.length > 0 && (
         <p className="run-map__note">
-          {t("runMap.pages", { count: searched.pages.length })}
-          {pastCount > 0 ? ` · ${t("runMap.hollow", { count: pastCount })}` : ""}
-          {searched.trace
-            ? ` · ${t("runMap.span", { span: searched.trace.spanId, trace: searched.trace.traceId })}`
-            : ""}
+          {t("runMap.pages", { count: pages.length })}
+          {past > 0 ? ` · ${t("runMap.hollow", { count: past })}` : ""}
+          {traces.map((tr) => ` · ${t("runMap.span", { span: tr.spanId, trace: tr.traceId })}`).join("")}
         </p>
       )}
-      {open && <PageRead slug={open.ref.slug} state={read} />}
-    </section>
+      {open && <PageRead slug={open.ref.slug} state={read} onRetry={() => read.mutate(open)} />}
+    </section>,
+    document.body,
   );
 }
 
 function PageRead({
   slug,
   state,
+  onRetry,
 }: {
   slug: string;
   state: { isPending: boolean; isError: boolean; data?: BrainPageRead };
+  onRetry: () => void;
 }) {
   const { t } = useTranslation();
   if (state.isPending) return <p className="run-map__note">{t("common.loading")}</p>;
-  if (state.isError || !state.data) return <p className="run-map__note">{t("runMap.notReadable")}</p>;
+  // The read failed on the way (the server, the network): not an answer about the person's access.
+  if (state.isError || !state.data)
+    return (
+      <p className="run-map__note">
+        {t("common.unknownError")}{" "}
+        <Button variant="link" size="sm" onClick={onRetry}>
+          {t("common.retry")}
+        </Button>
+      </p>
+    );
   const page = state.data;
   if (!page.found)
     return (
@@ -259,16 +339,22 @@ function PageRead({
   );
 }
 
-/** "Mapa" on an agent's reply: opens its run's map, live while it works. */
+/** "Mapa" on an agent's reply: opens its run's map, live while it works, and keeps it open when the run ends. */
 export function RunMapButton({ runId }: { runId: string }) {
   const { t } = useTranslation();
-  const [shown, setShown] = useState(false);
+  const shown = useSyncExternalStore(openMaps.subscribe, () => openMaps.get().has(runId));
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setShown((v) => !v)} title={t("runMap.openTitle")}>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={shown}
+        onClick={() => openMaps.toggle(runId)}
+        title={t("runMap.openTitle")}
+      >
         {t("runMap.open")}
       </Button>
-      {shown && <RunMap runId={runId} onClose={() => setShown(false)} />}
+      {shown && <RunMap runId={runId} onClose={() => openMaps.toggle(runId)} />}
     </>
   );
 }
