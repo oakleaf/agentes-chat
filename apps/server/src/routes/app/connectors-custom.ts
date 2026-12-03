@@ -411,7 +411,8 @@ export function customConnectorRoutes(deps: AppDeps) {
             brain: z.string().min(1).max(63),
             sourceId: z.string().min(1).max(200),
             slug: z.string().min(1).max(500),
-            chunkId: z.number().int().nullable(),
+            // A brain numbers its passages from 1; a map from before passages sends none: the same server only.
+            chunkId: z.number().int().positive().nullable().default(null),
           }),
         ),
       },

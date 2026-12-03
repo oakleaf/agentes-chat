@@ -42,7 +42,7 @@ export function pageRefsOf(tool: string, text: string): PageRefs | null {
         rank: refs.length + 1,
         sourceId,
         slug,
-        chunkId: typeof chunkId === "number" ? chunkId : null,
+        chunkId: Number.isInteger(chunkId) && Number(chunkId) > 0 ? Number(chunkId) : null,
         at: found.starts[i] ?? start,
       });
     });

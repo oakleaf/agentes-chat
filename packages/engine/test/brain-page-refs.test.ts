@@ -42,10 +42,13 @@ const quoted = (slug: string, text: string) =>
  */
 function fakeBrain(getPage = "acme__get_page") {
   const calls: { host: string; name: string; args: Record<string, unknown>; meta?: Record<string, unknown> }[] = [];
+  /** Hosts that no longer answer at all (connect fails). */
+  const down = new Set<string>();
   const connect: McpConnect = async (connection) => {
     const host = new URL(connection.serverUrl).host;
     const base = host === "other-brain.example.com" ? 5000 : 1000;
     const lax = host === "lax.example.com";
+    if (down.has(host)) throw new Error(`${host} is down`);
     const server = new McpServer({ name: "fake-brain", version: "1" });
     server.registerTool(
       "gw___acme__search",
@@ -104,7 +107,7 @@ function fakeBrain(getPage = "acme__get_page") {
     await server.connect(end);
     return mcpSessionOver(client);
   };
-  return { connect, calls };
+  return { connect, calls, down };
 }
 
 async function brainWorld(getPage?: string) {
@@ -218,6 +221,11 @@ test("a page opens only with the person's own sign-in: never the team's, never s
   // Another member has no sign-in of their own: the owner's is not theirs to use.
   const bia = w.people.bia?.id ?? "";
   expect(await readOwnPage(deps, bia, w.org.id, page)).toEqual({ found: false, reason: "no_connection" });
+  // A page changed since the search no longer holds the passage: on the same server, the page itself.
+  expect(await readOwnPage(deps, w.owner.id, w.org.id, { ...page, chunkId: 7 })).toMatchObject({
+    found: true,
+    text: "The text of notes/page-20.",
+  });
   // A page the person's own sign-in doesn't reach stays unread.
   expect(await readOwnPage(deps, w.owner.id, w.org.id, { ...page, slug: "notes/secret" })).toEqual({
     found: false,
@@ -286,6 +294,19 @@ test("a search through a gateway no person signs in to opens with the person's o
       personal: true,
     });
   const page = { serverId, brain: "acme", sourceId: "brain", slug: "notes/page-7" };
+  // A newer connection of theirs to a workspace door that is now down is passed over.
+  await connectCustomServer(deps, w.owner.id, w.org.id, {
+    serverUrl: "https://down.example.com/mcp",
+    apiKey: "team-down-key",
+    label: "Team down",
+  });
+  await connectCustomServer(deps, w.owner.id, w.org.id, {
+    serverUrl: "https://down.example.com/mcp",
+    apiKey: "ana-down-key",
+    label: "My down door",
+    personal: true,
+  });
+  brain.down.add("down.example.com");
   // The door holds the passage the search matched: the same brain. The other brain refuses the passage, and the lax
   // server's whole page proves nothing: both are passed over.
   expect(await readOwnPage(deps, w.owner.id, w.org.id, { ...page, chunkId: 1006 })).toMatchObject({
@@ -298,11 +319,9 @@ test("a search through a gateway no person signs in to opens with the person's o
     found: false,
     reason: "no_connection",
   });
-  expect(brain.calls.filter((c) => c.name === "acme__get_page").map((c) => c.host)).toEqual([
-    "other-brain.example.com",
-    "lax.example.com",
-    "door.example.com",
-  ]);
+  expect(
+    brain.calls.filter((c) => c.name === "acme__get_page" && c.host !== "down.example.com").map((c) => c.host),
+  ).toEqual(["other-brain.example.com", "lax.example.com", "door.example.com"]);
 });
 
 test("only a search's JSON rows are read as pages", () => {
