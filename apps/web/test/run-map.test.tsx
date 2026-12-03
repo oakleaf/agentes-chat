@@ -109,6 +109,7 @@ test("the map shows the skill it loaded, the search, and every page the whole an
     brain: "acme",
     sourceId: "brain",
     slug: "notes/page-20",
+    chunkId: 1019,
   });
   // The fake has no connection of the viewer's own: it says how to read it, and shows nothing of the page.
   expect(container.textContent).toContain("Conecte este cérebro como você mesmo");

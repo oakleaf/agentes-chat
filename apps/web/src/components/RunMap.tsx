@@ -166,6 +166,7 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
         brain: p.brain,
         sourceId: p.ref.sourceId,
         slug: p.ref.slug,
+        chunkId: p.ref.chunkId,
       }),
     // Its failure is said in the panel, with a retry: no toast besides.
     meta: { silent: true },

@@ -1662,7 +1662,7 @@ export interface ApiClient {
      */
     readBrainPage(
       orgId: string,
-      input: { serverId: string; brain: string; sourceId: string; slug: string },
+      input: { serverId: string; brain: string; sourceId: string; slug: string; chunkId: number | null },
     ): Promise<BrainPageRead>;
     /** The team's servers and the person's own. `others`: also everyone else's personal ones (who manages connectors gets them, as read-only rows). */
     list(orgId: string, options?: { others?: boolean }): Promise<CustomServer[]>;

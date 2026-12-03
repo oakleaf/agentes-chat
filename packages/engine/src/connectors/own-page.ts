@@ -16,34 +16,38 @@ export type OwnPage =
   | { found: true; title: string; text: string; revision: string | null; connection: { id: string; label: string } }
   /** No connection of the person's own lists the brain's `get_page`: they connect the brain as themselves first. */
   | { found: false; reason: "no_connection" }
-  /** Their own sign-in doesn't reach the page (it isn't theirs to read, or it is gone). */
+  /** Their own sign-in doesn't reach the page (it isn't theirs to read, or it is gone), or no brain of theirs by that
+   * name holds the passage the search matched. */
   | { found: false; reason: "not_readable" };
 
 /**
  * A brain page a run's search returned (`page-refs.ts`), read with the person's own sign-in (ADR 0272): only a
- * personal connection of theirs (ADR 0099 addendum) to the same server the search went to (`serverId`, by
- * `serverKey`) is used, never the agent's nor the team's, so the page shows only if they may read
- * it themselves. One read tool, the brain's `get_page` (`<brain>__get_page`, or behind a gateway's target
- * `<target>___<brain>__get_page`), and only on a working connection that lists it, the newest first.
+ * personal connection of theirs (ADR 0099 addendum) is used, never the agent's nor the team's, so the page shows only
+ * if they may read it themselves. One read tool, the brain's `get_page` (`<brain>__get_page`, or behind a gateway's
+ * target `<target>___<brain>__get_page`), on a working connection that lists it, the newest first.
+ *
+ * Their own connection to the server the search went to (`serverId`, by `serverKey`) answers for the brain. Another
+ * server's brain of the same name is the same brain only when it holds the passage the search matched: it is read
+ * around that passage (`around_chunk_id`), and a brain that has no such passage on that page refuses (a brain's name
+ * alone is no proof: every person's own brain is called `brain`). Without a passage only the same server is asked.
  */
 export async function readOwnPage(
   deps: CustomDeps,
   actorId: string,
   orgId: string,
-  input: { serverId: string; brain: string; sourceId: string; slug: string },
+  input: { serverId: string; brain: string; sourceId: string; slug: string; chunkId: number | null },
 ): Promise<OwnPage> {
   await requirePermission(deps.db, actorId, orgId, "read");
   if (!BRAIN.test(input.brain)) throw new ValidationError("Not a brain's name", "page.brain");
   if (!deps.connect) throw new Error("no MCP connect configured");
+  const connect = deps.connect;
   const tool = `${input.brain}__get_page`;
   const behindGateway = `___${tool}`;
-  // The server the search went to: a brain's name is only that server's (another door may have one by that name).
   const [searched] = await deps.db
     .select({ serverUrl: connectorConnections.serverUrl })
     .from(connectorConnections)
     .where(and(eq(connectorConnections.id, input.serverId), eq(connectorConnections.orgId, orgId)));
-  if (!searched?.serverUrl) return { found: false, reason: "no_connection" };
-  const key = serverKey(searched.serverUrl);
+  const key = searched?.serverUrl ? serverKey(searched.serverUrl) : null;
   const rows = await deps.db
     .select({ connection: connectorConnections, tool: customTools.name })
     .from(connectorConnections)
@@ -61,29 +65,49 @@ export async function readOwnPage(
       ),
     )
     .orderBy(desc(connectorConnections.createdAt));
-  const row = rows.find((r) => r.connection.serverUrl !== null && serverKey(r.connection.serverUrl) === key);
-  if (!row) return { found: false, reason: "no_connection" };
-  const c: ConnectorConnection = row.connection;
-  let sent: Record<string, string> | undefined;
-  let answer: { content: string; isError: boolean };
-  try {
-    sent = await connectionHeaders(deps, c);
-    const session = await deps.connect(c, sent);
+  const page = { slug: input.slug, source_id: input.sourceId };
+  const around = input.chunkId === null ? null : { ...page, around_chunk_id: input.chunkId, context_lines: 20 };
+  const call = async (row: (typeof rows)[number], args: Record<string, unknown>) => {
+    const c: ConnectorConnection = row.connection;
+    let sent: Record<string, string> | undefined;
     try {
-      answer = await session.callTool(row.tool, { slug: input.slug, source_id: input.sourceId });
-    } finally {
-      await session.close().catch(() => {});
+      sent = await connectionHeaders(deps, c);
+      const session = await connect(c, sent);
+      try {
+        return await session.callTool(row.tool, args);
+      } finally {
+        await session.close().catch(() => {});
+      }
+    } catch (error) {
+      await noteRefusedSignIn(deps, c, error, sent);
+      throw error;
     }
-  } catch (error) {
-    await noteRefusedSignIn(deps, c, error, sent);
-    throw error;
+  };
+  const same = rows.find((r) => key !== null && serverKey(r.connection.serverUrl) === key);
+  if (same) {
+    // The same server: the passage first; a page edited since the search no longer has it, the page itself then.
+    let answer = around ? await call(same, around) : null;
+    if (!answer || answer.isError) answer = await call(same, page);
+    return answer.isError
+      ? { found: false, reason: "not_readable" }
+      : shown(answer.content, input.slug, same.connection);
   }
-  if (answer.isError) return { found: false, reason: "not_readable" };
-  const page = parsed(answer.content);
+  if (!around || rows.length === 0) return { found: false, reason: "no_connection" };
+  for (const row of rows) {
+    const answer = await call(row, around);
+    if (!answer.isError) return shown(answer.content, input.slug, row.connection);
+  }
+  return { found: false, reason: "not_readable" };
+}
+
+/** What a read answered, as the page shows it: the passage read around, or else the page's whole text. */
+function shown(content: string, slug: string, c: ConnectorConnection): OwnPage {
+  const page = parsed(content);
+  const window = page?.window as { text?: unknown } | undefined;
   return {
     found: true,
-    title: unquoted(page?.title) || input.slug,
-    text: cutText(unquoted(page?.compiled_truth) || answer.content, PAGE_CHARS),
+    title: unquoted(page?.title) || slug,
+    text: cutText(unquoted(window?.text) || unquoted(page?.compiled_truth) || content, PAGE_CHARS),
     revision: typeof page?.revision === "string" ? page.revision : null,
     connection: { id: c.id, label: c.label },
   };
