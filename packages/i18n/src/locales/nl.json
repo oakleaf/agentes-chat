@@ -9,6 +9,7 @@
     "title": "Deze run op een kaart",
     "close": "Kaart sluiten",
     "waiting": "Wacht op de eerste aanroep",
+    "noCalls": "Deze uitvoering heeft geen tools aangeroepen.",
     "skill": "Heeft de skill {{name}} geladen",
     "pages_one": "{{count}} pagina kwam terug",
     "pages_other": "{{count}} pagina’s kwamen terug",

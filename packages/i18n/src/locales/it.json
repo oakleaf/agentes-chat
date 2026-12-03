@@ -9,6 +9,7 @@
     "title": "Questa esecuzione su una mappa",
     "close": "Chiudi la mappa",
     "waiting": "In attesa della prima chiamata",
+    "noCalls": "Questa esecuzione non ha chiamato nessuno strumento.",
     "skill": "Ha caricato la skill {{name}}",
     "pages_one": "È tornata {{count}} pagina",
     "pages_other": "Sono tornate {{count}} pagine",

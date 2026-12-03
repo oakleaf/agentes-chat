@@ -1660,7 +1660,10 @@ export interface ApiClient {
      * A brain page a run's search returned, read with the caller's own sign-in (a personal connection that lists
      * `<brain>__get_page`): `found: false` with `no_connection` or `not_readable` otherwise.
      */
-    readBrainPage(orgId: string, input: { brain: string; sourceId: string; slug: string }): Promise<BrainPageRead>;
+    readBrainPage(
+      orgId: string,
+      input: { serverId: string; brain: string; sourceId: string; slug: string },
+    ): Promise<BrainPageRead>;
     /** The team's servers and the person's own. `others`: also everyone else's personal ones (who manages connectors gets them, as read-only rows). */
     list(orgId: string, options?: { others?: boolean }): Promise<CustomServer[]>;
     /**

@@ -20,6 +20,9 @@
   "runMap.waiting": {
     "value": "Waiting for its first call"
   },
+  "runMap.noCalls": {
+    "value": "This run called no tools."
+  },
   "runMap.skill": {
     "value": "Loaded the skill {{name}}"
   },

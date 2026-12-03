@@ -18,6 +18,7 @@ export const en = {
     title: "This run on a map",
     close: "Close the map",
     waiting: "Waiting for its first call",
+    noCalls: "This run called no tools.",
     skill: "Loaded the skill {{name}}",
     pages_one: "{{count}} page came back",
     pages_other: "{{count}} pages came back",

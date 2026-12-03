@@ -119,17 +119,18 @@ async function brainWorld(getPage?: string) {
     ],
   });
   real = createConnectorToolSource(deps);
-  return { w, deps, brain };
+  return { w, deps, brain, serverId: team.server.id };
 }
 
 test("a brain search's pages are read from its whole answer and kept on its step, with the call's span", async () => {
-  const { w, brain } = await brainWorld();
+  const { w, brain, serverId } = await brainWorld();
   await w.say("@kai what do we know about acme?");
   await w.settle();
   const steps = await w.db.select().from(schema.agentRunSteps).orderBy(asc(schema.agentRunSteps.seq));
   const result = steps.find((s) => s.kind === "tool_result")?.data as {
     content: string;
     data: {
+      serverId: string;
       pages: { brain: string; refs: { rank: number; sourceId: string; slug: string; chunkId: number; at: number }[] };
     };
     trace: { traceId: string; spanId: string };
@@ -140,6 +141,8 @@ test("a brain search's pages are read from its whole answer and kept on its step
   expect(result.content).not.toContain("notes/page-20");
   // Every row, the last included, by its ids; the brain from the tool's name behind the gateway's target.
   expect(result.data.pages.brain).toBe("acme");
+  // The connection it went through: a page opens only through the viewer's own to the same server.
+  expect(result.data.serverId).toBe(serverId);
   expect(result.data.pages.refs.map((r) => r.slug)).toEqual(rows.map((r) => r.slug));
   expect(result.data.pages.refs.at(-1)).toMatchObject({
     rank: 20,
@@ -159,9 +162,18 @@ test("a brain search's pages are read from its whole answer and kept on its step
 });
 
 test("a page opens only with the person's own sign-in: never the team's, never someone else's", async () => {
-  const { w, deps, brain } = await brainWorld();
-  const page = { brain: "acme", sourceId: "brain", slug: "notes/page-20" };
+  const { w, deps, brain, serverId } = await brainWorld();
+  const page = { serverId, brain: "acme", sourceId: "brain", slug: "notes/page-20" };
   // Only the team's connection lists it (off for agents): no person's own, so nothing is read.
+  expect(await readOwnPage(deps, w.owner.id, w.org.id, page)).toEqual({ found: false, reason: "no_connection" });
+  // Their own sign-in to another server with a brain of the same name is not the brain the agent searched.
+  const elsewhere = await connectCustomServer(deps, w.owner.id, w.org.id, {
+    serverUrl: "https://other-brain.example.com/mcp",
+    apiKey: "ana-other-key",
+    label: "Another brain",
+    personal: true,
+  });
+  if (elsewhere.status !== "connected") throw new Error(`expected connected, got ${elsewhere.status}`);
   expect(await readOwnPage(deps, w.owner.id, w.org.id, page)).toEqual({ found: false, reason: "no_connection" });
   const own = await connectCustomServer(deps, w.owner.id, w.org.id, {
     serverUrl: "https://brain.example.com/mcp",
@@ -200,7 +212,7 @@ test("a page opens only with the person's own sign-in: never the team's, never s
 });
 
 test("a person's own sign-in to the gateway the agent searched through opens the page by the gateway's tool name", async () => {
-  const { w, deps, brain } = await brainWorld("gw___acme__get_page");
+  const { w, deps, brain, serverId } = await brainWorld("gw___acme__get_page");
   await connectCustomServer(deps, w.owner.id, w.org.id, {
     serverUrl: "https://brain.example.com/mcp",
     apiKey: "ana-own-key",
@@ -208,6 +220,7 @@ test("a person's own sign-in to the gateway the agent searched through opens the
     personal: true,
   });
   const read = await readOwnPage(deps, w.owner.id, w.org.id, {
+    serverId,
     brain: "acme",
     sourceId: "brain",
     slug: "notes/page-3",
@@ -216,7 +229,7 @@ test("a person's own sign-in to the gateway the agent searched through opens the
   expect(brain.calls.at(-1)?.name).toBe("gw___acme__get_page");
   // Another brain's name behind the same gateway is not this one.
   expect(
-    await readOwnPage(deps, w.owner.id, w.org.id, { brain: "cme", sourceId: "brain", slug: "notes/page-3" }),
+    await readOwnPage(deps, w.owner.id, w.org.id, { serverId, brain: "cme", sourceId: "brain", slug: "notes/page-3" }),
   ).toEqual({
     found: false,
     reason: "no_connection",

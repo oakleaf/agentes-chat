@@ -9,6 +9,7 @@
     "title": "Esta ejecución en un mapa",
     "close": "Cerrar el mapa",
     "waiting": "Esperando su primera llamada",
+    "noCalls": "Esta ejecución no llamó a ninguna herramienta.",
     "skill": "Cargó la habilidad {{name}}",
     "pages_one": "Volvió {{count}} página",
     "pages_other": "Volvieron {{count}} páginas",

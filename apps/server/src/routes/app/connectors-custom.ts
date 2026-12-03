@@ -402,11 +402,12 @@ export function customConnectorRoutes(deps: AppDeps) {
       security,
       summary: "Read a brain page a run's search returned, with the caller's own sign-in",
       description:
-        "Only a personal connection of the caller's that lists `<brain>__get_page` is used, never an agent's or the team's: the page shows only if the caller may read it themselves. `found: false` with `no_connection` (connect the brain as yourself first) or `not_readable` (your sign-in doesn't reach it).",
+        "Only a personal connection of the caller's to the server the search went to (`serverId`, the search step's `data.serverId`) that lists `<brain>__get_page` is used, never an agent's or the team's: the page shows only if the caller may read it themselves. `found: false` with `no_connection` (connect the brain as yourself first) or `not_readable` (your sign-in doesn't reach it).",
       request: {
         params: OrgParams,
         body: body(
           z.object({
+            serverId: z.uuid(),
             brain: z.string().min(1).max(63),
             sourceId: z.string().min(1).max(200),
             slug: z.string().min(1).max(500),

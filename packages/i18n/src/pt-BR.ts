@@ -18,6 +18,7 @@ export const ptBR = {
     title: "Esta execução num mapa",
     close: "Fechar o mapa",
     waiting: "Esperando a primeira chamada",
+    noCalls: "Esta execução não chamou nenhuma ferramenta.",
     skill: "Carregou a skill {{name}}",
     pages_one: "{{count}} página voltou",
     pages_other: "{{count}} páginas voltaram",

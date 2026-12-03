@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-03
-- Builds on: ADR 0016 (connectors), ADR 0099 addendum and ADR 0144 (a personal connection: its person alone uses it),
-  ADR 0190 (confidential results)
+- Builds on: ADR 0016 (connectors), ADR 0099 addendum of 2026-11-15 (a personal connection: its person alone uses
+  it), ADR 0190 (confidential results)
 - Code: engine `connectors/page-refs.ts` (`pageRefsOf`), `connectors/mcp.ts` (the custom tool's `data.pages`,
   `traced`), `tools/gateway.ts` (`stubbed` drops `pages`; the step's `trace` only when `traced`),
   `connectors/own-page.ts` (`readOwnPage`); route `POST /organizations/{orgId}/brain-pages/read`; web
@@ -26,13 +26,14 @@ the agent's answer would show a person what the agent may read, not what they ma
 2. **Confidential answers keep none.** An answer stubbed for a caller that may not read it (ADR 0190) loses `pages`
    with its text: a page's name says what it holds.
 3. **A page opens with the viewer's own sign-in.** `POST /organizations/{orgId}/brain-pages/read` (read permission)
-   uses only a working personal connection of the caller's (`owner_user_id` theirs, no `agent_id`, custom, active, not
-   revoked) that lists the brain's `get_page` (`<brain>__get_page`, or `<target>___<brain>__get_page`), the newest
+   takes the connection the search went through (`serverId`, the step's `data.serverId`) and uses only a working
+   personal connection of the caller's to the same server (`serverKey`: a brain's name is only that server's;
+   `owner_user_id` theirs, no `agent_id`, custom, active, not revoked) that lists the brain's `get_page` (`<brain>__get_page`, or `<target>___<brain>__get_page`), the newest
    first, and calls that one tool with `{ slug, source_id }`. Never the agent's connection nor the team's: what shows
    is what the person may read themselves. No such connection answers `no_connection`; the brain refusing answers
    `not_readable`. The read is the person's own, outside any run, so it is not a run's tool call and has no approval.
 4. **The step names its call's place in the run's trace** (`trace: { traceId, spanId }`) only when the call carried
-   the run's `traceparent` (`traced`): a catalog or Composio call never did.
+   the run's `traceparent` (`traced`): a catalog or Composio call never did. An approved call's step names it too.
 5. **The map** is a panel over the page from "Map" on a run's last reply, for people who see agents' work: its agent,
    each call (lit while it runs), each skill it loaded (`load_skill`), and every search's pages, hollow past the cut.
 

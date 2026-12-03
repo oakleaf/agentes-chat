@@ -9,6 +9,7 @@
     "title": "To uruchomienie na mapie",
     "close": "Zamknij mapę",
     "waiting": "Czeka na pierwsze wywołanie",
+    "noCalls": "To wykonanie nie wywołało żadnego narzędzia.",
     "skill": "Wczytano umiejętność {{name}}",
     "pages_one": "Wróciła {{count}} strona",
     "pages_few": "Wróciły {{count}} strony",

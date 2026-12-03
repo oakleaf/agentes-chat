@@ -38,9 +38,17 @@ interface MapCall {
   skill: string | null;
   running: boolean;
   failed: boolean;
+  /** The connection the call went through (`data.serverId`): a page opens only through the viewer's own to it. */
+  serverId: string | null;
   brain: string | null;
   pages: PageRef[];
   trace: { traceId: string; spanId: string } | null;
+}
+
+interface OpenPage {
+  serverId: string;
+  brain: string;
+  ref: PageRef;
 }
 
 interface LiveCall {
@@ -71,6 +79,7 @@ function callsOf(steps: RunStep[], live: LiveCall[], runLive: boolean): MapCall[
         skill: name === "load_skill" ? (skill?.name ?? str(s.data.detail) ?? str(input.name)) : null,
         running: !result && runLive,
         failed: result?.isError === true,
+        serverId: str(data.serverId),
         brain: pages?.brain ?? null,
         pages: pages?.refs ?? [],
         trace: (result?.trace ?? null) as MapCall["trace"],
@@ -89,6 +98,7 @@ function callsOf(steps: RunStep[], live: LiveCall[], runLive: boolean): MapCall[
       skill: w.tool === "load_skill" ? w.detail : null,
       running: w.running,
       failed: false,
+      serverId: null,
       brain: null,
       pages: [],
       trace: null,
@@ -148,10 +158,17 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
     refetchInterval: (q) =>
       q.state.status === "error" ? false : isLive || !ENDED.has(q.state.data?.run.status ?? "running") ? 1500 : false,
   });
-  const [open, setOpen] = useState<{ brain: string; ref: PageRef } | null>(null);
+  const [open, setOpen] = useState<OpenPage | null>(null);
   const read = useMutation({
-    mutationFn: (p: { brain: string; ref: PageRef }) =>
-      api.customConnectors.readBrainPage(org.id, { brain: p.brain, sourceId: p.ref.sourceId, slug: p.ref.slug }),
+    mutationFn: (p: OpenPage) =>
+      api.customConnectors.readBrainPage(org.id, {
+        serverId: p.serverId,
+        brain: p.brain,
+        sourceId: p.ref.sourceId,
+        slug: p.ref.slug,
+      }),
+    // Its failure is said in the panel, with a retry: no toast besides.
+    meta: { silent: true },
   });
   const runLive = isLive || (run.data ? !ENDED.has(run.data.run.status) : !run.isError);
   const live = (liveWork ?? []).flatMap((w) =>
@@ -160,7 +177,7 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
   const calls = callsOf(run.data?.steps ?? [], live, runLive);
   const agent = run.data ? dir.agentById.get(run.data.run.agentId) : undefined;
   // Every search's pages, in the order its calls came, each with the call that found it.
-  const pages = calls.flatMap((c, call) => c.pages.map((ref) => ({ ref, call, brain: c.brain })));
+  const pages = calls.flatMap((c, call) => c.pages.map((ref) => ({ ref, call, brain: c.brain, serverId: c.serverId })));
   const columns = Math.max(1, Math.ceil(pages.length / ROWS));
   const W = Math.max(460, PAGE_X + columns * COLUMN_W);
   const H = Math.max(300, calls.length * CALL_H + 20, Math.min(pages.length, ROWS) * ROW_H + 20);
@@ -169,8 +186,7 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
   const pageAt = (i: number) => ({ x: PAGE_X + Math.floor(i / ROWS) * COLUMN_W, y: 22 + (i % ROWS) * ROW_H });
   const past = pages.filter((p) => p.ref.at >= SHOWN_CHARS).length;
   const traces = calls.flatMap((c) => (c.pages.length > 0 && c.trace ? [c.trace] : []));
-  const openPage = (brain: string, ref: PageRef) => {
-    const p = { brain, ref };
+  const openPage = (p: OpenPage) => {
     setOpen(p);
     read.mutate(p);
   };
@@ -234,9 +250,9 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
           {pages.map((p, i) => {
             const at = pageAt(i);
             const hollow = p.ref.at >= SHOWN_CHARS;
-            const brain = p.brain;
+            const { brain, serverId } = p;
             const lines = pageLines(p.ref.slug);
-            const label = `${p.ref.sourceId}:${p.ref.slug} · chunk ${p.ref.chunkId ?? "?"}${hollow ? ` · ${t("runMap.pastCut")}` : ""}`;
+            const label = `${p.ref.sourceId}:${p.ref.slug}${p.ref.chunkId === null ? "" : ` #${p.ref.chunkId}`}${hollow ? ` · ${t("runMap.pastCut")}` : ""}`;
             const key = `${p.call}:${p.ref.rank}`;
             const dot = (
               <>
@@ -252,13 +268,13 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
               </>
             );
             // A page from a tool whose brain isn't known can't be asked for: drawn, not offered.
-            if (!brain)
+            if (!brain || !serverId)
               return (
                 <g key={key} className="run-map__page" data-past={hollow || undefined} data-closed>
                   {dot}
                 </g>
               );
-            const go = () => openPage(brain, p.ref);
+            const go = () => openPage({ serverId, brain, ref: p.ref });
             return (
               // biome-ignore lint/a11y/useSemanticElements: an SVG node acting as a button
               <g
@@ -282,7 +298,7 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
           })}
           {calls.length === 0 && (
             <text className="run-map__empty" x={W / 2} y={H / 2}>
-              {t("runMap.waiting")}
+              {t(runLive ? "runMap.waiting" : "runMap.noCalls")}
             </text>
           )}
         </svg>

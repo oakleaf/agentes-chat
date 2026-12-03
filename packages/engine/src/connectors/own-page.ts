@@ -4,6 +4,7 @@ import { cutText } from "../format";
 import { requirePermission } from "../organizations";
 import { type ConnectorConnection, connectionHeaders, noteRefusedSignIn } from "./connections";
 import { CUSTOM_PREFIX, type CustomDeps } from "./custom";
+import { serverKey } from "./oauth-mcp";
 
 const { connectorConnections, customTools } = schema;
 
@@ -19,8 +20,9 @@ export type OwnPage =
   | { found: false; reason: "not_readable" };
 
 /**
- * A brain page a run's search returned (`page-refs.ts`), read with the person's own sign-in: only a personal
- * connection of theirs (ADR 0144) is used, never the agent's nor the team's, so the page shows only if they may read
+ * A brain page a run's search returned (`page-refs.ts`), read with the person's own sign-in (ADR 0272): only a
+ * personal connection of theirs (ADR 0099 addendum) to the same server the search went to (`serverId`, by
+ * `serverKey`) is used, never the agent's nor the team's, so the page shows only if they may read
  * it themselves. One read tool, the brain's `get_page` (`<brain>__get_page`, or behind a gateway's target
  * `<target>___<brain>__get_page`), and only on a working connection that lists it, the newest first.
  */
@@ -28,14 +30,21 @@ export async function readOwnPage(
   deps: CustomDeps,
   actorId: string,
   orgId: string,
-  input: { brain: string; sourceId: string; slug: string },
+  input: { serverId: string; brain: string; sourceId: string; slug: string },
 ): Promise<OwnPage> {
   await requirePermission(deps.db, actorId, orgId, "read");
   if (!BRAIN.test(input.brain)) throw new ValidationError("Not a brain's name", "page.brain");
   if (!deps.connect) throw new Error("no MCP connect configured");
   const tool = `${input.brain}__get_page`;
   const behindGateway = `___${tool}`;
-  const [row] = await deps.db
+  // The server the search went to: a brain's name is only that server's (another door may have one by that name).
+  const [searched] = await deps.db
+    .select({ serverUrl: connectorConnections.serverUrl })
+    .from(connectorConnections)
+    .where(and(eq(connectorConnections.id, input.serverId), eq(connectorConnections.orgId, orgId)));
+  if (!searched?.serverUrl) return { found: false, reason: "no_connection" };
+  const key = serverKey(searched.serverUrl);
+  const rows = await deps.db
     .select({ connection: connectorConnections, tool: customTools.name })
     .from(connectorConnections)
     .innerJoin(customTools, eq(customTools.connectionId, connectorConnections.id))
@@ -51,8 +60,8 @@ export async function readOwnPage(
         isNull(customTools.removedAt),
       ),
     )
-    .orderBy(desc(connectorConnections.createdAt))
-    .limit(1);
+    .orderBy(desc(connectorConnections.createdAt));
+  const row = rows.find((r) => r.connection.serverUrl !== null && serverKey(r.connection.serverUrl) === key);
   if (!row) return { found: false, reason: "no_connection" };
   const c: ConnectorConnection = row.connection;
   let sent: Record<string, string> | undefined;

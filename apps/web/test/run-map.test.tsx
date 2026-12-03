@@ -12,6 +12,7 @@ import { renderPage, settle } from "./render";
 afterEach(() => cleanup());
 
 const RUN_ID = "00000000-0000-4000-8000-00000000f001";
+const SERVER_ID = "00000000-0000-4000-8000-00000000f002";
 const refs = Array.from({ length: 20 }, (_, i) => ({
   rank: i + 1,
   sourceId: "brain",
@@ -73,7 +74,7 @@ function seeded() {
         name: "brain_gw___acme__search",
         isError: false,
         content: "[…]",
-        data: { connector: "custom", pages: { brain: "acme", refs } },
+        data: { connector: "custom", serverId: SERVER_ID, pages: { brain: "acme", refs } },
         trace: { traceId: RUN_ID.replaceAll("-", ""), spanId: "5fa11eaeaec0eb53" },
       },
     },
@@ -103,7 +104,12 @@ test("the map shows the skill it loaded, the search, and every page the whole an
   if (!last) throw new Error("no page");
   fireEvent.click(last);
   await settle(5);
-  expect(read).toHaveBeenCalledWith(expect.any(String), { brain: "acme", sourceId: "brain", slug: "notes/page-20" });
+  expect(read).toHaveBeenCalledWith(expect.any(String), {
+    serverId: SERVER_ID,
+    brain: "acme",
+    sourceId: "brain",
+    slug: "notes/page-20",
+  });
   // The fake has no connection of the viewer's own: it says how to read it, and shows nothing of the page.
   expect(container.textContent).toContain("Conecte este cérebro como você mesmo");
 });

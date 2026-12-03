@@ -9,6 +9,7 @@
     "title": "Run ini di peta",
     "close": "Tutup peta",
     "waiting": "Menunggu panggilan pertamanya",
+    "noCalls": "Eksekusi ini tidak memanggil alat apa pun.",
     "skill": "Memuat skill {{name}}",
     "pages_other": "{{count}} halaman kembali",
     "hollow_other": "{{count}} hanya di jawaban utuh, setelah 4000 karakter langkah (berongga)",

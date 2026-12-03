@@ -9,6 +9,7 @@
     "title": "Dieser Lauf auf einer Karte",
     "close": "Karte schließen",
     "waiting": "Wartet auf den ersten Aufruf",
+    "noCalls": "Diese Ausführung hat kein Werkzeug aufgerufen.",
     "skill": "Hat den Skill {{name}} geladen",
     "pages_one": "{{count}} Seite kam zurück",
     "pages_other": "{{count}} Seiten kamen zurück",

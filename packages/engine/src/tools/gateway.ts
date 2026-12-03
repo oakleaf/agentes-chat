@@ -1326,6 +1326,7 @@ export function createToolGateway(deps: {
       .where(sql`${approvals.id} = ${approval.id}`);
     recordRead(ctx.runId, approval.tool, output.content, output.data, approval.params);
     const confidential = marks !== undefined;
+    const trace = output.traced ? traceOf(ctx.runId, span) : undefined;
     const step = {
       toolUseId,
       name: approval.tool,
@@ -1333,6 +1334,7 @@ export function createToolGateway(deps: {
       isError: output.isError === true,
       content: shown(output.content),
       ...(tool?.external ? { external: true } : {}),
+      ...(trace ? { trace } : {}),
       ...(output.data || outside || confidential
         ? { data: { ...output.data, ...(outside ? { outside: true } : {}), ...(confidential ? { confidential } : {}) } }
         : {}),

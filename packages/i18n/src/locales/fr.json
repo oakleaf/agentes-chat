@@ -9,6 +9,7 @@
     "title": "Cette exécution sur une carte",
     "close": "Fermer la carte",
     "waiting": "En attente de son premier appel",
+    "noCalls": "Cette exécution n’a appelé aucun outil.",
     "skill": "A chargé la compétence {{name}}",
     "pages_one": "{{count}} page est revenue",
     "pages_other": "{{count}} pages sont revenues",

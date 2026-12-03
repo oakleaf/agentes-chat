@@ -9,6 +9,7 @@
     "title": "Bu çalıştırma haritada",
     "close": "Haritayı kapat",
     "waiting": "İlk çağrısı bekleniyor",
+    "noCalls": "Bu çalıştırma hiçbir araç çağırmadı.",
     "skill": "{{name}} yeteneğini yükledi",
     "pages_one": "{{count}} sayfa geri geldi",
     "pages_other": "{{count}} sayfa geri geldi",

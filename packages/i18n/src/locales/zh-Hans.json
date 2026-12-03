@@ -9,6 +9,7 @@
     "title": "这次运行的地图",
     "close": "关闭地图",
     "waiting": "正在等待第一次调用",
+    "noCalls": "这次运行没有调用任何工具。",
     "skill": "加载了技能 {{name}}",
     "pages_other": "返回了 {{count}} 个页面",
     "hollow_other": "{{count}} 个只在完整回答中，在该步骤的 4000 个字符之后（空心）",
