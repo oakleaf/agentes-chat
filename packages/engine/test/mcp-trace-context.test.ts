@@ -38,14 +38,17 @@ async function traced(listed: boolean) {
   });
   await w.settle();
   const [approval] = await w.db.select().from(schema.approvals);
-  const [run] = await w.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, approval?.runId ?? ""));
+  const [run] = await w.db
+    .select()
+    .from(schema.agentRuns)
+    .where(eq(schema.agentRuns.id, approval?.runId ?? ""));
   const calls = w.vault.requests.map((r) => {
     const [, traceId, spanId] = TRACEPARENT.exec(String(r.meta?.traceparent ?? "")) ?? [];
     return { name: r.name, traceId, spanId, baggage: r.meta?.baggage };
   });
   const audit = (await w.db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "tool.call")))
     .filter((a) => a.outcome !== "pending")
-    .map((a) => ({ tool: a.targetId, trace: (a.details as { trace?: unknown }).trace, approvalId: a.details }));
+    .map((a) => ({ tool: a.targetId, trace: (a.details as { trace?: unknown }).trace }));
   return { w, run, approval, calls, audit };
 }
 
