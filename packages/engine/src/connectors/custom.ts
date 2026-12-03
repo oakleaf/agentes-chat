@@ -580,6 +580,8 @@ export async function storeCustomConnection(
     label: string;
     authType: "oauth" | "api_key" | "none" | typeof CLIENT_CREDENTIALS | typeof AWS_ROLE;
     secret: ConnectionSecret | null;
+    /** What signs the account check when the kept secret holds no token (an AWS role's, held in memory alone). */
+    signInHeaders?: Record<string, string>;
     tokenExpiresAt?: Date | null;
     oauthClientId?: string | null;
     resource?: string | null;
@@ -610,7 +612,7 @@ export async function storeCustomConnection(
           deps,
           preset?.account,
           reached,
-          input.secret ? secretHeaders(input.secret, input.serverUrl) : {},
+          input.signInHeaders ?? (input.secret ? secretHeaders(input.secret, input.serverUrl) : {}),
         )
       : null;
   // Composio's name for the account when the entry's account action didn't say: a name, never an identity.
@@ -1216,8 +1218,8 @@ export interface AgentAwsRole {
 /**
  * Connects a server by address as one agent by its AWS role (ADR 0271): this server becomes the role, naming it, and
  * STS signs a short token for the one audience; a first token is fetched before anything is kept, so a role that
- * refuses this server is a 400 `connector.role_refused` and nothing is stored. The role and the token are sealed in
- * the connection's secret and never returned; the connection is granted to that agent alone. With `connectionId`,
+ * refuses this server is a 400 `connector.role_refused` and nothing is stored. The role is sealed in the connection's
+ * secret and never returned, its token held in this process's memory alone (addendum of 2026-12-03); the connection is granted to that agent alone. With `connectionId`,
  * that agent's connection takes the role in place, also one that signed in with a client (its client is erased).
  */
 async function connectAsRole(
@@ -1233,7 +1235,7 @@ async function connectAsRole(
 ): Promise<CustomConnectStart> {
   const agent = await ownAgent(deps.db, actorId, orgId, input.role.agentId);
   const role = { roleArn: input.role.roleArn, audience: input.role.audience };
-  const token = await awsRoleToken(deps, role, orgId).catch((error) => {
+  const token = await awsRoleToken(deps, role, orgId, new Date(), true).catch((error) => {
     if (error instanceof AwsRoleRefused) {
       throw new ValidationError("AWS refused this server the agent's role", "connector.role_refused");
     }
@@ -1242,11 +1244,8 @@ async function connectAsRole(
   });
   // The server at the address takes the token before anything is kept or moved: a wrong address or audience is said
   // now, never found after a move took away what was given for the old server.
-  const probe = await probeMcpServer(
-    deps,
-    input.serverUrl,
-    secretHeaders({ accessToken: token.accessToken }, input.serverUrl),
-  ).catch((error) => {
+  const signInHeaders = secretHeaders({ accessToken: token.accessToken }, input.serverUrl);
+  const probe = await probeMcpServer(deps, input.serverUrl, signInHeaders).catch((error) => {
     if (error instanceof ValidationError && error.code === "connector.oauth_discovery") return null;
     throw error;
   });
@@ -1264,8 +1263,9 @@ async function connectAsRole(
     label: input.label,
     agentName: agent.name,
     authType: AWS_ROLE,
-    secret: { accessToken: token.accessToken, awsRole: role },
-    tokenExpiresAt: token.expiresAt,
+    secret: { awsRole: role },
+    signInHeaders,
+    tokenExpiresAt: null,
     resource: null,
     connectionId: input.connectionId,
     agentId: agent.id,

@@ -55,10 +55,7 @@ export class AwsRoleUnavailable extends Error {
 /** The shortest session STS gives: the role is only held for the one token asked as it. */
 const SESSION_SECONDS = 900;
 
-/**
- * Each of the two calls ends by this, retries included: both within a refresh's 30 s lease (`refreshOnce`), so no
- * call outlives it while another process fetches in its place.
- */
+/** Each of the two calls ends by this, retries included: a tool call waits on them for at most 20 s. */
 const CALL_MS = 10_000;
 
 /**
@@ -143,7 +140,7 @@ export function createStsRoleTokens(
             new GetWebIdentityTokenCommand({
               Audience: [audience],
               DurationSeconds: seconds,
-              SigningAlgorithm: "RS256",
+              SigningAlgorithm: "ES384",
             }),
             { abortSignal: AbortSignal.timeout(CALL_MS) },
           )

@@ -5,11 +5,11 @@
 - Builds on: ADR 0270 (an agent's own connection, one per agent, `connector_connections.agent_id`)
 - Code: adapter `packages/adapters/src/aws-role.ts` (`createStsRoleTokens`, `AwsRoleRefused`, `AwsRoleUnavailable`;
   `@aws-sdk/client-sts`, loaded on first use); engine `connectors/aws-role.ts` (`checkAwsRole`, `awsRoleToken`,
-  `setAwsRoleTokens`, `AWS_ROLE_EARLY_MS`), `connectors/connections.ts` (`AWS_ROLE`, `signsInAsAgent`, the secret's
-  `awsRole`, `expiring`, `refreshTokens`, `noteRefusedSignIn`), `connectors/custom.ts` (`connectCustomServer`'s
+  `dropAwsRoleToken`, `setAwsRoleTokens`, `AWS_ROLE_EARLY_MS`), `connectors/connections.ts` (`AWS_ROLE`,
+  `signsInAsAgent`, the secret's `awsRole`, `roleToken`, `noteRefusedSignIn`), `connectors/custom.ts` (`connectCustomServer`'s
   `awsRole`, `connectAsRole`, `storedSignIn`, `movesTo`, `reconnectTarget`'s `authType`), `connectors/mcp.ts`
   (`withSession`'s one retry); setting `AWS_ROLE_STS_REGION` (`apps/server/src/start.ts`); route
-  `POST …/connectors/custom` (`awsRole`); tests `packages/engine/test/connectors.test.ts` ("an agent's own AWS role")
+  `POST …/connectors/custom` (`awsRole`); tests `packages/engine/test/connectors.test.ts` ("an agent's own AWS role") and `aws-role-token.test.ts`
 
 ## Context
 
@@ -113,3 +113,26 @@ against a real account's roles on 2026-12-02).
   one who knows another's agent role and audience could connect it. The account that makes the roles closes that by
   adding the condition above; nothing here changes when it does.
 - The AWS SDK's STS client is a new dependency of the adapters, loaded only when a role signs in.
+
+## Addendum (2026-12-03): ES384, and the token held in memory only
+
+Two changes to points 2 and 3, for a server whose agents' roles allow a token signed one way only:
+
+1. **ES384.** `GetWebIdentityToken` is asked with `SigningAlgorithm: ES384`, never RS256. A role's policy may pin the
+   algorithm (`sts:SigningAlgorithm`); ES384 is the one STS documents beside RS256 and the shorter signature. A server
+   that checks the token against the issuer's published keys (`/.well-known/jwks.json`) takes either, so nothing
+   changes for one that doesn't pin it. There is no setting: one algorithm for every role.
+2. **The token is never written anywhere.** The connection's sealed secret keeps the role and the audience alone; its
+   `token_expires_at` stays empty. The token is held in this process's memory, by the workspace, the role and the
+   audience (the workspace because it is the role's external id: a token got for one workspace is never handed to
+   another naming the same role), and asked of STS again in its last two minutes (`AWS_ROLE_EARLY_MS`). Calls of one
+   process that need it at once share one ask; each process asks for its own, so the cross-process refresh lease of
+   point 3 no longer applies to a role. Making or reconnecting a connection always asks STS, whatever is held: the
+   check of point 1 is against AWS as it stands. A 401 lets go of the token that call sent, if it is still the one held,
+   and the call goes once more; the rest of point 3 holds (STS refusing the role, or a server that no longer signs
+   agents in by a role, marks the connection `needs_reconnect`; anything else fails that call).
+
+A failed ask that isn't AWS refusing the role (STS busy) keeps what is held, a token that ends before it could be sent
+is never held, and a call holding the row as it was before a Reconectar marks it only while the row still names that
+role. Point 2's 10 s bound on each STS call now bounds how long a call waits, not a lease. A token sealed in a row
+before this change is never read again; it had ended within five minutes of being got.
