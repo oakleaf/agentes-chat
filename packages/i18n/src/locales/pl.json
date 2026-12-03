@@ -3,6 +3,27 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Twój zespół i twoi agenci w jednej rozmowie"
   },
+  "runMap": {
+    "open": "Mapa",
+    "openTitle": "Pokaż to uruchomienie na mapie",
+    "title": "To uruchomienie na mapie",
+    "close": "Zamknij mapę",
+    "waiting": "Czeka na pierwsze wywołanie",
+    "skill": "Wczytano umiejętność {{name}}",
+    "pages_one": "Wróciła {{count}} strona",
+    "pages_few": "Wróciły {{count}} strony",
+    "pages_many": "Wróciło {{count}} stron",
+    "pages_other": "Wróciło {{count}} stron",
+    "hollow_one": "{{count}} tylko w całej odpowiedzi, po 4000 znakach kroku (pusta)",
+    "hollow_few": "{{count}} tylko w całej odpowiedzi, po 4000 znakach kroku (puste)",
+    "hollow_many": "{{count}} tylko w całej odpowiedzi, po 4000 znakach kroku (puste)",
+    "hollow_other": "{{count}} tylko w całej odpowiedzi, po 4000 znakach kroku (puste)",
+    "span": "wywołanie {{span}} w śladzie {{trace}}",
+    "pastCut": "po pierwszych 4000 znakach kroku",
+    "readWith": "Odczytano Twoim własnym logowaniem: {{connection}}",
+    "noConnection": "Połącz ten mózg jako Ty, aby czytać jego strony: Konektory, Twoje własne konto.",
+    "notReadable": "Twoje własne logowanie nie sięga tej strony."
+  },
   "common": {
     "close": "Zamknij",
     "details": "Szczegóły",

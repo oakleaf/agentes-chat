@@ -1504,6 +1504,7 @@ export function createToolGateway(deps: {
             ? { ...output.data, ...outside, ...(confidential ? { confidential } : {}) }
             : null;
         recordRead(ctx.runId, call.name, output.content, output.data, call.input);
+        const trace = traceOf(ctx.runId, span);
         const result = {
           toolUseId: call.toolUseId,
           name: call.name,
@@ -1512,6 +1513,8 @@ export function createToolGateway(deps: {
           // `shown` drops the outside-content envelope; learning still needs to know the text came from outside.
           ...(tool?.external ? { external: true } : {}),
           ...(data ? { data } : {}),
+          // The call's place in its run's trace, as the server it called got it: what the server records joins here.
+          ...(trace ? { trace } : {}),
           ...(autoApproved ? { autoApproved } : {}),
         };
         if (confidential) await markedStep(ctx, tool?.connectionId ?? null, result);

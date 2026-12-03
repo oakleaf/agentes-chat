@@ -426,6 +426,10 @@ export interface OpenedWorkspace {
   me?: Me;
 }
 
+export type BrainPageRead =
+  | { found: true; title: string; text: string; revision: string | null; connection: { id: string; label: string } }
+  | { found: false; reason: "no_connection" | "not_readable" };
+
 export interface ApiClient {
   system: {
     health(): Promise<Health>;
@@ -1652,6 +1656,11 @@ export interface ApiClient {
     undo(orgId: string, proposalId: string): Promise<Proposal>;
   };
   customConnectors: {
+    /**
+     * A brain page a run's search returned, read with the caller's own sign-in (a personal connection that lists
+     * `<brain>__get_page`): `found: false` with `no_connection` or `not_readable` otherwise.
+     */
+    readBrainPage(orgId: string, input: { brain: string; sourceId: string; slug: string }): Promise<BrainPageRead>;
     /** The team's servers and the person's own. `others`: also everyone else's personal ones (who manages connectors gets them, as read-only rows). */
     list(orgId: string, options?: { others?: boolean }): Promise<CustomServer[]>;
     /**

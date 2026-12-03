@@ -52,6 +52,7 @@ import {
   syncCustomTools,
   type ToolAccess,
 } from "./custom";
+import { pageRefsOf } from "./page-refs";
 import { auditLabel, personalTool, usableConnections } from "./personal";
 import { applyToolPins } from "./pins";
 import { type ComposioWay, composioAction, presetForServer } from "./presets";
@@ -791,11 +792,19 @@ export function createConnectorToolSource(
               },
             }).catch(() => {});
           }
+          // A brain search's pages, from the whole answer: the step keeps only its first 4000 characters.
+          const pages = result.isError ? null : pageRefsOf(tool.name, result.content);
           return {
             content: result.content,
             isError: result.isError,
             ...(result.images ? { images: result.images } : {}),
-            data: { connector: "custom", serverId: connection.id, tool: tool.name, isError: result.isError },
+            data: {
+              connector: "custom",
+              serverId: connection.id,
+              tool: tool.name,
+              isError: result.isError,
+              ...(pages ? { pages } : {}),
+            },
             // Only a listed server's word counts: any other could lock a run by saying so.
             ...(vouched && result.meta?.[CONFIDENTIAL_META_KEY] === true ? { confidential: true as const } : {}),
           };

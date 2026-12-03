@@ -3,6 +3,21 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · 你的团队和智能体，在同一对话中"
   },
+  "runMap": {
+    "open": "地图",
+    "openTitle": "在地图上显示这次运行",
+    "title": "这次运行的地图",
+    "close": "关闭地图",
+    "waiting": "正在等待第一次调用",
+    "skill": "加载了技能 {{name}}",
+    "pages_other": "返回了 {{count}} 个页面",
+    "hollow_other": "{{count}} 个只在完整回答中，在该步骤的 4000 个字符之后（空心）",
+    "span": "追踪 {{trace}} 中的调用 {{span}}",
+    "pastCut": "在该步骤的前 4000 个字符之后",
+    "readWith": "用你自己的登录读取：{{connection}}",
+    "noConnection": "以你自己的身份连接这个大脑来阅读它的页面：连接器，你自己的账号。",
+    "notReadable": "你自己的登录无法访问此页面。"
+  },
   "common": {
     "close": "关闭",
     "details": "详情",

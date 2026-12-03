@@ -96,6 +96,8 @@ export { purgeTelegramUpdates, telegramWebhookPath } from "./connectors/native/t
 export * from "./connectors/oauth-mcp";
 export * from "./connectors/oauth-return";
 export * from "./connectors/own-client";
+export * from "./connectors/own-page";
+export * from "./connectors/page-refs";
 export * from "./connectors/personal";
 export * from "./connectors/pins";
 export * from "./connectors/presets";

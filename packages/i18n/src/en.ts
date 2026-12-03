@@ -12,6 +12,23 @@ export const en = {
     /** The browser tab's title on every screen that doesn't set its own. */
     tabTitle: "agentes.chat · Your team and your agents, in the same conversation",
   },
+  runMap: {
+    open: "Map",
+    openTitle: "Show this run on a map",
+    title: "This run on a map",
+    close: "Close the map",
+    waiting: "Waiting for its first call",
+    skill: "Loaded the skill {{name}}",
+    pages_one: "{{count}} page came back",
+    pages_other: "{{count}} pages came back",
+    hollow_one: "{{count}} only in the whole answer, past the step's 4000 characters (hollow)",
+    hollow_other: "{{count}} only in the whole answer, past the step's 4000 characters (hollow)",
+    span: "call {{span}} in trace {{trace}}",
+    pastCut: "past the step's first 4000 characters",
+    readWith: "Read with your own sign-in: {{connection}}",
+    noConnection: "Connect this brain as yourself to read its pages: Connectors, your own account.",
+    notReadable: "Your own sign-in doesn't reach this page.",
+  },
   common: {
     close: "Close",
     details: "Details",

@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Il tuo team e i tuoi agenti, nella stessa conversazione"
   },
+  "runMap": {
+    "open": "Mappa",
+    "openTitle": "Mostra questa esecuzione su una mappa",
+    "title": "Questa esecuzione su una mappa",
+    "close": "Chiudi la mappa",
+    "waiting": "In attesa della prima chiamata",
+    "skill": "Ha caricato la skill {{name}}",
+    "pages_one": "È tornata {{count}} pagina",
+    "pages_other": "Sono tornate {{count}} pagine",
+    "hollow_one": "{{count}} solo nella risposta intera, dopo i 4000 caratteri del passo (vuota)",
+    "hollow_other": "{{count}} solo nella risposta intera, dopo i 4000 caratteri del passo (vuote)",
+    "span": "chiamata {{span}} nella traccia {{trace}}",
+    "pastCut": "dopo i primi 4000 caratteri del passo",
+    "readWith": "Letta con il tuo accesso: {{connection}}",
+    "noConnection": "Collega questo cervello a tuo nome per leggerne le pagine: Connettori, il tuo account.",
+    "notReadable": "Il tuo accesso non raggiunge questa pagina."
+  },
   "common": {
     "close": "Chiudi",
     "details": "Dettagli",

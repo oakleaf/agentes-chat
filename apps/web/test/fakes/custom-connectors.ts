@@ -142,6 +142,8 @@ export function createMockCustomConnectors(
     return s;
   };
   return {
+    // The fake has no brain: a page read finds no connection of the person's own.
+    readBrainPage: async () => ({ found: false as const, reason: "no_connection" as const }),
     list: async (orgId, options) =>
       clone(list(orgId).filter((s) => options?.others || !s.ownerUserId || s.ownerUserId === meId())),
     connect: async (orgId, input) => {

@@ -18,7 +18,7 @@ import type {
   VaultKeysImportResult,
   VaultOverview,
 } from "../vault/types";
-import type { HttpApi, OpenedWorkspace } from "./client";
+import type { BrainPageRead, HttpApi, OpenedWorkspace } from "./client";
 import { ApiError, createFileRequester, createRequester, enc, type TransportOptions } from "./http";
 import type {
   AccountDeletionPlan,
@@ -2143,6 +2143,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
     },
     customConnectors: {
+      readBrainPage: (orgId, input) => request<BrainPageRead>(`${org(orgId)}/brain-pages/read`, { json: input }),
       list: async (orgId, options) =>
         (await request<{ servers: CustomServer[] }>(`${org(orgId)}/connectors/custom${othersQuery(options)}`)).servers,
       connect: (orgId, input) => request<CustomConnectStart>(`${org(orgId)}/connectors/custom`, { json: input }),

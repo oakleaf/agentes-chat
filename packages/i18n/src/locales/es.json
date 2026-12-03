@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Tu equipo y tus agentes, en la misma conversación"
   },
+  "runMap": {
+    "open": "Mapa",
+    "openTitle": "Mostrar esta ejecución en un mapa",
+    "title": "Esta ejecución en un mapa",
+    "close": "Cerrar el mapa",
+    "waiting": "Esperando su primera llamada",
+    "skill": "Cargó la habilidad {{name}}",
+    "pages_one": "Volvió {{count}} página",
+    "pages_other": "Volvieron {{count}} páginas",
+    "hollow_one": "{{count}} solo en la respuesta entera, después de los 4000 caracteres del paso (hueca)",
+    "hollow_other": "{{count}} solo en la respuesta entera, después de los 4000 caracteres del paso (huecas)",
+    "span": "llamada {{span}} en la traza {{trace}}",
+    "pastCut": "después de los primeros 4000 caracteres del paso",
+    "readWith": "Leída con tu propio inicio de sesión: {{connection}}",
+    "noConnection": "Conecta este cerebro como tú para leer sus páginas: Conectores, tu propia cuenta.",
+    "notReadable": "Tu propio inicio de sesión no llega a esta página."
+  },
   "common": {
     "close": "Cerrar",
     "details": "Detalles",

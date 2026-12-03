@@ -3,6 +3,21 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · チームとエージェントが、同じ会話で"
   },
+  "runMap": {
+    "open": "マップ",
+    "openTitle": "この実行をマップで表示",
+    "title": "この実行のマップ",
+    "close": "マップを閉じる",
+    "waiting": "最初の呼び出しを待っています",
+    "skill": "スキル「{{name}}」を読み込みました",
+    "pages_other": "{{count}}件のページが返りました",
+    "hollow_other": "{{count}}件は回答全体にのみあり、ステップの4000文字より後（中抜き）",
+    "span": "トレース {{trace}} の呼び出し {{span}}",
+    "pastCut": "ステップの最初の4000文字より後",
+    "readWith": "あなた自身のサインインで読みました：{{connection}}",
+    "noConnection": "ページを読むには、このブレインをあなた自身として接続してください：コネクタ、あなたのアカウント。",
+    "notReadable": "あなた自身のサインインではこのページに届きません。"
+  },
   "common": {
     "close": "閉じる",
     "details": "詳細",

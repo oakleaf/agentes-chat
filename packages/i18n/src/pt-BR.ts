@@ -12,6 +12,23 @@ export const ptBR = {
     /** The browser tab's title on every screen that doesn't set its own. */
     tabTitle: "agentes.chat · Seu time e seus agentes, na mesma conversa",
   },
+  runMap: {
+    open: "Mapa",
+    openTitle: "Mostrar esta execução num mapa",
+    title: "Esta execução num mapa",
+    close: "Fechar o mapa",
+    waiting: "Esperando a primeira chamada",
+    skill: "Carregou a skill {{name}}",
+    pages_one: "{{count}} página voltou",
+    pages_other: "{{count}} páginas voltaram",
+    hollow_one: "{{count}} só na resposta inteira, depois dos 4000 caracteres do passo (vazada)",
+    hollow_other: "{{count}} só na resposta inteira, depois dos 4000 caracteres do passo (vazadas)",
+    span: "chamada {{span}} no trace {{trace}}",
+    pastCut: "depois dos primeiros 4000 caracteres do passo",
+    readWith: "Lida com o seu próprio login: {{connection}}",
+    noConnection: "Conecte este cérebro como você mesmo para ler as páginas: Conectores, sua própria conta.",
+    notReadable: "O seu próprio login não alcança esta página.",
+  },
   common: {
     close: "Fechar",
     details: "Detalhes",

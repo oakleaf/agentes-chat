@@ -13,6 +13,7 @@ import {
   mcpPreset,
   NotFoundError,
   ownOAuthClient,
+  readOwnPage,
   refreshCustomServer,
   removeOwnOAuthClient,
   requirePermission,
@@ -391,6 +392,45 @@ export function customConnectorRoutes(deps: AppDeps) {
       const { orgId, serverId } = c.req.valid("param");
       return c.json(await refreshCustomServer(custom, c.get("user").id, orgId, serverId), 200);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/organizations/{orgId}/brain-pages/read",
+      tags,
+      security,
+      summary: "Read a brain page a run's search returned, with the caller's own sign-in",
+      description:
+        "Only a personal connection of the caller's that lists `<brain>__get_page` is used, never an agent's or the team's: the page shows only if the caller may read it themselves. `found: false` with `no_connection` (connect the brain as yourself first) or `not_readable` (your sign-in doesn't reach it).",
+      request: {
+        params: OrgParams,
+        body: body(
+          z.object({
+            brain: z.string().min(1).max(63),
+            sourceId: z.string().min(1).max(200),
+            slug: z.string().min(1).max(500),
+          }),
+        ),
+      },
+      responses: {
+        200: json(
+          z.union([
+            z.object({
+              found: z.literal(true),
+              title: z.string(),
+              text: z.string(),
+              revision: z.string().nullable(),
+              connection: z.object({ id: z.string(), label: z.string() }),
+            }),
+            z.object({ found: z.literal(false), reason: z.enum(["no_connection", "not_readable"]) }),
+          ]),
+        ),
+        ...errors,
+      },
+    }),
+    async (c) =>
+      c.json(await readOwnPage(custom, c.get("user").id, c.req.valid("param").orgId, c.req.valid("json")), 200),
   );
 
   app.openapi(

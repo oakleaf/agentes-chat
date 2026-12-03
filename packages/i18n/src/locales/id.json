@@ -3,6 +3,21 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Timmu dan agenmu, dalam percakapan yang sama"
   },
+  "runMap": {
+    "open": "Peta",
+    "openTitle": "Tampilkan run ini di peta",
+    "title": "Run ini di peta",
+    "close": "Tutup peta",
+    "waiting": "Menunggu panggilan pertamanya",
+    "skill": "Memuat skill {{name}}",
+    "pages_other": "{{count}} halaman kembali",
+    "hollow_other": "{{count}} hanya di jawaban utuh, setelah 4000 karakter langkah (berongga)",
+    "span": "panggilan {{span}} di trace {{trace}}",
+    "pastCut": "setelah 4000 karakter pertama langkah ini",
+    "readWith": "Dibaca dengan login milikmu sendiri: {{connection}}",
+    "noConnection": "Hubungkan otak ini sebagai dirimu untuk membaca halamannya: Konektor, akunmu sendiri.",
+    "notReadable": "Login milikmu sendiri tidak menjangkau halaman ini."
+  },
   "common": {
     "close": "Tutup",
     "details": "Detail",

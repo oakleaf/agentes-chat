@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Votre équipe et vos agents, dans la même conversation"
   },
+  "runMap": {
+    "open": "Carte",
+    "openTitle": "Afficher cette exécution sur une carte",
+    "title": "Cette exécution sur une carte",
+    "close": "Fermer la carte",
+    "waiting": "En attente de son premier appel",
+    "skill": "A chargé la compétence {{name}}",
+    "pages_one": "{{count}} page est revenue",
+    "pages_other": "{{count}} pages sont revenues",
+    "hollow_one": "{{count}} seulement dans la réponse entière, après les 4000 caractères de l’étape (creuse)",
+    "hollow_other": "{{count}} seulement dans la réponse entière, après les 4000 caractères de l’étape (creuses)",
+    "span": "appel {{span}} dans la trace {{trace}}",
+    "pastCut": "après les 4000 premiers caractères de l’étape",
+    "readWith": "Lue avec ta propre connexion : {{connection}}",
+    "noConnection": "Connecte ce cerveau en ton nom pour lire ses pages : Connecteurs, ton propre compte.",
+    "notReadable": "Ta propre connexion n’atteint pas cette page."
+  },
   "common": {
     "close": "Fermer",
     "details": "Détails",

@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Ekibin ve ajanların aynı sohbette"
   },
+  "runMap": {
+    "open": "Harita",
+    "openTitle": "Bu çalıştırmayı haritada göster",
+    "title": "Bu çalıştırma haritada",
+    "close": "Haritayı kapat",
+    "waiting": "İlk çağrısı bekleniyor",
+    "skill": "{{name}} yeteneğini yükledi",
+    "pages_one": "{{count}} sayfa geri geldi",
+    "pages_other": "{{count}} sayfa geri geldi",
+    "hollow_one": "{{count}} yalnızca tam yanıtta, adımın 4000 karakterinden sonra (içi boş)",
+    "hollow_other": "{{count}} yalnızca tam yanıtta, adımın 4000 karakterinden sonra (içi boş)",
+    "span": "{{trace}} izinde {{span}} çağrısı",
+    "pastCut": "adımın ilk 4000 karakterinden sonra",
+    "readWith": "Kendi girişinle okundu: {{connection}}",
+    "noConnection": "Sayfalarını okumak için bu beyni kendin olarak bağla: Bağlayıcılar, kendi hesabın.",
+    "notReadable": "Kendi girişin bu sayfaya ulaşmıyor."
+  },
   "common": {
     "close": "Kapat",
     "details": "Ayrıntılar",

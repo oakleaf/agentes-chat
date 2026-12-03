@@ -5,6 +5,39 @@
   "app.tabTitle": {
     "value": "agentes.chat · Your team and your agents, in the same conversation"
   },
+  "runMap.open": {
+    "value": "Map"
+  },
+  "runMap.openTitle": {
+    "value": "Show this run on a map"
+  },
+  "runMap.title": {
+    "value": "This run on a map"
+  },
+  "runMap.close": {
+    "value": "Close the map"
+  },
+  "runMap.waiting": {
+    "value": "Waiting for its first call"
+  },
+  "runMap.skill": {
+    "value": "Loaded the skill {{name}}"
+  },
+  "runMap.span": {
+    "value": "call {{span}} in trace {{trace}}"
+  },
+  "runMap.pastCut": {
+    "value": "past the step's first 4000 characters"
+  },
+  "runMap.readWith": {
+    "value": "Read with your own sign-in: {{connection}}"
+  },
+  "runMap.noConnection": {
+    "value": "Connect this brain as yourself to read its pages: Connectors, your own account."
+  },
+  "runMap.notReadable": {
+    "value": "Your own sign-in doesn't reach this page."
+  },
   "common.close": {
     "value": "Close"
   },

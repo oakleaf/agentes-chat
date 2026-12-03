@@ -1,0 +1,125 @@
+.run-map {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--surface-raised, var(--surface));
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+}
+.run-map__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.run-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.run-map__svg text {
+  font-size: 11px;
+  fill: var(--ink2);
+}
+.run-map__edges line {
+  stroke: var(--line2);
+  stroke-width: 1;
+}
+.run-map__edges line[data-lit] {
+  stroke: var(--av-bottom, var(--agent));
+  stroke-width: 2;
+}
+.run-map__agent circle {
+  fill: var(--av-bottom, var(--agent));
+}
+.run-map__agent circle[data-running] {
+  animation: run-map-pulse 1.2s ease-in-out infinite;
+}
+.run-map__agent text,
+.run-map__call text {
+  text-anchor: middle;
+}
+.run-map__call rect {
+  fill: var(--surface);
+  stroke: var(--line2);
+}
+.run-map__call[data-kind="skill"] rect {
+  stroke-dasharray: 4 3;
+}
+.run-map__call[data-running] rect {
+  stroke: var(--av-bottom, var(--agent));
+  stroke-width: 2;
+  animation: run-map-pulse 1.2s ease-in-out infinite;
+}
+.run-map__call[data-failed] rect {
+  stroke: #d64545;
+}
+.run-map__page {
+  cursor: pointer;
+}
+.run-map__page circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: #e0a106;
+  stroke: #e0a106;
+  stroke-width: 2;
+  animation: run-map-light 0.6s ease-out both;
+}
+.run-map__page[data-past] circle {
+  fill: var(--surface);
+}
+.run-map__page[data-open] circle,
+.run-map__page:hover circle,
+.run-map__page:focus-visible circle {
+  stroke: var(--ink);
+}
+.run-map__page text {
+  paint-order: stroke;
+  stroke: var(--surface-raised, var(--surface));
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.run-map__empty {
+  text-anchor: middle;
+  fill: var(--muted);
+}
+.run-map__note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.run-map__read h4 {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.run-map__read pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+@keyframes run-map-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes run-map-light {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-map__agent circle[data-running],
+  .run-map__call[data-running] rect,
+  .run-map__page circle {
+    animation: none;
+  }
+}

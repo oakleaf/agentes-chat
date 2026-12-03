@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Je team en je agents, in hetzelfde gesprek"
   },
+  "runMap": {
+    "open": "Kaart",
+    "openTitle": "Deze run op een kaart tonen",
+    "title": "Deze run op een kaart",
+    "close": "Kaart sluiten",
+    "waiting": "Wacht op de eerste aanroep",
+    "skill": "Heeft de skill {{name}} geladen",
+    "pages_one": "{{count}} pagina kwam terug",
+    "pages_other": "{{count}} pagina’s kwamen terug",
+    "hollow_one": "{{count}} alleen in het hele antwoord, na de 4000 tekens van de stap (hol)",
+    "hollow_other": "{{count}} alleen in het hele antwoord, na de 4000 tekens van de stap (hol)",
+    "span": "aanroep {{span}} in trace {{trace}}",
+    "pastCut": "na de eerste 4000 tekens van de stap",
+    "readWith": "Gelezen met je eigen login: {{connection}}",
+    "noConnection": "Verbind dit brein als jezelf om de pagina’s te lezen: Connectors, je eigen account.",
+    "notReadable": "Je eigen login bereikt deze pagina niet."
+  },
   "common": {
     "close": "Sluiten",
     "details": "Details",

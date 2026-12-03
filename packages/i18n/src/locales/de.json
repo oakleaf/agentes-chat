@@ -3,6 +3,23 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · Dein Team und deine Agenten, in derselben Unterhaltung"
   },
+  "runMap": {
+    "open": "Karte",
+    "openTitle": "Diesen Lauf auf einer Karte zeigen",
+    "title": "Dieser Lauf auf einer Karte",
+    "close": "Karte schließen",
+    "waiting": "Wartet auf den ersten Aufruf",
+    "skill": "Hat den Skill {{name}} geladen",
+    "pages_one": "{{count}} Seite kam zurück",
+    "pages_other": "{{count}} Seiten kamen zurück",
+    "hollow_one": "{{count}} nur in der ganzen Antwort, nach den 4000 Zeichen des Schritts (hohl)",
+    "hollow_other": "{{count}} nur in der ganzen Antwort, nach den 4000 Zeichen des Schritts (hohl)",
+    "span": "Aufruf {{span}} in Trace {{trace}}",
+    "pastCut": "nach den ersten 4000 Zeichen des Schritts",
+    "readWith": "Mit deiner eigenen Anmeldung gelesen: {{connection}}",
+    "noConnection": "Verbinde dieses Gehirn mit deinem eigenen Konto, um seine Seiten zu lesen: Connectors, dein eigenes Konto.",
+    "notReadable": "Deine eigene Anmeldung erreicht diese Seite nicht."
+  },
   "common": {
     "close": "Schließen",
     "details": "Details",

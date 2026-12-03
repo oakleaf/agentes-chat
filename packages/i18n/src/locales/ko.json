@@ -3,6 +3,21 @@
     "name": "agentes",
     "tabTitle": "agentes.chat · 팀과 에이전트가 같은 대화에서"
   },
+  "runMap": {
+    "open": "지도",
+    "openTitle": "이 실행을 지도로 보기",
+    "title": "이 실행의 지도",
+    "close": "지도 닫기",
+    "waiting": "첫 호출을 기다리는 중",
+    "skill": "스킬 {{name}}을(를) 불러왔습니다",
+    "pages_other": "페이지 {{count}}개가 돌아왔습니다",
+    "hollow_other": "{{count}}개는 전체 답변에만 있음, 단계의 4000자 이후(빈 원)",
+    "span": "트레이스 {{trace}}의 호출 {{span}}",
+    "pastCut": "단계의 처음 4000자 이후",
+    "readWith": "내 로그인으로 읽음: {{connection}}",
+    "noConnection": "페이지를 읽으려면 이 브레인을 내 계정으로 연결하세요: 커넥터, 내 계정.",
+    "notReadable": "내 로그인으로는 이 페이지에 닿지 않습니다."
+  },
   "common": {
     "close": "닫기",
     "details": "세부 정보",
