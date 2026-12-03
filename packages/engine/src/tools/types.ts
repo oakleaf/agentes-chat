@@ -62,6 +62,17 @@ export interface ToolContext {
    */
   approved?: boolean;
   /**
+   * The approval a person gave this call (`executeApproved`): its id and who decided it. A connected server the
+   * operator listed (`MCP_CALLER_IDENTITY`) is told both as W3C Baggage (`connectors/trace-context.ts`). Never set
+   * from a call's input.
+   */
+  approval?: { id: string; approver: string };
+  /**
+   * Set by the gateway and the executor, never from a call's input: the span of this one call in its run's trace
+   * (`connectors/trace-context.ts`), sent to a connected server as W3C `traceparent` and kept on the call's audit row.
+   */
+  span?: string;
+  /**
    * Set by the gateway for our own tools, never a connected server's (`schedule_action`): asks a person now to
    * approve one exact call for a routine's run later, after every check that call meets then (ADR 0015, ahead).
    */

@@ -140,6 +140,11 @@ export async function recordToolCall(
      * arguments, title or reason. Those may repeat what the run read, and this log is kept for good.
      */
     confidential?: boolean;
+    /**
+     * The call's place in its run's trace when it ran on a connected server (`connectors/trace-context.ts`): what the
+     * server's own records name it by (W3C `traceparent`), so its record of this exact call is found from here.
+     */
+    trace?: { traceId: string; spanId: string } | null;
   },
 ) {
   // A secret's variable-style name is the agent's own: people read its label (the call's title), never this.
@@ -176,6 +181,7 @@ export async function recordToolCall(
       ...(call.unasked ? { approvalsLevel: "never" } : {}),
       ...(call.about && !call.confidential ? { about: call.about } : {}),
       ...(call.personalOf ? { personalOf: call.personalOf } : {}),
+      ...(call.trace ? { trace: call.trace } : {}),
     },
     runId: call.runId,
     channelId: call.channelId,

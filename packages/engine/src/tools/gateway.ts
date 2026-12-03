@@ -45,6 +45,7 @@ import {
 import { countToolCall } from "../connector-usage";
 import { actionLevel, nameWords, openEnded } from "../connectors/classify";
 import { missingConnectors, type ServerCatalog } from "../connectors/listing";
+import { newSpanId, runTraceId } from "../connectors/trace-context";
 import { answersAgentsOnly, consultationOrigin } from "../consultations";
 import { recordOutcome } from "../context/outcomes";
 import { sha256 } from "../crypto";
@@ -366,6 +367,12 @@ const ranBefore = (approval: { result: unknown }): ToolOutput =>
       "This approved action was already started and its result isn't recorded: it may still be running, or it was cut off before finishing. Check its state before doing it again.",
     isError: true,
   };
+
+/** A call's place in its run's trace, as its audit row keeps it: none for a call outside a run or that sent nothing. */
+const traceOf = (runId: string | undefined, span: string | undefined) => {
+  const traceId = runTraceId(runId);
+  return traceId && span ? { traceId, spanId: span } : null;
+};
 
 /** The answer to a call that carries a credential (`carriesCredential`) on a run a routine's reading feeds (`fedByRoutine`). */
 export const CREDENTIAL_REFUSAL =
@@ -1251,6 +1258,8 @@ export function createToolGateway(deps: {
     let outside = false;
     /** The connection whose confidential answer this run read; undefined: none. */
     let marks: string | null | undefined;
+    /** The approved call's span in its run's trace, once it runs on a connected server. */
+    let span: string | undefined;
     const refused = await refusal();
     if (refused || !tool) {
       output =
@@ -1276,7 +1285,14 @@ export function createToolGateway(deps: {
         }
         return ranBefore(row ?? approval);
       }
-      output = await run(tool, approval.params, { ...ctx, toolUseId, approved: true }, 1);
+      span = tool.connectionId ? newSpanId() : undefined;
+      const decided = approval.decidedByUserId ? { id: approval.id, approver: approval.decidedByUserId } : undefined;
+      output = await run(
+        tool,
+        approval.params,
+        { ...ctx, toolUseId, approved: true, ...(span ? { span } : {}), ...(decided ? { approval: decided } : {}) },
+        1,
+      );
       if (output.confidential) {
         const sealed = ctx.runId ? await runConfidentiality(ctx.db, ctx.orgId, ctx.runId) : null;
         if (readsConfidential(ctx, sealed)) marks = tool.connectionId ?? null;
@@ -1339,6 +1355,7 @@ export function createToolGateway(deps: {
           approvalId: approval.id,
           personalOf: tool.ownerUserId ?? null,
           confidential: ctx.confidential === true,
+          trace: traceOf(ctx.runId, span),
         });
       }
     }
@@ -1433,6 +1450,8 @@ export function createToolGateway(deps: {
       let autoApproved: { by: string | null; reads: boolean } | null = null;
       /** It ran without the card it would have opened, because its agent never asks (`unaskedAtNever`). */
       let unasked = false;
+      /** This call's span in its run's trace, once it runs on a connected server (`connectors/trace-context.ts`). */
+      let span: string | undefined;
       // The audit (agent-audit.ts): every call that matters, with how it ended. A routine's belongs where it
       // delivers, never to its room.
       const actionChannel =
@@ -1466,6 +1485,7 @@ export function createToolGateway(deps: {
           unasked: unasked && outcome !== "refused",
           personalOf: tool.ownerUserId ?? null,
           confidential: ctx.confidential === true,
+          trace: traceOf(ctx.runId, span),
           ...extra,
         });
       };
@@ -1922,7 +1942,8 @@ export function createToolGateway(deps: {
             : null;
         return askPerson(why, own ?? remember);
       }
-      const runCtx: ToolContext = { ...ctx, toolUseId: call.toolUseId };
+      span = tool.connectionId ? newSpanId() : undefined;
+      const runCtx: ToolContext = { ...ctx, toolUseId: call.toolUseId, ...(span ? { span } : {}) };
       // Our own tools only (`schedule_action`), never a connected server's.
       if (!tool.connectionId) runCtx.prepareAhead = (request) => prepareAhead(runCtx, authority, request);
       let output = withRepo(await run(tool, call.input, runCtx));

@@ -56,6 +56,7 @@ import { auditLabel, personalTool, usableConnections } from "./personal";
 import { applyToolPins } from "./pins";
 import { type ComposioWay, composioAction, presetForServer } from "./presets";
 import type { McpServerInfo } from "./server-icon";
+import { approvalBaggage, runTraceId, traceparent } from "./trace-context";
 
 /** A tool as an MCP server lists it. */
 export interface McpTool {
@@ -628,6 +629,22 @@ export function createConnectorToolSource(
     return { [CALLER_META_KEY]: signJwtHs256(claims, secret) };
   }
 
+  /**
+   * What a tool call to a connected server carries in `params._meta`: the call's place in its run's trace (W3C
+   * `traceparent`, MCP's reserved key) for every server; for a host the operator listed, the caller statement (ADR
+   * 0181) and, on a call a person approved, that approval as W3C Baggage, since it names a person.
+   */
+  async function callMeta(connection: ConnectorConnection, ctx: ToolContext) {
+    const traceId = runTraceId(ctx.runId);
+    const statement = await callerStatement(connection, ctx);
+    const meta = {
+      ...(traceId && ctx.span ? { traceparent: traceparent(traceId, ctx.span) } : {}),
+      ...statement,
+      ...(statement && ctx.approval ? { baggage: approvalBaggage(ctx.approval) } : {}),
+    };
+    return Object.keys(meta).length > 0 ? meta : undefined;
+  }
+
   /** Which of a connection's tools are watched for changes (ADR 0117): not Composio's (pinned by toolkit version), not ours. */
   function pinnedTool(connection: ConnectorConnection): (name: string) => boolean {
     if (isCustom(connection)) return composioServiceOf(connection.serverUrl) ? () => false : () => true;
@@ -720,7 +737,7 @@ export function createConnectorToolSource(
         },
         execute: async (input, ctx) => {
           // Never through Composio: no server at its address ever reads a request of ours.
-          const meta = composio ? undefined : await callerStatement(connection, ctx);
+          const meta = composio ? undefined : await callMeta(connection, ctx);
           let args = input;
           if (composio && deps.composio) {
             const client = deps.composio.client;
