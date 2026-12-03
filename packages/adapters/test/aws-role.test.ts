@@ -48,7 +48,7 @@ describe("STS tokens for an agent's role (ADR 0271)", () => {
         "AssumeRoleCommand",
         { RoleArn: ROLE, RoleSessionName: NAME, SourceIdentity: NAME, ExternalId: "org-1", DurationSeconds: 900 },
       ],
-      ["GetWebIdentityTokenCommand", { Audience: ["co-acme"], DurationSeconds: 300, SigningAlgorithm: "RS256" }],
+      ["GetWebIdentityTokenCommand", { Audience: ["co-acme"], DurationSeconds: 300, SigningAlgorithm: "ES384" }],
     ]);
     // The first as this server (its own chain), the second as the role, both at the region's endpoint; a timeout throws.
     const [own, asRole] = fake.sent.map((s) => s.client);

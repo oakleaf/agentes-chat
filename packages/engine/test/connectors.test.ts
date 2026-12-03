@@ -1527,8 +1527,8 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       /** The gateway's door as a probe meets it: in with a token STS signed and the gateway takes, else a 401. */
       const http = (behind: typeof gw.http) =>
         (async (input: string | URL, init?: RequestInit) => {
-          if (String(input) !== AGENTS) return behind(input, init);
           const token = (new Headers(init?.headers).get("authorization") ?? "").replace(/^Bearer /, "");
+          if (String(input) !== AGENTS && !issued.has(token)) return behind(input, init);
           return issued.has(token) && !seen.refused.has(token)
             ? Response.json({ jsonrpc: "2.0", id: 1, result: {} })
             : new Response("", { status: 401 });
@@ -1703,13 +1703,18 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
           return connectionHeaders(deps, c);
         };
         expect(await headers()).toEqual({ authorization: "Bearer sts-token-1" });
-        expect((await rowOf(cfo.id))?.tokenExpiresAt?.getTime()).toBe(start.getTime() + 300_000);
+        // The token is held in this process's memory alone: the row keeps the role, no token and no end.
+        const row = await rowOf(cfo.id);
+        expect(row?.tokenExpiresAt).toBeNull();
+        expect(await openConnectionSecret([f.keyWrapper], row as ConnectorConnection)).toEqual({
+          awsRole: { roleArn: CFO_ROLE, audience: AUDIENCE },
+        });
         // Held while more than two minutes are left; inside them, a new one.
         setSystemTime(new Date(start.getTime() + 175_000));
         expect(await headers()).toEqual({ authorization: "Bearer sts-token-1" });
         setSystemTime(new Date(start.getTime() + 181_000));
         expect(await headers()).toEqual({ authorization: "Bearer sts-token-3" });
-        expect((await rowOf(cfo.id))?.tokenExpiresAt?.getTime()).toBe(start.getTime() + 481_000);
+        expect((await rowOf(cfo.id))?.tokenExpiresAt).toBeNull();
 
         // Each agent calls its own tool alone; a token the gateway ended early is fetched again and the call runs once.
         for (const [server, tool] of [
@@ -1754,10 +1759,7 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         expect(sts.seen.asked.every((a) => a.externalId === f.org.id)).toBe(true);
 
         // AWS not answering fails that call alone; the sign-in stays.
-        await f.db
-          .update(schema.connectorConnections)
-          .set({ tokenExpiresAt: new Date(0) })
-          .where(eq(schema.connectorConnections.id, cfo.id));
+        setSystemTime(new Date(start.getTime() + 545_000));
         sts.seen.down = true;
         await expect(headers()).rejects.toBeInstanceOf(AwsRoleUnavailable);
         expect((await rowOf(cfo.id))?.status).toBe("active");
@@ -1778,6 +1780,39 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
           server: { id: cfo.id, status: "active" },
         });
         expect(sts.seen.asked.at(-1)?.roleArn).toBe(CFO_ROLE);
+      } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a call holding the row as it was before a Reconectar gets the new role's token, and never marks the role that replaced its own", async () => {
+      f = await setup();
+      const start = Date.now();
+      try {
+        const gw = gatewayAuth();
+        const sts = roles(gw);
+        const deps = { ...roleDeps(f, gw, sts), now: () => new Date() };
+        const held = await connectAs(deps, f.agent.id, "cfo-client");
+        const asClient = await rowOf(held.id);
+        // The client's connection takes a role in place, at the same address.
+        await connectRole(deps, f.agent.id, CFO_ROLE, { connectionId: held.id, serverUrl: GATEWAY });
+        const asCfoRole = await rowOf(held.id);
+        if (!asClient || !asCfoRole) throw new Error("gone");
+        // The client's token in its last minute: the refresh finds the role, and the call goes with the role's token.
+        const late = { ...asClient, tokenExpiresAt: new Date(start + 30_000) };
+        expect(await connectionHeaders(deps, late)).toEqual({
+          authorization: `Bearer sts-token-${sts.seen.asked.length}`,
+        });
+        // Then another role in place; the first is removed at AWS. A call still holding the first refuses, and the
+        // connection, now the second role's, stays active.
+        await connectRole(deps, f.agent.id, LEGAL_ROLE, { connectionId: held.id, serverUrl: GATEWAY });
+        sts.seen.denied.add(CFO_ROLE);
+        setSystemTime(new Date(start + 200_000));
+        await expect(connectionHeaders(deps, asCfoRole)).rejects.toBeInstanceOf(TokenRefused);
+        expect((await rowOf(held.id))?.status).toBe("active");
+        const now = await rowOf(held.id);
+        if (!now) throw new Error("gone");
+        expect((await connectionHeaders(deps, now)).authorization).toMatch(/^Bearer sts-token-/);
       } finally {
         setSystemTime();
       }
@@ -1870,7 +1905,7 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         setSystemTime();
       }
       const sealed = await openConnectionSecret([f.keyWrapper], (await rowOf(held.id)) as ConnectorConnection);
-      expect(sealed).toEqual({ accessToken: expect.any(String), awsRole: { roleArn: CFO_ROLE, audience: AUDIENCE } });
+      expect(sealed).toEqual({ awsRole: { roleArn: CFO_ROLE, audience: AUDIENCE } });
 
       // Back (the company's rollback): the role's connection takes a client again at the people's door, in place.
       const back = await connectAs(deps, f.agent.id, "cfo-client", { connectionId: held.id });

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { KeyWrapper } from "@agenteschat/adapters";
-import { AwsRoleRefused, type AwsRoleTokens, AwsRoleUnavailable } from "@agenteschat/adapters/aws-role";
+import { AwsRoleRefused, type AwsRoleTokens } from "@agenteschat/adapters/aws-role";
 import { and, asc, type Database, type Executor, eq, inArray, isNull, lt, ne, or, schema, sql } from "@agenteschat/db";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { reachableFromInternet } from "../apps/urls";
@@ -14,7 +14,7 @@ import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-gu
 import { can, requireChangePermission, requirePermission } from "../organizations";
 import { enqueue } from "../outbox";
 import { CONNECTOR_ALL } from "../tools/scopes";
-import { AWS_ROLE_EARLY_MS, type AwsRole, awsRoleToken } from "./aws-role";
+import { type AwsRole, awsRoleToken, dropAwsRoleToken } from "./aws-role";
 import { CONNECTOR_CATALOG, type ConnectorDefinition } from "./catalog";
 import { type ComposioConnectors, completeComposioOAuth, forgetComposioAccount } from "./composio";
 import { beginMcpOAuth, isCustom, storeCustomConnection } from "./custom";
@@ -216,7 +216,7 @@ export interface ConnectionSecret {
   client?: SoftwareClient;
   /**
    * An agent's own sign-in by an AWS role (ADR 0271): the role this server becomes for it and the audience its token is
-   * for. `accessToken` is the STS token it got last, fetched again before it ends.
+   * for. Its token is never sealed here: this process holds it in memory (`awsRoleToken`, addendum of 2026-12-03).
    */
   awsRole?: AwsRole;
 }
@@ -1203,7 +1203,7 @@ export const refusedSignIn = (error: unknown): error is StreamableHTTPError =>
  * holds: the next call fetches a new one, and only the token endpoint (or STS) refusing the agent marks it.
  */
 export async function noteRefusedSignIn(
-  deps: Pick<ConnectorDeps, "db" | "keyWrappers">,
+  deps: Pick<ConnectorDeps, "db" | "keyWrappers" | "awsRole">,
   connection: ConnectorConnection,
   error: unknown,
   /** The headers the refused call went with: an agent's sign-in drops that token, whenever it was fetched. */
@@ -1213,6 +1213,15 @@ export async function noteRefusedSignIn(
   if (!signsInAsAgent(connection)) {
     await markToReconnect(deps.db, connection, error.message);
     return connection;
+  }
+  // A role's token is only in this process's memory (ADR 0271, addendum of 2026-12-03): the one refused is let go there.
+  if (connection.authType === AWS_ROLE) {
+    const secret = await openConnectionSecret(deps.keyWrappers, connection).catch(() => null);
+    const refused = sent?.authorization?.replace(/^Bearer /, "");
+    if (secret?.awsRole && refused) dropAwsRoleToken(deps, secret.awsRole, connection.orgId, refused);
+    // The row as it stands, so a caller sees a move to another address made meanwhile (§5).
+    const [now] = await deps.db.select().from(connectorConnections).where(eq(connectorConnections.id, connection.id));
+    return now ?? connection;
   }
   // Only the token that was refused, as the row holds it now (the call may have fetched it itself, after
   // `connection` was read): one another process fetched meanwhile stays.
@@ -1356,6 +1365,7 @@ export async function connectionSecret(deps: ConnectorDeps, c: ConnectorConnecti
   const secret = await openConnectionSecret(deps.keyWrappers, c);
   if (!secret) return null;
   const at = deps.now?.() ?? new Date();
+  if (secret.awsRole) return { ...secret, accessToken: await roleToken(deps, c, secret.awsRole, at) };
   if (!expiring(c, secret, at)) return secret;
   let pending = refreshing.get(c.id);
   if (!pending) {
@@ -1368,7 +1378,38 @@ export async function connectionSecret(deps: ConnectorDeps, c: ConnectorConnecti
   if (fresh && fresh.serverUrl !== c.serverUrl) {
     throw new ValidationError("This connection moved to another address: try again", "connector.address_changed");
   }
+  // It took an AWS role in place meanwhile, at the same address: the role's token, which no row holds.
+  if (fresh?.secret.awsRole) {
+    return { ...fresh.secret, accessToken: await roleToken(deps, c, fresh.secret.awsRole, at) };
+  }
   return fresh?.secret ?? null;
+}
+
+/**
+ * An AWS role's token for a call (ADR 0271, addendum of 2026-12-03): held in this process's memory for its workspace,
+ * role and audience, asked of STS again in its last two minutes, never written to the connection. AWS refusing the role
+ * is the agent removed or stopped, and a server that no longer signs agents in by a role (`AWS_ROLE_STS_REGION` unset)
+ * can't either: both mark the connection to reconnect. Anything else (STS throttled or unreachable) fails this call.
+ */
+async function roleToken(deps: ConnectorDeps, c: ConnectorConnection, role: AwsRole, at: Date): Promise<string> {
+  try {
+    return (await awsRoleToken(deps, role, c.orgId, at)).accessToken;
+  } catch (error) {
+    if (
+      error instanceof AwsRoleRefused ||
+      (error instanceof ValidationError && error.code === "connector.aws_role_off")
+    ) {
+      // Only while the row still signs in as this role: a call holding it as it was before a Reconectar (another
+      // role, or a client) never marks the sign-in that replaced it.
+      const [now] = await deps.db.select().from(connectorConnections).where(eq(connectorConnections.id, c.id));
+      const held = now ? await openConnectionSecret(deps.keyWrappers, now).catch(() => null) : null;
+      if (held?.awsRole?.roleArn === role.roleArn && held.awsRole.audience === role.audience) {
+        await markToReconnect(deps.db, c, error.message);
+      }
+      throw new TokenRefused(error.message);
+    }
+    throw error;
+  }
 }
 
 /** A connector of our own (ADR 0170), by its catalog id. */
@@ -1379,8 +1420,6 @@ function expiring(c: ConnectorConnection, secret: ConnectionSecret, at: Date) {
   const left = c.tokenExpiresAt ? c.tokenExpiresAt.getTime() - at.getTime() : null;
   // An agent's own sign-in holds a token until a minute before it ends; one with no end is kept until a 401.
   if (secret.client) return !secret.accessToken || (left !== null && left < 60_000);
-  // An AWS role's token always ends, and a gateway may refuse it in its last minute: fetched again earlier (ADR 0271).
-  if (secret.awsRole) return !secret.accessToken || left === null || left < AWS_ROLE_EARLY_MS;
   if (left === null) return false;
   const service = nativeServiceOf(c.connector);
   if (service?.refresh) return Boolean(secret.accessToken) && left < (service.refreshBefore ?? 60_000);
@@ -1458,21 +1497,7 @@ async function refreshTokens(
   const refresh = { grant_type: "refresh_token", refresh_token: secret.refreshToken };
   const client = c.oauthClientId ? await getOAuthClient(deps.db, c.oauthClientId) : null;
   let token: TokenResponse;
-  if (secret.awsRole) {
-    // The role asks STS again (ADR 0271): AWS refusing it is the agent removed or stopped, which marks the connection.
-    // A server that no longer signs agents in by a role (AWS_ROLE_STS_REGION unset) can't either: shown as such.
-    const fresh = await awsRoleToken(deps, secret.awsRole, c.orgId).catch((error) => {
-      if (error instanceof AwsRoleRefused) throw new TokenRefused(error.message);
-      if (error instanceof ValidationError && error.code === "connector.aws_role_off") {
-        throw new TokenRefused(error.message);
-      }
-      throw error;
-    });
-    // A token whose end STS puts at or before now (this clock ahead of AWS's) is never held: every call would ask again.
-    const life = Math.floor((fresh.expiresAt.getTime() - at.getTime()) / 1000);
-    if (life <= 0) throw new AwsRoleUnavailable("token", "expired");
-    token = { access_token: fresh.accessToken, expires_in: life };
-  } else if (secret.client) {
+  if (secret.client) {
     // An agent's own sign-in has no refresh token: its client asks for a new one (ADR 0270).
     const fresh = await softwareToken(deps, secret.client, c.resource);
     token = { access_token: fresh.accessToken, ...(fresh.expiresIn ? { expires_in: fresh.expiresIn } : {}) };
