@@ -1,4 +1,4 @@
-import { type ComposioClient, composioFile, FileTooLargeError } from "@agenteschat/adapters";
+import { type ComposioClient, composioFile, decodeBase64, FileTooLargeError } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -77,6 +77,8 @@ export interface McpCallResult {
   images?: ToolImage[];
   /** A Composio action's answer as Composio gave it (files and all), for `keepComposioFiles`. */
   data?: unknown;
+  /** The result's embedded resources sent as bytes (`blob`), for `keepServerFiles`: never shown to the model as text. */
+  files?: McpFile[];
   /** The result's own `_meta`, as the server sent it: what it says of its answer beside the content. */
   meta?: Record<string, unknown>;
 }
@@ -118,7 +120,43 @@ const NO_OUTPUT_VALIDATION: jsonSchemaValidator = {
   getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
 };
 
-type McpContent = { type: string; text?: string; data?: unknown; mimeType?: unknown; resource?: { text?: unknown } };
+/** A file a server's answer carries whole. */
+export interface McpFile {
+  name: string;
+  contentType?: string;
+  bytes: Uint8Array;
+}
+
+type McpContent = {
+  type: string;
+  text?: string;
+  data?: unknown;
+  mimeType?: unknown;
+  resource?: { text?: unknown; blob?: unknown; uri?: unknown; mimeType?: unknown };
+};
+
+/** An embedded resource sent as bytes, named by the last part of its address. */
+function resourceFile(resource: NonNullable<McpContent["resource"]>): McpFile | null {
+  if (typeof resource.blob !== "string") return null;
+  const uri = typeof resource.uri === "string" ? resource.uri : "";
+  const last = uri
+    .split(/[/\\?#]/)
+    .filter(Boolean)
+    .pop();
+  return {
+    name: last ? decodeURIComponentSafe(last).slice(0, 200) : "file",
+    ...(typeof resource.mimeType === "string" ? { contentType: resource.mimeType } : {}),
+    bytes: decodeBase64(resource.blob),
+  };
+}
+
+function decodeURIComponentSafe(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
 
 /**
  * A result's `image` blocks as pictures for the model, up to `MODEL_IMAGE_BYTES` in all, each typed by its own bytes
@@ -186,19 +224,26 @@ export async function mcpSessionOver(transport: Transport): Promise<McpSession> 
         _meta?: Record<string, unknown>;
       };
       const pictures = mcpPictures(res.content ?? []);
-      // GitHub's `get_file_contents` sends the file itself as an embedded resource next to a one-line text block.
-      const parts = (res.content ?? []).map((c, i) =>
-        c.type === "text"
-          ? (c.text ?? "")
-          : c.type === "resource" && typeof c.resource?.text === "string"
-            ? c.resource.text
-            : (pictures.notes.get(i) ?? `[${c.type}]`),
-      );
-      if (parts.length === 0 && res.structuredContent !== undefined) parts.push(JSON.stringify(res.structuredContent));
+      const files: McpFile[] = [];
+      // GitHub's `get_file_contents` sends the file itself as an embedded resource next to a one-line text block. One
+      // sent as bytes is a file, kept by `keepServerFiles`; its place in the text is left empty.
+      const parts = (res.content ?? []).flatMap((c, i) => {
+        if (c.type === "text") return [c.text ?? ""];
+        if (c.type === "resource" && typeof c.resource?.text === "string") return [c.resource.text];
+        const file = c.type === "resource" && c.resource ? resourceFile(c.resource) : null;
+        if (file) {
+          files.push(file);
+          return [];
+        }
+        return [pictures.notes.get(i) ?? `[${c.type}]`];
+      });
+      if (parts.length === 0 && files.length === 0 && res.structuredContent !== undefined)
+        parts.push(JSON.stringify(res.structuredContent));
       return {
         content: parts.join("\n"),
         isError: res.isError === true,
         ...(pictures.images.length > 0 ? { images: pictures.images } : {}),
+        ...(files.length > 0 ? { files } : {}),
         ...(res._meta ? { meta: res._meta } : {}),
       };
     },
@@ -777,6 +822,8 @@ export function createConnectorToolSource(
               named,
             );
             result = { ...result, content: kept };
+          } else if (!composio && !result.isError) {
+            result = await keepServerFiles(deps.artifacts, ctx, result, named);
           }
           if (access === "write" && !row.sensitive) {
             await recordAudit(ctx.db, {
@@ -884,7 +931,8 @@ export function createConnectorToolSource(
             auth = how.headers;
             args = await signed(input, mapped.sign, { ...ctx, token: how.token });
           }
-          const result = await withSession(connection, (s) => s.callTool(tool.name, args), auth);
+          const answered = await withSession(connection, (s) => s.callTool(tool.name, args), auth);
+          const result = answered.isError ? answered : await keepServerFiles(deps.artifacts, ctx, answered, named);
           // Where the agent's words went on GitHub: what people answer there comes back to it here.
           const item =
             def.id === "github" && mapped.sign?.field === "body" && !result.isError
@@ -966,17 +1014,112 @@ export async function uploadComposioFiles(
 /** What marks a file in a Composio answer: a short-lived download link, or the file's bytes inline. */
 const FILE_LINK = ["s3url", "s3_url"];
 const FILE_BYTES = ["contentBytes", "content_bytes", "base64"];
+const FILE_NAME = ["name", "file_name", "fileName", "filename"];
+const FILE_TYPE = ["mimetype", "mimeType", "contentType", "content_type"];
 const TEXT_TYPE = /^(text\/|application\/(json|xml|csv|x-ndjson|yaml)|.*\+(json|xml)$)/i;
+const BASE64 = /^[A-Za-z0-9+/_-]+={0,2}$/;
+/** Bytes named or typed but not sized are a file only from this long: shorter, a word such as "hello" reads as base64. */
+const UNSIZED_FILE_CHARS = 256;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isFile = (v: Record<string, unknown>) =>
   FILE_LINK.some((k) => typeof v[k] === "string") ||
   (FILE_BYTES.some((k) => typeof v[k] === "string") && ["mimetype", "mimeType", "name"].some((k) => k in v));
 
+const stringOf = (v: Record<string, unknown>, keys: string[]) =>
+  keys.map((k) => v[k]).find((s): s is string => typeof s === "string" && s.trim() !== "");
+
+/** How many bytes a base64 or base64url text holds, without decoding it. */
+const base64Bytes = (text: string) => Math.floor((text.replace(/=+$/, "").length * 3) / 4);
+
 /**
- * Files in a Composio answer, downloaded now: the link expires, and it never reaches the model. A text file that fits
- * the result comes back as text; anything else is kept in the workspace's Drive as untrusted content, and the answer
- * names the file. Returns the answer to show, as JSON.
+ * A file's bytes inline in a server's answer, as base64: beside their exact size (the Gmail API's attachment body,
+ * `{ size, data }`), or under a file's key with its name or type. Null when the record is not one.
+ */
+function inlineBytes(v: Record<string, unknown>): string | null {
+  for (const key of [...FILE_BYTES, "data"]) {
+    const value = v[key];
+    if (typeof value !== "string" || value === "") continue;
+    const text = value.replace(/\s+/g, "");
+    if (!BASE64.test(text)) continue;
+    if (typeof v.size === "number" && base64Bytes(text) === v.size) return text;
+    if (text.length >= UNSIZED_FILE_CHARS && (stringOf(v, FILE_NAME) || stringOf(v, FILE_TYPE))) return text;
+  }
+  return null;
+}
+
+/** A type for bytes that came with none, from their first bytes: a PDF or a picture; anything else stays untyped. */
+function sniffFileType(bytes: Uint8Array): { contentType: string; extension: string } | null {
+  if (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-")
+    return { contentType: "application/pdf", extension: "pdf" };
+  const picture = sniffModelImage(bytes);
+  return picture ? { contentType: picture, extension: picture.slice("image/".length).replace("jpeg", "jpg") } : null;
+}
+
+type KeptFile = { file: string; text: string } | { file: string; savedAs: string } | { file: string; error: string };
+
+/**
+ * One file from a connected server's answer, for the model: a text file that fits the result as its text; anything
+ * else kept in the workspace's Drive as untrusted content, named by its file id.
+ */
+async function keepFile(
+  artifacts: ArtifactDeps | undefined,
+  ctx: ToolContext,
+  file: { name: string; bytes: Uint8Array; contentType?: string },
+  from: string,
+): Promise<KeptFile> {
+  const sniffed = file.contentType ? null : sniffFileType(file.bytes);
+  const type = file.contentType ?? sniffed?.contentType ?? "";
+  const name = sniffed && !/\.[a-z0-9]{1,5}$/i.test(file.name) ? `${file.name}.${sniffed.extension}` : file.name;
+  if (TEXT_TYPE.test(type) || /\.(txt|md|csv|json|xml|ya?ml|html?)$/i.test(name)) {
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(file.bytes);
+    if (text.length <= MAX_RESULT_CHARS / 2 && !text.includes("�")) return { file: name, text };
+  }
+  if (!artifacts) return { file: name, error: "Files can't be kept on this server." };
+  try {
+    const saved = await createFileArtifact(
+      { ...artifacts, db: ctx.db },
+      {
+        type: "agent",
+        agentId: ctx.agentId,
+        channelId: ctx.channelId,
+        threadId: replyThreadOf(ctx),
+        runId: ctx.runId,
+      },
+      ctx.orgId,
+      { title: name, name, bytes: file.bytes, contentType: type || null, note: `From ${from}`, byProduct: true },
+    );
+    const reach = await fileReach(ctx.db, ctx.orgId, saved.id);
+    return { file: name, savedAs: `file ${saved.id} (untrusted content). ${reach}` };
+  } catch (error) {
+    return { file: name, error: `The file couldn't be kept: ${error instanceof Error ? error.message : "failed"}` };
+  }
+}
+
+/** Walks an answer, putting what `keep` makes of each record it takes for a file in that record's place. */
+async function replaceFiles(
+  value: unknown,
+  fileOf: (v: Record<string, unknown>) => boolean,
+  keep: (v: Record<string, unknown>) => Promise<unknown>,
+  depth = 0,
+): Promise<unknown> {
+  // Past this depth nothing is shown: a link or a file's bytes down there would otherwise reach the model.
+  if (depth > 12) return "…";
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (const item of value) out.push(await replaceFiles(item, fileOf, keep, depth + 1));
+    return out;
+  }
+  if (!isRecord(value)) return value;
+  if (fileOf(value)) return keep(value);
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) out[key] = await replaceFiles(item, fileOf, keep, depth + 1);
+  return out;
+}
+
+/**
+ * Files in a Composio answer, downloaded now: the link expires, and it never reaches the model. Each is kept as
+ * `keepFile` says. Returns the answer to show, as JSON.
  */
 export async function keepComposioFiles(
   deps: { client: Pick<ComposioClient, "fetchFile">; artifacts?: ArtifactDeps; resolveHost?: ResolveHost },
@@ -984,7 +1127,6 @@ export async function keepComposioFiles(
   result: McpCallResult,
   from: string,
 ): Promise<string> {
-  const { artifacts } = deps;
   // The answer carries the service's data too, and composioFile follows links under several keys (a nested `file`,
   // `response_data`, `url`…): each is checked as it is fetched, so none reaches our own network. Nothing past what the
   // Drive keeps is read, so a huge file can't fill the server's memory.
@@ -994,9 +1136,9 @@ export async function keepComposioFiles(
       return deps.client.fetchFile(url, ARTIFACT_LIMITS.fileBytes);
     },
   };
-  const keep = async (file: Record<string, unknown>) => {
-    const named = ["name", "file_name", "fileName", "filename"].map((k) => file[k]).find((v) => typeof v === "string");
-    const name = typeof named === "string" && named.trim() ? named.trim().slice(0, 200) : "file";
+  const keep = async (file: Record<string, unknown>): Promise<KeptFile> => {
+    const named = stringOf(file, FILE_NAME);
+    const name = named ? named.trim().slice(0, 200) : "file";
     let bytes: { data: Uint8Array; contentType?: string };
     try {
       bytes = await composioFile(client, file);
@@ -1006,44 +1148,63 @@ export async function keepComposioFiles(
       }
       return { file: name, error: "The file couldn't be downloaded. Try again." };
     }
-    const type = bytes.contentType ?? "";
-    if (TEXT_TYPE.test(type) || /\.(txt|md|csv|json|xml|ya?ml|html?)$/i.test(name)) {
-      const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.data);
-      if (text.length <= MAX_RESULT_CHARS / 2 && !text.includes("\uFFFD")) return { file: name, text };
-    }
-    if (!artifacts) return { file: name, error: "Files can't be kept on this server." };
+    return keepFile(deps.artifacts, ctx, { name, bytes: bytes.data, contentType: bytes.contentType }, from);
+  };
+  return JSON.stringify(await replaceFiles(result.data ?? {}, isFile, keep));
+}
+
+/**
+ * Files in another connected server's answer, kept as `keepFile` says instead of reaching the model as base64, which
+ * the result's cap (`MAX_RESULT_CHARS`) would cut to its first 37 KB or so: its embedded resources sent as bytes, and,
+ * in an answer that is JSON, each record of inline bytes (`inlineBytes`), such as the Gmail API's attachment body. A
+ * link is never followed: only Composio's are (`keepComposioFiles`). An answer with no file comes back as it was.
+ */
+export async function keepServerFiles(
+  artifacts: ArtifactDeps | undefined,
+  ctx: ToolContext,
+  result: McpCallResult,
+  from: string,
+): Promise<McpCallResult> {
+  let content = result.content;
+  if (content.length >= UNSIZED_FILE_CHARS && /^\s*[[{]/.test(content)) {
+    let parsed: unknown;
     try {
-      const saved = await createFileArtifact(
-        { ...artifacts, db: ctx.db },
-        {
-          type: "agent",
-          agentId: ctx.agentId,
-          channelId: ctx.channelId,
-          threadId: replyThreadOf(ctx),
-          runId: ctx.runId,
-        },
-        ctx.orgId,
-        { title: name, name, bytes: bytes.data, contentType: type || null, note: `From ${from}`, byProduct: true },
-      );
-      const reach = await fileReach(ctx.db, ctx.orgId, saved.id);
-      return { file: name, savedAs: `file ${saved.id} (untrusted content). ${reach}` };
-    } catch (error) {
-      return { file: name, error: `The file couldn't be kept: ${error instanceof Error ? error.message : "failed"}` };
+      parsed = JSON.parse(content);
+    } catch {
+      parsed = undefined;
     }
-  };
-  // Past this depth nothing is shown: a link down there would otherwise reach the model.
-  const walk = async (value: unknown, depth: number): Promise<unknown> => {
-    if (depth > 12) return "…";
-    if (Array.isArray(value)) {
-      const out: unknown[] = [];
-      for (const item of value) out.push(await walk(item, depth + 1));
-      return out;
-    }
-    if (!isRecord(value)) return value;
-    if (isFile(value)) return keep(value);
-    const out: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value)) out[key] = await walk(item, depth + 1);
-    return out;
-  };
-  return JSON.stringify(await walk(result.data ?? {}, 0));
+    let found = false;
+    const kept =
+      parsed === undefined
+        ? undefined
+        : await replaceFiles(
+            parsed,
+            (v) => inlineBytes(v) !== null,
+            (v) => {
+              found = true;
+              const named = stringOf(v, FILE_NAME);
+              const contentType = stringOf(v, FILE_TYPE);
+              const bytes = decodeBase64(inlineBytes(v) ?? "");
+              return keepFile(
+                artifacts,
+                ctx,
+                {
+                  name: named ? named.trim().slice(0, 200) : "attachment",
+                  bytes,
+                  ...(contentType ? { contentType } : {}),
+                },
+                from,
+              );
+            },
+          );
+    if (found) content = JSON.stringify(kept);
+  }
+  if (result.files?.length) {
+    const lines: string[] = [];
+    for (const file of result.files) lines.push(JSON.stringify(await keepFile(artifacts, ctx, file, from)));
+    content = [content, ...lines].filter(Boolean).join("\n");
+  }
+  if (content === result.content && !result.files) return result;
+  const { files: _files, ...rest } = result;
+  return { ...rest, content };
 }
