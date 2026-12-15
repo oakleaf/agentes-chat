@@ -22,7 +22,7 @@ import {
   type LinePlace,
   PHASE_STATUS,
 } from "@agenteschat/client/lib/approval-card";
-import { aheadPhase, approveAlwaysOffered } from "@agenteschat/client/lib/approval-kind";
+import { aheadPhase, approveAlwaysOffered, isOutsideRequest } from "@agenteschat/client/lib/approval-kind";
 import { approvalWords } from "@agenteschat/client/lib/approval-origin";
 import {
   type ApprovalEffect,
@@ -264,6 +264,7 @@ export function ExactAction({
           {approvalReadsOnly(approval) && <Chip icon="eye">{t("approvals.readsOnly")}</Chip>}
         </div>
       )}
+      {isOutsideRequest(approval) && <p className="ap-exact__said">{approval.detail}</p>}
       {values.length > 0 &&
         (full ? (
           <dl className="ap-exact__rows">
@@ -1330,7 +1331,7 @@ function Outcome({ approval: a, agent }: { approval: Approval; agent: Agent | un
   const action =
     p === "scheduled" && a.canCancel ? (
       <CancelAhead id={a.id} />
-    ) : p === "expired" && aheadPhase(a) !== "lapsed" ? (
+    ) : p === "expired" && aheadPhase(a) !== "lapsed" && !isOutsideRequest(a) ? (
       <AskAgain approval={a} agent={agent} />
     ) : undefined;
   return (

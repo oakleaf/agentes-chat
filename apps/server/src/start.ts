@@ -40,6 +40,7 @@ import {
   postgresJsNotifier,
   type WebPushSender,
 } from "@agenteschat/adapters";
+import { createAwsApprovalChannel } from "@agenteschat/adapters/approval-channel";
 import { createStsRoleTokens } from "@agenteschat/adapters/aws-role";
 import { type Config, ConfigError, composioAuthConfigs, loadConfig, redactConfig } from "@agenteschat/config";
 import {
@@ -78,6 +79,7 @@ import {
   meterComposio,
   moveIssueComments,
   noticeLendingComputers,
+  type OutsideChannel,
   poolNeededFor,
   publicHostAddress,
   publicHttpsFetch,
@@ -628,8 +630,20 @@ async function boot(
   if (config.FONTS_DIR && !hasFontFiles()) log.warn("fonts", { dir: config.FONTS_DIR, found: false });
   // SVG pictures drawn as PNGs for exports and models (ADR 0196 §8); without it they are left out of those.
   if (!(await enableSvgRasterizer())) log.warn("svg pictures", { drawn: false, because: "resvg didn't load" });
+  // Other systems' approval channels (ADR 0273).
+  const outsideChannels: OutsideChannel[] = (config.APPROVAL_CHANNELS ?? []).map(
+    ({ name, org, channel, agent, people, ...aws }) => ({
+      name,
+      orgId: org,
+      channelId: channel,
+      agentId: agent,
+      people,
+      client: createAwsApprovalChannel(aws),
+    }),
+  );
   const workers = startWorkers({
     db: database.db,
+    outsideChannels,
     handlers: engine.handlers,
     pubsub: adapters.pubsub,
     context: engine.context,
@@ -683,6 +697,7 @@ async function boot(
     config,
     adapters,
     wakeWorkers: workers.wakeAll,
+    outsideChannels,
     extras: {
       embed: engine.gateway.embed,
       storage: engine.storage,

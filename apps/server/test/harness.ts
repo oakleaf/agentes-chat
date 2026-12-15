@@ -36,6 +36,7 @@ import {
   type FetchAppDocument,
   type IntentWriter,
   type McpConnect,
+  type OutsideChannel,
   type ResolveHost,
   type ToolSource,
 } from "@agenteschat/engine";
@@ -128,6 +129,8 @@ export async function createTestServer(
      * password reset). Flipping `t.email.delivers` later reaches only the routes that read it on each request.
      */
     emailDelivers?: boolean;
+    /** Other systems' approval channels (ADR 0273), made once there is a workspace to show them in. */
+    outsideChannels?: OutsideChannel[];
     /**
      * `true`: new accounts keep the address they signed up with unconfirmed, as until its link is opened. By default a
      * test's accounts start confirmed: on a server that sends email, one never confirmed makes no workspace (ADR 0006,
@@ -226,6 +229,7 @@ export async function createTestServer(
     auth,
     config,
     adapters,
+    outsideChannels: options.outsideChannels,
     extras: {
       http: options.http,
       mcpConnect: options.mcpConnect,

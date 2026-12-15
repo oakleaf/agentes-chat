@@ -794,7 +794,13 @@ async function remindUnread(deps: NotificationDeps, orgId: string, now: Date): P
       sql`${notifications.latest}->>'reminder' is null`,
     );
     let rows = await db
-      .select({ id: notifications.id, kind: notifications.kind, groupKey: notifications.groupKey })
+      .select({
+        id: notifications.id,
+        groupKey: notifications.groupKey,
+        // Another system's request (ADR 0273) is in no digest, so it is reminded of as the other asks are.
+        digested: sql<boolean>`${notifications.kind} = 'approval' and not exists (select 1 from approvals a
+          where a.outside and a.org_id = ${orgId} and 'approval-card:' || a.message_id = ${notifications.groupKey})`,
+      })
       .from(notifications)
       .where(and(mine, asked))
       .orderBy(notifications.createdAt);
@@ -817,11 +823,11 @@ async function remindUnread(deps: NotificationDeps, orgId: string, now: Date): P
     if (
       liveLodiSwitches().includes("digest") &&
       !p.digest_off &&
-      rows.some((r) => r.kind === "approval") &&
+      rows.some((r) => r.digested) &&
       (await postApprovalsDigest(deps, orgId, { userId: p.user_id }, now))
     ) {
-      quiet.push(...rows.filter((r) => r.kind === "approval").map((r) => r.id));
-      rows = rows.filter((r) => r.kind !== "approval");
+      quiet.push(...rows.filter((r) => r.digested).map((r) => r.id));
+      rows = rows.filter((r) => !r.digested);
     }
     const first = rows[0];
     const once = first ? await saidOnce(db, orgId, remindKey(p.user_id, p.day)) : false;

@@ -152,6 +152,12 @@ describe("offer_approvals", () => {
     const lodi = await lodiOf(f);
     const merge = await pendingApproval(f, "Merge PR #42");
     const deploy = await pendingApproval(f, "Run deploy");
+    // Another system's (ADR 0273) is decided on its own card alone, which shows all of it.
+    const theirs = await pendingApproval(f, "Clerk asks to change acme");
+    await f.db
+      .update(schema.approvals)
+      .set({ tool: "outside_ask", outside: true })
+      .where(eq(schema.approvals.id, theirs.id));
     const out = await call(f, await lodiRun(f, f.owner.id, "o que está esperando eu aprovar?"), OFFER_APPROVALS_TOOL, {
       why: "Duas ações do Dev esperam você.",
     });

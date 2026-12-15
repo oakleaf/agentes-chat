@@ -21,6 +21,7 @@ import { emailAssistant, emailLocale, queueEmail } from "../email";
 import { ConflictError, ForbiddenError, NotFoundError, TooManyError, ValidationError } from "../errors";
 import { appPageLink, publicPageLink } from "../message-links";
 import { getMembership } from "../organizations";
+import { OUTSIDE_REQUEST } from "../outside-approvals";
 import { surfaceOn } from "./config";
 
 /**
@@ -75,15 +76,15 @@ export async function mintPageLink(
 }
 
 /**
- * The confirm page of an approval the person decides now; null when it waits on someone else or was already decided,
- * so its card opens the app instead of asking for a PIN that can't decide it.
+ * The confirm page of an approval the person decides now; null when it waits on someone else, was already decided or
+ * is another system's (ADR 0273), so its card opens the app instead of asking for a PIN that can't decide it.
  */
 export async function confirmPageLink(
   db: Database,
   input: { orgId: string; linkId: string; userId: string; approvalId: string },
 ): Promise<string | null> {
   const decides = await getApproval(db, input.userId, input.orgId, input.approvalId).then(
-    (a) => a.canDecide && a.status === "pending",
+    (a) => a.canDecide && a.status === "pending" && a.tool !== OUTSIDE_REQUEST,
     () => false,
   );
   if (!decides) return null;

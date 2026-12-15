@@ -5,13 +5,15 @@ import { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import i18next from "i18next";
 import { ApiError, type Approval, type ApprovalEmail, cacheApproval, keys } from "../src/index";
-import { aheadPhase, approveAlwaysOffered, emailTitleWords } from "../src/lib/approval-kind";
+import { approvalPhase } from "../src/lib/approval-card";
+import { aheadPhase, approvalRisk, approveAlwaysOffered, emailTitleWords } from "../src/lib/approval-kind";
 import { approvalOriginShort } from "../src/lib/approval-origin";
 import {
   actionName,
   aheadEndLine,
   alwaysRoutineName,
   approvalAskLine,
+  approvalDetail,
   approvalDoing,
   approvalGroupWaitsFor,
   approvalLetter,
@@ -472,5 +474,35 @@ describe("a request the agent asked for again, and a connector's message", () =>
     expect(approvalValues({ params: { issue_id: id, title: "Bug" }, connector: "linear", email: null })).toEqual([
       ["Title", "Bug"],
     ]);
+  });
+});
+
+describe("another system's request (ADR 0273)", () => {
+  const asked = {
+    tool: "outside_ask",
+    scope: "outside:ask",
+    title: "Clerk asks to change the company acme",
+    detail: "Adds: lease: true\nTakes effect: for everyone in acme, once built",
+    params: {},
+    email: null,
+    connector: null,
+  };
+
+  test("its card says that system's words as they are, in every language", () => {
+    for (const lng of LOCALE_CODES) {
+      const instance = i18next.createInstance();
+      void instance.init({ lng, fallbackLng: "en", resources, initAsync: false });
+      expect({ lng, title: approvalTitle(instance.t, asked) }).toEqual({ lng, title: asked.title });
+      expect(approvalDetail(asked, lng)).toBe(asked.detail);
+    }
+  });
+
+  test("approved an hour ago with no word since, it still runs: only that system says it is done", () => {
+    const a = { ...asked, status: "approved", decidedAt: "2026-12-15T12:00:00Z", result: null } as unknown as Approval;
+    expect(approvalPhase(a, Date.parse("2026-12-15T13:00:00Z"))).toBe("running");
+  });
+
+  test("one tap approves it: it takes no hold", () => {
+    expect(approvalRisk(asked)).toBe("normal");
   });
 });

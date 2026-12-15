@@ -414,6 +414,7 @@ export async function openApprovalCard(
         eq(approvals.orgId, at.orgId),
         eq(approvals.agentId, at.agentId),
         eq(approvals.status, "pending"),
+        eq(approvals.outside, false),
         gt(approvals.expiresAt, now),
         ne(approvals.id, at.exceptId),
         eq(messages.channelId, at.channelId),
@@ -999,7 +1000,6 @@ export async function publishApproval(
   type: "approval.created" | "approval.decided",
 ) {
   const [view = approvalView(approval)] = await viewsOf(deps.db, [approval], () => false);
-  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: view });
   const deciders = await approverIds(deps.db, approval);
   for (const userId of deciders) {
     const [theirs = view] = approval.approvers?.personal
@@ -1015,6 +1015,8 @@ export async function publishApproval(
       },
     });
   }
+  // After the deciders' own: an app keeps the `canDecide` it heard first, and the conversation's event says no one's.
+  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: view });
   // The inbox: waiting for whoever is told (`notifiedIds`); out of it once decided or expired.
   if (type === "approval.created" && approval.status === "pending") {
     const told = await notifiedIds(deps.db, approval);
@@ -1042,6 +1044,14 @@ async function enqueueResume(tx: Executor, row: Pick<Approval, "id" | "orgId" | 
 /** Why another system's request (ADR 0273) is not decided where it was tried. */
 export const ELSEWHERE = "This request is another system's: decide it with its own card's buttons, or on its page";
 
+/** One approval as whoever just decided it sees it. */
+export async function approvalOf(db: Database, actorId: string, approvalId: string): Promise<ApprovalView> {
+  const [row] = await db.select().from(approvals).where(eq(approvals.id, approvalId));
+  if (!row) throw new NotFoundError("Approval not found");
+  const [view = approvalView(row, true)] = await viewsOf(db, [row], () => true, false, actorId);
+  return view;
+}
+
 /**
  * Approves or refuses a pending approval. Only the agent's owner and org
  * admins may (a `request_permission` one: admins only, `adminsDecide`). The decision and the job that resumes the run commit together;
@@ -1053,7 +1063,17 @@ export const ELSEWHERE = "This request is another system's: decide it with its o
  */
 export async function decideApproval(
   /** `memory`: how the lesson from a refusal is judged (context/items.ts `MemoryJudging`). */
-  deps: { db: Database; pubsub: PubSub; now?: () => Date; memory?: MemoryJudging },
+  deps: {
+    db: Database;
+    pubsub: PubSub;
+    now?: () => Date;
+    memory?: MemoryJudging;
+    /**
+     * Decides another system's request (`outside`, ADR 0273) there, and answers its card after. Only the route behind a
+     * card's own buttons, a signed-in person's press, gives it: without it such a card is refused.
+     */
+    outside?: (approval: Approval, decision: "approve" | "refuse") => Promise<ApprovalView>;
+  },
   actorId: string,
   orgId: string,
   approvalId: string,
@@ -1073,18 +1093,24 @@ export async function decideApproval(
   const forUserId = direct ? null : coveredFor(current, actorId, await activeCoversTo(db, orgId, actorId, at));
   if (!direct && !forUserId) {
     throw new ForbiddenError(
-      current.approvers?.required
-        ? `Only ${current.approvers.label} can decide this: it's their mailbox`
-        : current.approvers?.requestedBy === actorId
-          ? "You asked for this: someone else approves it"
-          : adminsDecide(current)
-            ? "Only an admin who manages agents can give an agent new access"
-            : current.approvers?.userIds.length
-              ? `Only ${current.approvers.label} or an admin can decide this`
-              : "Only the agent's owner or an admin can decide this",
+      current.outside
+        ? `Only ${current.approvers?.label} can decide this`
+        : current.approvers?.required
+          ? `Only ${current.approvers.label} can decide this: it's their mailbox`
+          : current.approvers?.requestedBy === actorId
+            ? "You asked for this: someone else approves it"
+            : adminsDecide(current)
+              ? "Only an admin who manages agents can give an agent new access"
+              : current.approvers?.userIds.length
+                ? `Only ${current.approvers.label} or an admin can decide this`
+                : "Only the agent's owner or an admin can decide this",
     );
   }
-  if (current.outside) throw new ConflictError(ELSEWHERE, "approval.outside");
+  if (current.outside) {
+    // Nothing of it is decided for good: the other system has no such thing.
+    if (!deps.outside || input.always) throw new ConflictError(ELSEWHERE, "approval.outside");
+    return deps.outside(current, input.decision);
+  }
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
   const kind = input.always ? alwaysKindOf(current) : null;
   // Approving for good outlives the cover and changes the agent for everyone: never in someone else's name. A card
@@ -1411,7 +1437,7 @@ export async function releaseUnasked(
  * person's own connection names it as others do (`auditLabel`), its current name when it was renamed since; anyone
  * else reads only that name and the agent (`listAudit`).
  */
-async function auditDecision(
+export async function auditDecision(
   tx: Executor,
   row: Approval,
   personId: string | null,
@@ -1451,6 +1477,9 @@ async function auditDecision(
   });
 }
 
+/** How long past its deadline another system's request waits for that system's own word of its end. */
+const OUTSIDE_SILENT_MS = 3600_000;
+
 /**
  * Marks pending approvals past their deadline as expired and resumes their runs (worker, every minute), and actions
  * approved ahead that didn't run by their time and grace (a routine paused or moved, a run too late): from then on
@@ -1461,7 +1490,17 @@ export async function expireApprovals(deps: { db: Database; pubsub: PubSub }, no
     const rows = await tx
       .update(approvals)
       .set({ status: "expired" })
-      .where(and(eq(approvals.status, "pending"), lt(approvals.expiresAt, now)))
+      // Another system's (ADR 0273) ends when that system says so (`readDueOutsideAsks`): here only once it was long
+      // silent, as when its channel was taken off this server.
+      .where(
+        and(
+          eq(approvals.status, "pending"),
+          or(
+            and(eq(approvals.outside, false), lt(approvals.expiresAt, now)),
+            lt(approvals.expiresAt, new Date(now.getTime() - OUTSIDE_SILENT_MS)),
+          ),
+        ),
+      )
       .returning();
     for (const row of rows) {
       await enqueueResume(tx, row);

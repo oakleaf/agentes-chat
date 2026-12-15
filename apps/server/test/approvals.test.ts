@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import type { OutsideAsk, OutsideDecision } from "@agenteschat/adapters/approval-channel";
 import { eq, schema } from "@agenteschat/db";
-import { createReminder, grantScopes, type ToolSource } from "@agenteschat/engine";
+import { createReminder, grantScopes, type OutsideChannel, syncOutsideAsk, type ToolSource } from "@agenteschat/engine";
 import { browser, createTestServer, joinByInvitation, seedOrg, signUp, type TestServer } from "./harness";
 
 const merged: Record<string, unknown>[] = [];
@@ -298,4 +299,57 @@ test("approvals API: 'Rodar este agora' runs an approved action waiting behind a
   const again = await owner(`/api/app/organizations/${orgId}/approvals/${later.id}/run-now`, { json: {} });
   expect(again.status).toBe(409);
   expect(await again.json()).toMatchObject({ error: { code: "approval.not_waiting" } });
+});
+
+test("approvals API: another system's request is decided there by its card's own buttons, never with the others at once", async () => {
+  const outsideChannels: OutsideChannel[] = [];
+  const s = await createTestServer({ outsideChannels });
+  try {
+    const owner = browser(s);
+    await signUp(owner, "owner@example.com");
+    const { orgId, channelId, agentId } = await seedOrg(owner);
+    const pressed: OutsideDecision[] = [];
+    const ask: OutsideAsk = {
+      approval: "1",
+      issuedAt: "2026-12-15T12:00:00Z",
+      decideBy: new Date(Date.now() + 3600_000).toISOString(),
+      state: "waiting",
+      title: "Clerk asks to change the company acme",
+      facts: [{ label: "Adds", value: "lease: true" }],
+      whole: true,
+      shown: "sha256:1",
+      said: "",
+      deciders: ["owner@example.com"],
+      page: "https://there.example/?id=1",
+    };
+    const [person] = await s.db.select().from(schema.users).where(eq(schema.users.email, "owner@example.com"));
+    if (!person) throw new Error("no owner");
+    const channel: OutsideChannel = {
+      name: "There",
+      orgId,
+      channelId,
+      agentId,
+      people: { [person.id]: "owner@example.com" },
+      client: {
+        take: async () => [],
+        read: async () => ask,
+        decide: async (_review, decision) => {
+          pressed.push(decision);
+          return { refused: null, ask: { ...ask, state: "approved" } };
+        },
+      },
+    };
+    outsideChannels.push(channel);
+    await syncOutsideAsk({ db: s.db, pubsub: s.adapters.pubsub }, channel, ask.page);
+    const [row] = await s.db.select().from(schema.approvals);
+    const api = `/api/app/organizations/${orgId}/approvals`;
+    const all = await owner(`${api}/decide`, { json: { ids: [row?.id], decision: "approve" } });
+    expect(await all.json()).toMatchObject({ skipped: [row?.id] });
+    expect(pressed).toEqual([]);
+    const one = await owner(`${api}/${row?.id}/approve`, { json: {} });
+    expect(await one.json()).toMatchObject({ status: "approved" });
+    expect(pressed).toEqual([{ decision: "approve", shown: "sha256:1", person: "owner@example.com" }]);
+  } finally {
+    await s.close();
+  }
 });

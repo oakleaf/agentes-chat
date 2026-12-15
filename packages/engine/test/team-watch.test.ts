@@ -1111,6 +1111,24 @@ describe("what it reminds of", () => {
     expect(f.provider.calls).toHaveLength(0);
   });
 
+  test("another system's request, which the digest leaves out, is still reminded of when the digest comes", async () => {
+    f = await setup({ rightHand: true });
+    const { approvals, asked } = await oldApprovals(f.owner.id, 4);
+    const theirs = approvals.at(-1);
+    const messageId = crypto.randomUUID();
+    await f.db
+      .update(schema.approvals)
+      .set({ outside: true, messageId })
+      .where(eq(schema.approvals.id, theirs?.id ?? ""));
+    await f.db
+      .update(schema.notifications)
+      .set({ groupKey: `approval-card:${messageId}` })
+      .where(eq(schema.notifications.id, asked.at(-1)?.id ?? ""));
+    await watch();
+    expect(await lodiSaid()).toHaveLength(1);
+    expect((await reread(asked.at(-1)?.id ?? "")).latest).toMatchObject({ reminder: true, still: 1 });
+  });
+
   test("with no digest card to yield to, approvals are reminded like any other ask", async () => {
     f = await setup({ rightHand: true });
     await registerPushDevice(f.db, f.owner.id, {

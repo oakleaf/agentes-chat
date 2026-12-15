@@ -728,9 +728,9 @@ html:not([data-pointer]) .rq__choice:focus-visible {
 .rq__run > .rq__items {
   margin: 10px -16px calc(-1 * var(--row-py)) 16px;
 }
-/* An approval's values read whole across the card, never cut mid-sentence (the line's other kinds keep one line). */
+/* An approval's values read whole across the card, never cut mid-sentence, its lines kept (the line's other kinds keep one line). */
 .rq[data-ask-kind="approval"] .rq__wt small {
-  white-space: normal;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 /* A request's own why, when it differs from the card's lead: read whole. */

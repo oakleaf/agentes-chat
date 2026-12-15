@@ -20,7 +20,8 @@
     "./in-flight": "./src/in-flight.ts",
     "./browser-start": "./src/browser-start.ts",
     "./vault/site": "./src/vault/site.ts",
-    "./aws-role": "./src/aws-role.ts"
+    "./aws-role": "./src/aws-role.ts",
+    "./approval-channel": "./src/approval-channel.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -28,10 +29,13 @@
   "dependencies": {
     "@1password/sdk": "0.5.0",
     "@agenteschat/db": "workspace:*",
+    "@aws-crypto/sha256-js": "5.2.0",
+    "@aws-sdk/client-sqs": "3.1184.0",
     "@aws-sdk/client-sts": "3.1184.0",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@sentry/core": "10.76.2",
+    "@smithy/signature-v4": "5.7.5",
     "imapflow": "^2.5.5",
     "mailparser": "^3.9.46",
     "nodemailer": "^10.1.7",
