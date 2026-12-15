@@ -1966,6 +1966,8 @@ export async function queueApprovalDigests(db: Database, publicUrl: string, afte
     .where(
       and(
         eq(approvals.status, "pending"),
+        // Another system (ADR 0273) reminds of its own.
+        eq(approvals.outside, false),
         isNull(approvals.remindedAt),
         lt(approvals.createdAt, new Date(now.getTime() - afterHours * 3600_000)),
       ),
