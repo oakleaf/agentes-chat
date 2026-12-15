@@ -233,6 +233,13 @@ html:not([data-pointer]) .ap-conn-mark:focus-visible {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* Another system's words as it wrote them, one fact to a line. */
+.ap-exact__said {
+  margin: 0;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 /* The details: every value with its label above it (never beside), side by side as they fit, under a hairline. */
 .ap-exact__rows {
   display: flex;

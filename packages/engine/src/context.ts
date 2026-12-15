@@ -2893,7 +2893,8 @@ export function toTurns(
       else turns.push({ role: "user", parts: [{ id: m.id, text: task }] });
       continue;
     }
-    const own = m.authorAgentId === agentId;
+    // Another system's words posted under its name (ADR 0273) are not its own: it reads them as everyone does.
+    const own = m.authorAgentId === agentId && m.meta?.outsideAsk !== true;
     const role = own ? "assistant" : "user";
     const authorId = m.authorUserId ?? m.authorAgentId;
     // A routine's call: a person's message posted for its creator on a schedule, not typed by them (an

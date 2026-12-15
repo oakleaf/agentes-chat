@@ -49,6 +49,12 @@ export function sqlReadsTarget(action: string | undefined): string | null {
 }
 
 /**
+ * Another system's request (ADR 0273): its words are its `detail`, not values of a tool, and only that system says
+ * what came of it. Mirror: `OUTSIDE_REQUEST` in packages/engine outside-approvals.ts.
+ */
+export const isOutsideRequest = (a: Pick<Approval, "tool">) => a.tool === "outside_ask";
+
+/**
  * "Aprovar sempre" shows on the card: the server offers it on this request and the person may decide it. The server
  * says where (ADR 0173): on every request of an agent that asks only for what is risky, a merge, a deploy and a send
  * too. "Sempre nesta rotina" reaches a routine's own job: the server left merges, deploys, payments and deletions

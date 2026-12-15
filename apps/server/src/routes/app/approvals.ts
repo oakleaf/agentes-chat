@@ -16,6 +16,7 @@ import {
   runApprovalNow,
   setMyCover,
   setRightHandApprovals,
+  settleOutside,
   undoRightHandDecision,
 } from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -348,6 +349,15 @@ export function approvalRoutes(deps: AppDeps) {
             db,
             pubsub: adapters.pubsub,
             memory: deps.extras?.context ? memoryJudging(deps.extras.context) : undefined,
+            // This route alone decides another system's request (ADR 0273): a session's own press on that one card.
+            outside: (approval, pressed) =>
+              settleOutside(
+                { db, pubsub: adapters.pubsub },
+                deps.outsideChannels ?? [],
+                c.get("user").id,
+                approval,
+                pressed,
+              ),
           },
           c.get("user").id,
           orgId,

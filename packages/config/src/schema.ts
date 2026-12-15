@@ -585,6 +585,41 @@ export const envVars = {
     section: "Security",
     example: "eu-north-1",
   },
+  APPROVAL_CHANNELS: {
+    schema: z
+      .string()
+      .transform((raw, ctx) => {
+        try {
+          return JSON.parse(raw) as unknown;
+        } catch {
+          ctx.addIssue({ code: "custom", message: "must be JSON" });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z
+          .array(
+            z.strictObject({
+              name: z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,39}$/),
+              org: z.uuid(),
+              channel: z.uuid(),
+              agent: z.uuid(),
+              people: z.record(z.string().min(1), z.email()),
+              region: z.string().regex(/^[a-z]{2,4}(-[a-z]+)+-\d+$/),
+              role: z.string().regex(/^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/),
+              queue: z.url({ protocol: /^https$/ }),
+              url: z.url({ protocol: /^https$/ }),
+            }),
+          )
+          .refine((all) => new Set(all.map((c) => c.name)).size === all.length, "each channel has its own name"),
+      )
+      .optional(),
+    description:
+      "Other systems whose requests for a person's approval show as cards here and are decided there (ADR 0273), as a JSON list. Each has a `name`, the workspace (`org`), conversation (`channel`) and agent (`agent`) its cards are posted in and under, the `people` who may decide there (each user's id with the address the other system knows them by), and its AWS side: the `region`, the `role` this server's own AWS identity becomes (its trust requires the external id `approval-channel`), the SQS `queue` that says what moved and the `url` that tells and decides one request. Set by whoever runs the server, never in a workspace. Unset: none.",
+    section: "Security",
+    example:
+      '[{"name":"Ledger","org":"00000000-0000-4000-8000-000000000001","channel":"00000000-0000-4000-8000-000000000002","agent":"00000000-0000-4000-8000-000000000003","people":{"user-id":"ana@example.com"},"region":"eu-north-1","role":"arn:aws:iam::123456789012:role/approvals","queue":"https://sqs.eu-north-1.amazonaws.com/123456789012/approvals","url":"https://approvals.example.com/"}]',
+  },
   OUTBOUND_ALLOW_CIDRS: {
     schema: commaList(allowedRange, "must be IP addresses or CIDR ranges such as 100.64.0.0/10, comma-separated"),
     description:

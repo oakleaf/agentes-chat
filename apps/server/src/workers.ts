@@ -10,6 +10,7 @@ import {
   clearOldOutboxPayloads,
   createOutboxPump,
   type DesktopControl,
+  drainOutsideChannel,
   enqueueAccountContacts,
   enqueueAutonomyReport,
   enqueueConsolidations,
@@ -42,6 +43,7 @@ import {
   type MachineCaller,
   type MailDeps,
   type OutboxJob,
+  type OutsideChannel,
   onceOnDatabase,
   pollMailWatches,
   pollTelegramBots,
@@ -61,6 +63,7 @@ import {
   purgeTelegramUpdates,
   queueApprovalDigests,
   queueSurfaceNudges,
+  readDueOutsideAsks,
   reapRoutineRuns,
   recheckStuckPlans,
   reconcileComposioAccounts,
@@ -138,6 +141,8 @@ export interface WorkerDeps {
   feedbackFiles?: FeedbackFileDeps;
   /** Voice recordings (deleting them past their retention, ADR 0100). */
   voice?: VoiceDeps;
+  /** Other systems' approval channels (`APPROVAL_CHANNELS`, ADR 0273): their queues, and the requests due a read. */
+  outsideChannels?: OutsideChannel[];
   /** Approval reminder emails. */
   approvalDigest?: { publicUrl: string; afterHours: number };
   /** People's mailboxes (ADR 0038): IMAP polling for routines, and Composio account checks. */
@@ -235,6 +240,10 @@ export const WORKER_INTERVALS_MS = {
   loopBeat: 100,
   approvals: 60_000,
   approvalDigest: 15 * 60_000,
+  /** Word from another system's queue: each look waits there up to 20 s, so the next starts at once. */
+  outsideWord: 1_000,
+  /** Other systems' requests due a read of their own: past their deadline, or just after a press with no clear answer. */
+  outsideDue: 2_000,
   reflections: 10 * 60_000,
   /** Each workspace's next daily consolidation, queued ahead at its own time of day (`enqueueConsolidations`). */
   consolidation: 3600_000,
@@ -470,6 +479,26 @@ export function startWorkers(deps: WorkerDeps) {
     const expired = await expireApprovals({ db, pubsub: deps.pubsub });
     if (expired > 0) log.info("approvals expired", { expired });
   });
+
+  for (const channel of deps.outsideChannels ?? []) {
+    const outside = { db, pubsub: deps.pubsub };
+    const failed = (error: unknown) =>
+      log.warn("another system's approval request wasn't read", { channel: channel.name, error: String(error) });
+    let waitUntil = 0;
+    every(`outsideWord:${channel.name}`, WORKER_INTERVALS_MS.outsideWord, async () => {
+      if (Date.now() < waitUntil) return;
+      try {
+        await drainOutsideChannel(outside, channel, failed);
+      } catch (error) {
+        // Its role or queue refuses or doesn't answer: once a minute until it does.
+        waitUntil = Date.now() + 60_000;
+        failed(error);
+      }
+    });
+    every(`outsideDue:${channel.name}`, WORKER_INTERVALS_MS.outsideDue, async () => {
+      await readDueOutsideAsks(outside, channel, failed);
+    });
+  }
 
   every("questions", WORKER_INTERVALS_MS.approvals, async () => {
     const expired = await expireQuestions({ db, pubsub: deps.pubsub });
