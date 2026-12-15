@@ -741,6 +741,11 @@ export const approvals = pgTable(
      * ADR 0182 addendum of 2026-11-24): once approved, it runs only after these settle. Emptied by "Rodar este agora".
      */
     afterIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
+    /**
+     * Another system's request, shown here (`outside_asks`, ADR 0273): only that system decides it, so nothing here
+     * moves it but what that system answered.
+     */
+    outside: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -749,6 +754,40 @@ export const approvals = pgTable(
     index().on(t.orgId, t.status, t.createdAt),
     index().on(t.expiresAt).where(sql`${t.status} = 'pending'`),
     index().on(t.routineId, t.runAt).where(sql`${t.runAt} is not null`),
+  ],
+);
+
+/**
+ * A request another system holds for a person's approval (ADR 0273), as this server last read it there: one row for
+ * each time it was asked. Its card, when it has one, is the `approvals` row `approval_id` names.
+ */
+export const outsideAsks = pgTable(
+  "outside_asks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The channel it came through (`APPROVAL_CHANNELS`' name), the request's id there and when it was asked. */
+    source: text().notNull(),
+    ref: text().notNull(),
+    issuedAt: timestamp({ withTimezone: true }).notNull(),
+    /** The link that names it there: what is read and decided. */
+    review: text().notNull(),
+    state: text().notNull(),
+    title: text().notNull(),
+    /** The digest it gave for its words when last read; null: only the other system's own page decides it. */
+    shown: text(),
+    /** Its card now: a request whose words changed gets a new one, and the old one is closed. */
+    approvalId: uuid().references(() => approvals.id, { onDelete: "set null" }),
+    /** When to read it again though no word of it came: past its deadline, or after a press whose answer is unknown. */
+    readAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.orgId, t.source, t.ref, t.issuedAt),
+    uniqueIndex().on(t.approvalId),
+    index().on(t.readAt).where(sql`${t.readAt} is not null`),
   ],
 );
 

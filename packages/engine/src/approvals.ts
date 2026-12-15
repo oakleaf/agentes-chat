@@ -1039,6 +1039,9 @@ async function enqueueResume(tx: Executor, row: Pick<Approval, "id" | "orgId" | 
   }
 }
 
+/** Why another system's request (ADR 0273) is not decided where it was tried. */
+export const ELSEWHERE = "This request is another system's: decide it with its own card's buttons, or on its page";
+
 /**
  * Approves or refuses a pending approval. Only the agent's owner and org
  * admins may (a `request_permission` one: admins only, `adminsDecide`). The decision and the job that resumes the run commit together;
@@ -1081,6 +1084,7 @@ export async function decideApproval(
               : "Only the agent's owner or an admin can decide this",
     );
   }
+  if (current.outside) throw new ConflictError(ELSEWHERE, "approval.outside");
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
   const kind = input.always ? alwaysKindOf(current) : null;
   // Approving for good outlives the cover and changes the agent for everyone: never in someone else's name. A card
@@ -1190,7 +1194,15 @@ export async function decideApprovals(
       ? await tx
           .select()
           .from(approvals)
-          .where(and(eq(approvals.orgId, orgId), inArray(approvals.id, ids), eq(approvals.status, "pending")))
+          .where(
+            and(
+              eq(approvals.orgId, orgId),
+              inArray(approvals.id, ids),
+              eq(approvals.status, "pending"),
+              // Another system's (ADR 0273) is decided there, one press each: it comes back in `skipped`.
+              eq(approvals.outside, false),
+            ),
+          )
           .orderBy(asc(approvals.createdAt))
           .for("update")
       : [];

@@ -143,6 +143,7 @@ export const RESET_ERASES = [
   "agent_works",
   "app_sends",
   "approval_rules",
+  "outside_asks",
   "approvals",
   "artifact_uploads",
   "artifact_versions",

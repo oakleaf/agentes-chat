@@ -409,6 +409,8 @@ test("a provider refused this server's own OAuth app: what's wrong and who fixes
  * hit goes in `KNOWN` instead.
  */
 const PLAIN_LINE = new Set([
+  // Another system's request (ADR 0273): its card offers only its two buttons, which are never refused with this.
+  "approval.outside",
   // A proxy card saved twice (ADR 0262): once saved, the card shows it and has no Save left.
   "proxy.card_saved",
   // Integration apps (ADR 0251): refusals of the app's own public API and `/mcp`, read by a program, never by the
