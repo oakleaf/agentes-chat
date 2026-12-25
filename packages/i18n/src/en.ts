@@ -6039,6 +6039,8 @@ export const en = {
       doneRoutine: "Approved. {{routine}} won't ask for this again.",
       undoRoutine: "To undo it, go to the routine's settings.",
     },
+    /** An amount Google Ads writes in millionths; the call doesn't say in which currency. */
+    heldMoney: "= {{amount}} in the account's currency",
     email: {
       from: "From",
       to: "To",

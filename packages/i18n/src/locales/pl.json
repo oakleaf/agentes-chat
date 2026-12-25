@@ -5899,6 +5899,7 @@
       "doneRoutine": "Zatwierdzono. {{routine}}: już nie zapyta o to.",
       "undoRoutine": "Aby to cofnąć, przejdź do ustawień rutyny."
     },
+    "heldMoney": "= {{amount}} w walucie konta",
     "email": {
       "from": "Od",
       "to": "Do",

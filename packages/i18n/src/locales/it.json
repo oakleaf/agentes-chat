@@ -5685,6 +5685,7 @@
       "doneRoutine": "Approvato. {{routine}} non lo chiederà più.",
       "undoRoutine": "Per annullarlo, vai nelle impostazioni della routine."
     },
+    "heldMoney": "= {{amount}} nella valuta dell’account",
     "email": {
       "from": "Da",
       "to": "A",

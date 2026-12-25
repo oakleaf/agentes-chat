@@ -1,0 +1,35 @@
+/* A held call's values, nested as they are sent: never cut, never scrolled. */
+.held-call {
+  padding: 10px 16px 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.held-call__tool {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.held-call ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.held-call ul ul {
+  margin: 0 0 4px 5px;
+  padding-left: 11px;
+  border-left: 1px solid var(--line2);
+}
+.held-call__name {
+  color: var(--muted);
+}
+.held-call b {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.held-call__money {
+  margin-left: 8px;
+}

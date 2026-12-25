@@ -42,6 +42,7 @@ import { useTranslation } from "react-i18next";
 import { AheadLine, ApproveAlways, CancelAhead } from "@/components/ApprovalItem";
 import { WhenAsksLink } from "@/components/ApprovalsLevelDialog";
 import { HeldMailOthers } from "@/components/EmailLetter";
+import { HeldCall } from "@/components/HeldCall";
 import { useOrg } from "@/components/org-context";
 import { inlineWords } from "@/lib/markdown";
 import {
@@ -118,7 +119,7 @@ export function ApprovalAsk({
   const requester = requesterDecidesLine(t, approval);
   const title = approvalTitle(t, approval);
   const email = approval.email;
-  const previewed = Boolean(email || approvalLetter(approval));
+  const previewed = Boolean(email || approval.door || approvalLetter(approval));
   // What the preview already shows isn't said again on the action's line. A connector's detail is its raw call
   // (`tool · key=value`): its values in words instead, the call under "Ver detalhes".
   const detail = previewed ? undefined : approvalDetail(approval, i18n.language) || undefined;
@@ -150,7 +151,7 @@ export function ApprovalAsk({
       lead={why ?? (summary ? undefined : approvalAskLine(t, pending && approval.canDecide))}
       headless={summary}
       preview={previewed ? <ApprovalPreview approval={approval} /> : undefined}
-      whole={!!email}
+      whole={Boolean(email || approval.door)}
       object={{
         logo: <ConnectorMark approval={approval} />,
         title,
@@ -238,12 +239,13 @@ function approvalAnswer(
 
 /**
  * What an approval will do, drawn as an attachment's cover: an email as it will go out (its subject, to whom, its
- * words). Only an email: an action's values stay on its line (their names are the tool's own, often English), the
+ * words), or a call its company's door holds, every value of it. Only these: any other action's values stay on its line (their names are the tool's own, often English), the
  * whole call under "Ver detalhes".
  */
 function ApprovalPreview({ approval }: { approval: Approval }) {
   const { t } = useTranslation();
   const email = approval.email;
+  if (approval.door && !email) return <HeldCall tool={approval.door.tool} params={approval.params} />;
   const letter = approvalLetter(approval);
   if (letter) {
     return (
@@ -516,18 +518,20 @@ function GroupItem({
   const { t, i18n } = useTranslation();
   const { me } = useOrg();
   const [refusing, setRefusing] = useState(false);
-  // A mail its company's door holds is approved by who read it: here too it shows whole from the start.
+  // What its company's door holds is approved by who read it: here too it shows whole from the start.
   const [open, setOpen] = useState(Boolean(approval.door));
   const email = approval.email;
   const detail = email
     ? [email.to.join(", "), email.subject].filter(Boolean).join(" · ")
-    : approvalDetail(approval, i18n.language) || undefined;
+    : approval.door
+      ? undefined
+      : approvalDetail(approval, i18n.language) || undefined;
   const pending = approval.status === "pending";
   const own = itemOwnWords(approval, lead);
   const ahead = aheadPhase(approval);
   const runAt = approval.runAt ? nextLabel(i18n.language, approval.runAt) : "";
   const tt = t as unknown as (key: string, options?: Record<string, unknown>) => string;
-  const letter = approvalLetter(approval);
+  const letter = approval.door ? null : approvalLetter(approval);
   // Replaced by the agent's newer request for the same action, on the card under it: one quiet line.
   if (approval.status === "canceled" && approval.supersededById) {
     return (

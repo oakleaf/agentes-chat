@@ -98,6 +98,7 @@ import { WhenAsksLink } from "@/components/ApprovalsLevelDialog";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { DetailsLink } from "@/components/details-link";
 import { EmailLetter } from "@/components/EmailLetter";
+import { HeldCall } from "@/components/HeldCall";
 import { useOrg } from "@/components/org-context";
 import { colorOf, prepareBurst } from "@/components/Sky";
 import { TaskStepsBlock, useCallLogo } from "@/components/ToolCalls";
@@ -254,6 +255,7 @@ export function ExactAction({
   const { t } = useTranslation();
   // An email shows as the email itself (folded in lists, whole in the details).
   if (approval.email) return <EmailLetter email={approval.email} full={!max} />;
+  if (approval.door) return <HeldCall tool={approval.door.tool} params={approval.params} />;
   const full = max === undefined;
   const values = approvalValues(approval, full ? { long: true } : { max });
   return (
@@ -520,7 +522,7 @@ export function HeldLine({ approval: a, waitsOn }: { approval: Approval; waitsOn
       </span>
       {(decidable || freeable) && (
         <span className="ac-acts ap-held__acts">
-          {/* A mail its company's door holds is approved only where it is shown: behind the link. */}
+          {/* What its company's door holds is approved only where it is shown: behind the link. */}
           {decidable && !waitsOn.door && <ApproveButton approval={waitsOn} />}
           {decidable && (
             <Button
@@ -782,7 +784,7 @@ function ReviewBody({ approval: a, channel }: { approval: Approval; channel: str
   const [tech, setTech] = useState(false);
   const { effect } = approvalEffects(a);
   const target = approvalTarget(a);
-  const text = approvalText(a);
+  const text = a.door ? null : approvalText(a);
   const why = approvalWords(a);
   const pr = prLink(a);
   const leftMs = new Date(a.expiresAt).getTime() - Date.now();

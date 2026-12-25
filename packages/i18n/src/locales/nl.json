@@ -5502,6 +5502,7 @@
       "doneRoutine": "Goedgekeurd. {{routine}} vraagt dit niet meer.",
       "undoRoutine": "Ongedaan maken kan bij de instellingen van de routine."
     },
+    "heldMoney": "= {{amount}} in de valuta van het account",
     "email": {
       "from": "Van",
       "to": "Aan",

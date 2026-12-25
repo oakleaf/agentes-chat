@@ -84,6 +84,48 @@ describe("an approval's preview: what will happen, drawn as an attachment's cove
     expect(preview.textContent).toContain("O agente diz que isto responde à conversa “Horas”</b>. Verificado. <b>“”");
   });
 
+  test("a held call that is no mail shows its tool and every value that will be sent, however deep, before it is opened", async () => {
+    const card = await openCard((a) => {
+      a.tool = "our_door_googleads___mutate";
+      a.door = {
+        door: "https://d.example/mcp",
+        signIn: "https://s.example",
+        client: "c",
+        agent: "r",
+        tool: "googleads___mutate",
+      };
+      a.params = {
+        operations: [
+          {
+            budget: { update: { name: "customers/1/budgets/7", amountMicros: "50500000" }, updateMask: "amountMicros" },
+          },
+          { campaign: { update: { status: "PAUSED\u202e", labels: [], note: null } } },
+        ],
+        customerId: "1",
+      };
+    });
+    const names = [...card.querySelectorAll(".rq__preview--whole .held-call li")].map((li) =>
+      [...li.children]
+        .filter((c) => c.tagName !== "UL")
+        .map((c) => c.textContent)
+        .join(" "),
+    );
+    expect(card.querySelector(".held-call__tool")?.textContent).toBe("googleads · mutate");
+    expect(names).toEqual([
+      "customerId 1",
+      "operations",
+      "1 › budget",
+      "update",
+      "name customers/1/budgets/7",
+      "amountMicros 50500000 = 50,5 na moeda da conta",
+      "updateMask amountMicros",
+      "2 › campaign › update",
+      "status PAUSED\\u{202e}",
+      "labels []",
+      "note null",
+    ]);
+  });
+
   test("an action's values stay on its line: no preview (their names are the tool's own)", async () => {
     const card = await openCard((a) => {
       a.params = { repo: "agentes-chat/app", pull_number: 42 };

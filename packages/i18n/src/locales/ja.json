@@ -5273,6 +5273,7 @@
       "doneRoutine": "承認しました。{{routine}}は今後これを確認しません。",
       "undoRoutine": "取り消すには、ルーティンの設定を開いてください。"
     },
+    "heldMoney": "= {{amount}}（アカウントの通貨）",
     "email": {
       "from": "差出人",
       "to": "宛先",

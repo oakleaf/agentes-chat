@@ -315,7 +315,7 @@ async function approvalContexts(db: Database, rows: Approval[], trail = false): 
             },
           }
         : {}),
-      email: mailbox ? approvalEmail(row, mailbox) : door && heldMail(row),
+      email: mailbox ? approvalEmail(row, mailbox) : door && heldMail(row, door),
       door,
       issue: row.runId ? (issueOfRun.get(row.runId) ?? null) : null,
       trail: trails.get(row.id) ?? [],
@@ -392,8 +392,12 @@ export function doorOf(row: Pick<Approval, "tool" | "agentId">, doors = COMPANY_
   return null;
 }
 
-/** The email a held call sends, from the call's own values: a value it has no place for is given by its name. */
-export function heldMail(row: Pick<Approval, "params">): ApprovalEmail | null {
+/**
+ * The email a held call sends, from the call's own values: a value it has no place for is given by its name. Null for a
+ * call that is no mail, by its tool's name: an agent may add a mail's values to any other call.
+ */
+export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<ApprovalDoor, "tool">): ApprovalEmail | null {
+  if (!/(^|___)(send|reply|forward)/i.test(tool) || !("subject" in row.params)) return null;
   const preview = previewFromParams(row.params, "", "send");
   if (!preview) return null;
   const { to, cc, bcc, subject, body } = preview;
@@ -552,6 +556,7 @@ async function viewsOf(
     routineIds(db, rows).catch(() => new Set<string>()),
   ]);
   return rows.map((r) => {
+    const held = doorOf(r);
     const {
       trail: steps,
       own,
@@ -560,8 +565,8 @@ async function viewsOf(
       connector: null,
       connectorAccount: null,
       // a person can still say yes to a held mail here, so it is shown even when the rest can't be read
-      email: doorOf(r) ? heldMail(r) : null,
-      door: doorOf(r),
+      email: held && heldMail(r, held),
+      door: held,
       issue: null,
       trail: [],
     };

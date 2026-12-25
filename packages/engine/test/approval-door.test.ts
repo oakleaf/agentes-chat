@@ -38,7 +38,8 @@ test("a held mail leaves no value out: what the mail has no place for comes by i
     note: null,
     label: "",
   };
-  expect(heldMail({ params })).toMatchObject({
+  expect(heldMail({ params }, { tool: "googleads___mutate" })).toBeNull();
+  expect(heldMail({ params }, { tool: "mail___send" })).toMatchObject({
     to: [],
     subject: "Re: Hours",
     body: "Hello",

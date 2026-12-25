@@ -5271,6 +5271,7 @@
       "doneRoutine": "승인했어요. {{routine}}은 이제 이걸 묻지 않아요.",
       "undoRoutine": "되돌리려면 루틴 설정으로 가세요."
     },
+    "heldMoney": "= {{amount}}(계정 통화)",
     "email": {
       "from": "보낸 사람",
       "to": "받는 사람",

@@ -5473,6 +5473,7 @@
       "doneRoutine": "Onaylandı. {{routine}} bunu bir daha sormaz.",
       "undoRoutine": "Geri almak için rutinin ayarlarına gidin."
     },
+    "heldMoney": "= {{amount}}, hesabın para biriminde",
     "email": {
       "from": "Kimden",
       "to": "Kime",

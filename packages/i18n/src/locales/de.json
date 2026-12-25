@@ -5505,6 +5505,7 @@
       "doneRoutine": "Freigegeben. {{routine}} fragt danach nicht mehr.",
       "undoRoutine": "Zum Rückgängigmachen geh in die Einstellungen der Routine."
     },
+    "heldMoney": "= {{amount}} in der Währung des Kontos",
     "email": {
       "from": "Von",
       "to": "An",

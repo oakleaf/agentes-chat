@@ -5894,6 +5894,7 @@ export const ptBR = {
       doneRoutine: "Aprovado. {{routine}} não pede mais para isso.",
       undoRoutine: "Para desfazer, vá nas configurações da rotina.",
     },
+    heldMoney: "= {{amount}} na moeda da conta",
     email: {
       from: "De",
       to: "Para",

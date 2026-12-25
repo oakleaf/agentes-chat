@@ -5672,6 +5672,7 @@
       "doneRoutine": "Aprobado. {{routine}} no volverá a pedir esto.",
       "undoRoutine": "Para deshacerlo, ve a la configuración de la rutina."
     },
+    "heldMoney": "= {{amount}} en la moneda de la cuenta",
     "email": {
       "from": "De",
       "to": "Para",
