@@ -520,7 +520,8 @@ export function HeldLine({ approval: a, waitsOn }: { approval: Approval; waitsOn
       </span>
       {(decidable || freeable) && (
         <span className="ac-acts ap-held__acts">
-          {decidable && <ApproveButton approval={waitsOn} />}
+          {/* A mail its company's door holds is approved only where it is shown: behind the link. */}
+          {decidable && !waitsOn.door && <ApproveButton approval={waitsOn} />}
           {decidable && (
             <Button
               size="sm"

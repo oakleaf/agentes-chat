@@ -2636,6 +2636,8 @@ export interface Approval {
   connectorAccount?: string | null;
   /** The email itself, for mail drafts and sends; null for every other action. */
   email?: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too (`door-yes.ts`). */
+  door?: { door: string; signIn: string; client: string; agent: string; tool: string } | null;
   /** Why it asks (ADR 0053 §8): what the agent found and why this action. Shown above the action. */
   why?: string | null;
   /** Asked while nobody watched: by a routine (its name) or by an unattended run. Null: a person was there. */
@@ -2700,6 +2702,8 @@ export interface ApprovalEmail {
   body: string;
   /** The message it answers or forwards (its sender may be unknown). */
   original: { subject: string; from: string | null } | null;
+  /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
+  others?: { name: string; value: string }[];
 }
 
 /** Who asked when nobody was watching (`approvals.origin`). */

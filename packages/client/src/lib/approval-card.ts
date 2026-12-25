@@ -23,12 +23,14 @@ export function approvalCardItems(list: readonly Approval[] | undefined, message
 
 /**
  * What "Aprovar tudo" covers: the items still waiting that this person may decide, as listed now (the ids
- * sent, so one joining during the click is never approved unseen), and how many waiting ones they can't.
+ * sent, so one joining during the click is never approved unseen), and how many waiting ones they can't. One its
+ * company's door holds (`door`) is read and approved by itself, one press each.
  */
 export function approveAllScope(items: readonly Approval[], now = Date.now()) {
   const waiting = items.filter((a) => a.status === "pending" && new Date(a.expiresAt).getTime() > now);
-  const ids = waiting.filter((a) => a.canDecide).map((a) => a.id);
-  return { ids, waiting: waiting.length, blocked: waiting.length - ids.length };
+  const mine = waiting.filter((a) => a.canDecide);
+  const ids = mine.filter((a) => !a.door).map((a) => a.id);
+  return { ids, waiting: waiting.length, blocked: waiting.length - mine.length };
 }
 
 /**
@@ -199,7 +201,9 @@ export function approvalRuns(items: readonly Approval[]): Approval[][] {
   for (const a of items) {
     const run = runs.at(-1);
     const head = run?.[0];
-    if (run && head && a.status === "pending" && head.status === "pending" && sameKind(head, a)) run.push(a);
+    // One its company's door holds stands alone, so it has buttons of its own.
+    const apart = a.door || head?.door;
+    if (run && head && !apart && a.status === "pending" && head.status === "pending" && sameKind(head, a)) run.push(a);
     else runs.push([a]);
   }
   return runs.flatMap((run) => (run.length > 1 && approveAllScope(run).ids.length === 1 ? run.map((a) => [a]) : [run]));

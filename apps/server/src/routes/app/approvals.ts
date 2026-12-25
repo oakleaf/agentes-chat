@@ -56,6 +56,10 @@ export const ApprovalEmail = z
       .object({ subject: z.string(), from: z.string().nullable() })
       .nullable()
       .openapi({ description: "The message it answers or forwards." }),
+    others: z
+      .array(z.object({ name: z.string(), value: z.string() }))
+      .optional()
+      .openapi({ description: "A held mail's values the fields above don't show, by the call's own names." }),
   })
   .openapi("ApprovalEmail");
 

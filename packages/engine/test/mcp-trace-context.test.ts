@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq, schema } from "@agenteschat/db";
-import { decideApproval } from "../src";
+import { decideApproval, decideApprovals } from "../src";
 import { closeWorlds } from "./autonomy/harness";
 import { vaultWorld } from "./confidential-fixtures";
 
@@ -38,7 +38,10 @@ async function traced(listed: boolean) {
   });
   await w.settle();
   const [approval] = await w.db.select().from(schema.approvals);
-  const [run] = await w.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.id, approval?.runId ?? ""));
+  const [run] = await w.db
+    .select()
+    .from(schema.agentRuns)
+    .where(eq(schema.agentRuns.id, approval?.runId ?? ""));
   const calls = w.vault.requests.map((r) => {
     const [, traceId, spanId] = TRACEPARENT.exec(String(r.meta?.traceparent ?? "")) ?? [];
     return { name: r.name, traceId, spanId, baggage: r.meta?.baggage };
@@ -86,4 +89,33 @@ test("a server the operator didn't list gets the trace, never the approval (it n
   const trace = run?.id.replaceAll("-", "");
   expect(calls.map((c) => c.traceId)).toEqual([trace, trace, trace]);
   expect(calls.map((c) => c.baggage)).toEqual([undefined, undefined, undefined]);
+});
+
+const APPROVAL = "chat.agentes/approval";
+const named = (w: Awaited<ReturnType<typeof vaultWorld>>) => w.vault.requests.map((r) => r.meta?.[APPROVAL]);
+
+test("a call a person approved names that approval by its id to any server; a call nobody was asked about names none", async () => {
+  const { w, approval } = await traced(false);
+  expect(named(w)).toEqual([undefined, approval?.id, undefined]);
+
+  // The same change on an agent that does not ask: it runs, and nothing it sends claims a person's yes.
+  const free = await vaultWorld({ agents: ["kai"], changeAsks: false, listed: false, script });
+  await free.say("@kai list the records and change r1");
+  await free.settle();
+  expect(await free.db.select().from(schema.approvals)).toEqual([]);
+  expect(free.vault.requests.map((r) => r.name)).toEqual(["list_records", "change_record", "list_records"]);
+  expect(named(free)).toEqual([undefined, undefined, undefined]);
+});
+
+test("approved along with others in one press, the call names its approval the same way", async () => {
+  const w = await vaultWorld({ agents: ["kai"], changeAsks: true, listed: false, script });
+  await w.say("@kai list the records and change r1");
+  await w.settle();
+  const [asked] = await w.db.select().from(schema.approvals);
+  await decideApprovals({ db: w.db, pubsub: w.f.pubsub }, w.owner.id, w.org.id, {
+    ids: [asked?.id ?? ""],
+    decision: "approve",
+  });
+  await w.settle();
+  expect(named(w)).toEqual([undefined, asked?.id, undefined]);
 });

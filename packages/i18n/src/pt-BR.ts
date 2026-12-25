@@ -5905,6 +5905,7 @@ export const ptBR = {
       toSender: "Para quem enviou a mensagem",
       toList: "Para {{to}}",
       answers: "Responde a <b>“{{subject}}”</b>",
+      saysAnswers: "O agente diz que isto responde à conversa <b>“{{subject}}”</b>. Ninguém verificou.",
       answersFrom: "Responde a <b>“{{subject}}”</b>, de {{from}}",
       forwards: "Encaminha <b>“{{subject}}”</b>",
       forwardsFrom: "Encaminha <b>“{{subject}}”</b>, de {{from}}",

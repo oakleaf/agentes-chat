@@ -87,7 +87,8 @@ import { liveRefOf, type ResolvedMark } from "../live/types";
 import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import type { ApiClient } from "./client";
-import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
+import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia, useDoorSignIn } from "./context";
+import { doorYes } from "./door-yes";
 import { ApiError, type UploadOptions } from "./http";
 import { keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -3383,12 +3384,16 @@ export function useDecideApproval(orgId: string) {
   const api = useApi();
   const qc = useQueryClient();
   const via = useCardVia();
+  const signIn = useDoorSignIn();
   return useMutation({
     mutationKey: decidingKey(orgId),
-    mutationFn: ({ id, decision, reason, always }: ApprovalDecision) =>
-      decision === "approve"
-        ? api.approvals.approve(orgId, id, reason, always, via)
-        : api.approvals.refuse(orgId, id, reason, via),
+    mutationFn: async ({ id, decision, reason, always }: ApprovalDecision) => {
+      if (decision !== "approve") return api.approvals.refuse(orgId, id, reason, via);
+      const yes = await doorYes(await api.approvals.get(orgId, id), signIn);
+      const approved = await api.approvals.approve(orgId, id, reason, always, via);
+      await yes(approved.decidedAt);
+      return approved;
+    },
     // The card takes its decision at once (its buttons go, so it can't be decided twice); a refusal brings it back.
     ...optimistic(qc, ({ id, decision, reason }: ApprovalDecision) =>
       approvalEdits(orgId, [id], decidedBy(qc, decision, reason)),

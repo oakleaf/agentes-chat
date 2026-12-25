@@ -41,6 +41,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AheadLine, ApproveAlways, CancelAhead } from "@/components/ApprovalItem";
 import { WhenAsksLink } from "@/components/ApprovalsLevelDialog";
+import { HeldMailOthers } from "@/components/EmailLetter";
 import { useOrg } from "@/components/org-context";
 import { inlineWords } from "@/lib/markdown";
 import {
@@ -149,6 +150,7 @@ export function ApprovalAsk({
       lead={why ?? (summary ? undefined : approvalAskLine(t, pending && approval.canDecide))}
       headless={summary}
       preview={previewed ? <ApprovalPreview approval={approval} /> : undefined}
+      whole={!!email}
       object={{
         logo: <ConnectorMark approval={approval} />,
         title,
@@ -257,6 +259,17 @@ function ApprovalPreview({ approval }: { approval: Approval }) {
     <div className="rq-mail">
       <b className="rq-mail__subject">{email.subject || t("approval.email.noSubject")}</b>
       <span className="rq-mail__to">{email.to.join(", ")}</span>
+      {email.cc.length > 0 && (
+        <span className="rq-mail__to">
+          {t("approval.email.cc")}: {email.cc.join(", ")}
+        </span>
+      )}
+      {email.bcc.length > 0 && (
+        <span className="rq-mail__to">
+          {t("approval.email.bcc")}: {email.bcc.join(", ")}
+        </span>
+      )}
+      <HeldMailOthers email={email} />
       {email.body && <p className="rq-mail__body">{email.body}</p>}
     </div>
   );
@@ -503,7 +516,8 @@ function GroupItem({
   const { t, i18n } = useTranslation();
   const { me } = useOrg();
   const [refusing, setRefusing] = useState(false);
-  const [open, setOpen] = useState(false);
+  // A mail its company's door holds is approved by who read it: here too it shows whole from the start.
+  const [open, setOpen] = useState(Boolean(approval.door));
   const email = approval.email;
   const detail = email
     ? [email.to.join(", "), email.subject].filter(Boolean).join(" · ")

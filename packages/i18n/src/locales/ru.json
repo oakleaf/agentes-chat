@@ -5908,6 +5908,7 @@
       "toSender": "Отправителю сообщения",
       "toList": "Кому: {{to}}",
       "answers": "Ответ на <b>«{{subject}}»</b>",
+      "saysAnswers": "Агент говорит, что это ответ в переписке <b>«{{subject}}»</b>. Никто этого не проверял.",
       "answersFrom": "Ответ на <b>«{{subject}}»</b> от {{from}}",
       "forwards": "Пересылка <b>«{{subject}}»</b>",
       "forwardsFrom": "Пересылка <b>«{{subject}}»</b> от {{from}}",

@@ -5695,6 +5695,7 @@
       "toSender": "A chi ha inviato il messaggio",
       "toList": "A {{to}}",
       "answers": "Risponde a <b>“{{subject}}”</b>",
+      "saysAnswers": "L’agente dice che questo risponde alla conversazione <b>“{{subject}}”</b>. Nessuno l’ha verificato.",
       "answersFrom": "Risponde a <b>“{{subject}}”</b>, da {{from}}",
       "forwards": "Inoltra <b>“{{subject}}”</b>",
       "forwardsFrom": "Inoltra <b>“{{subject}}”</b>, da {{from}}",

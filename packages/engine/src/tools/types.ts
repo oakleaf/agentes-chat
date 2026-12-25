@@ -66,7 +66,7 @@ export interface ToolContext {
    * operator listed (`MCP_CALLER_IDENTITY`) is told both as W3C Baggage (`connectors/trace-context.ts`). Never set
    * from a call's input.
    */
-  approval?: { id: string; approver: string };
+  approval?: { id: string; approver: string; decided?: string };
   /**
    * Set by the gateway and the executor, never from a call's input: the span of this one call in its run's trace
    * (`connectors/trace-context.ts`), sent to a connected server as W3C `traceparent` and kept on the call's audit row.

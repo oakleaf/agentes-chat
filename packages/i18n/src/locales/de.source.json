@@ -13482,6 +13482,9 @@
   "approval.email.answers": {
     "value": "Answers <b>“{{subject}}”</b>"
   },
+  "approval.email.saysAnswers": {
+    "value": "The agent says this answers the conversation <b>“{{subject}}”</b>. Nobody has checked that."
+  },
   "approval.email.answersFrom": {
     "value": "Answers <b>“{{subject}}”</b>, from {{from}}"
   },

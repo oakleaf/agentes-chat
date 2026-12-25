@@ -5301,6 +5301,7 @@
       "toSender": "Ke pengirim pesan",
       "toList": "Ke {{to}}",
       "answers": "Membalas <b>“{{subject}}”</b>",
+      "saysAnswers": "Agen mengatakan ini membalas percakapan <b>“{{subject}}”</b>. Belum ada yang memeriksanya.",
       "answersFrom": "Membalas <b>“{{subject}}”</b>, dari {{from}}",
       "forwards": "Meneruskan <b>“{{subject}}”</b>",
       "forwardsFrom": "Meneruskan <b>“{{subject}}”</b>, dari {{from}}",

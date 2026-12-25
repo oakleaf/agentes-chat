@@ -5483,6 +5483,7 @@
       "toSender": "Mesajı gönderen kişiye",
       "toList": "Alıcı: {{to}}",
       "answers": "<b>“{{subject}}”</b> e-postasını yanıtlar",
+      "saysAnswers": "Ajan, bunun <b>“{{subject}}”</b> konuşmasına yanıt olduğunu söylüyor. Bunu kimse doğrulamadı.",
       "answersFrom": "{{from}} kişisinden gelen <b>“{{subject}}”</b> e-postasını yanıtlar",
       "forwards": "<b>“{{subject}}”</b> e-postasını iletir",
       "forwardsFrom": "{{from}} kişisinden gelen <b>“{{subject}}”</b> e-postasını iletir",

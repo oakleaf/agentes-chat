@@ -199,6 +199,7 @@ export function RequestCard({
   lead,
   headless = false,
   preview,
+  whole,
   object,
   details,
   open: openProp,
@@ -240,6 +241,8 @@ export function RequestCard({
    * action's values): its start, fading at the foot. "Ver …" replaces it with the whole thing.
    */
   preview?: ReactNode;
+  /** The preview is what the person says yes to (an email): shown to its end, never faded. */
+  whole?: boolean;
   /** The thing it is about, in two lines with a logo; `more` labels the button that opens `details`. */
   object?: { logo: ReactNode; title: ReactNode; detail?: ReactNode; more?: string };
   /** What "Ver …" opens: the whole action (an email as the email), the change, where it came from. */
@@ -345,7 +348,9 @@ export function RequestCard({
         </div>
       )}
       {lead != null && lead !== "" && <p className="rq__lead">{inlineWords(lead, "rq")}</p>}
-      {preview && !(open && details) && <div className="rq__preview">{preview}</div>}
+      {preview && !(open && details) && (
+        <div className={whole ? "rq__preview rq__preview--whole" : "rq__preview"}>{preview}</div>
+      )}
       {object && (
         <div className="rq__well">
           <span className="rq__logo">{object.logo}</span>

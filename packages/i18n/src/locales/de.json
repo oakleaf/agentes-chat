@@ -5515,6 +5515,7 @@
       "toSender": "An den Absender der Nachricht",
       "toList": "An {{to}}",
       "answers": "Antwortet auf <b>„{{subject}}“</b>",
+      "saysAnswers": "Der Agent sagt, dies antwortet auf die Unterhaltung <b>„{{subject}}“</b>. Niemand hat das geprüft.",
       "answersFrom": "Antwortet auf <b>„{{subject}}“</b>, von {{from}}",
       "forwards": "Leitet <b>„{{subject}}“</b> weiter",
       "forwardsFrom": "Leitet <b>„{{subject}}“</b> weiter, von {{from}}",

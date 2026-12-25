@@ -700,6 +700,11 @@ export function createConnectorToolSource(
     const statement = await callerStatement(connection, ctx);
     const meta = {
       ...(traceId && ctx.span ? { traceparent: traceparent(traceId, ctx.span) } : {}),
+      // The approval this call runs under and which decision of it, by name alone: a server that lets a call through
+      // only on a person's yes given to it directly finds that yes by these, and trusts nothing else of them.
+      ...(ctx.approval
+        ? { "chat.agentes/approval": ctx.approval.id, "chat.agentes/decision": ctx.approval.decided }
+        : {}),
       ...statement,
       ...(statement && ctx.approval ? { baggage: approvalBaggage(ctx.approval) } : {}),
     };

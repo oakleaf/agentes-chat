@@ -83,6 +83,8 @@ export interface ApprovalEmail extends MailPreview {
   /** The mailbox it goes through, and its provider's name ("iCloud", "Gmail"; null: unknown). */
   mailbox: string;
   provider: string | null;
+  /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
+  others?: { name: string; value: string }[];
 }
 
 export interface ApprovalView {
@@ -131,6 +133,8 @@ export interface ApprovalView {
   connectorAccount: string | null;
   /** The email itself (From, To, Subject, text), for mail drafts and sends; null for every other action. */
   email: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
+  door: ApprovalDoor | null;
   /** The agent's required reason (ADR 0053): what it found and why this action, shown on the card. */
   why: string | null;
   /** Asked while nobody watched: by a routine (its name) or an unattended run; null when a person was behind it. */
@@ -169,6 +173,8 @@ interface ApprovalContext {
   connector: string | null;
   connectorAccount: string | null;
   email: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
+  door: ApprovalDoor | null;
   issue: { id: string; number: number; title: string } | null;
   trail: { text: string; at: string }[];
   /** A person's own connection: its whole name and account, for that person's eyes alone (`viewsOf`). */
@@ -291,6 +297,7 @@ async function approvalContexts(db: Database, rows: Approval[], trail = false): 
   for (const row of rows) {
     const connection = row.connectionId ? connectionOf.get(row.connectionId) : undefined;
     const mailbox = row.connectionId ? mailboxOf.get(row.connectionId) : undefined;
+    const door = doorOf(row);
     // A person's own connection: its tools named the card as others read it (`auditLabel`), and so does the card.
     const others = connection?.ownerUserId
       ? { ...connection, label: auditLabel({ ...connection, accountLabel: connection.account }), account: null }
@@ -308,7 +315,8 @@ async function approvalContexts(db: Database, rows: Approval[], trail = false): 
             },
           }
         : {}),
-      email: mailbox ? approvalEmail(row, mailbox) : null,
+      email: mailbox ? approvalEmail(row, mailbox) : door && heldMail(row),
+      door,
       issue: row.runId ? (issueOfRun.get(row.runId) ?? null) : null,
       trail: trails.get(row.id) ?? [],
     });
@@ -349,6 +357,54 @@ export function approvalEmail(
   if (!verb) return null;
   const preview = parseMailDetail(row.detail) ?? previewFromParams(row.params, mailbox.address, verb);
   return preview ? { ...preview, verb, mailbox: mailbox.address, provider: mailProviderName(mailbox) } : null;
+}
+
+/** Where a person says yes themselves to a call their company's door holds: its address, its sign-in, and for whom. */
+export interface ApprovalDoor {
+  door: string;
+  signIn: string;
+  client: string;
+  /** The role the agent signs in with there: a yes is for one agent. */
+  agent: string;
+  /** The held tool by the door's own name for it. */
+  tool: string;
+}
+
+/**
+ * The companies' doors (`APPROVAL_DOORS`, one entry for each company): its address, its sign-in, the tools it holds as
+ * a mail, and the role of each of its agents by the agent's id here. No secrets. Read at start, so a setting that is no
+ * JSON stops the server instead of leaving a held mail without its words.
+ */
+type CompanyDoor = Omit<ApprovalDoor, "agent" | "tool"> & { tools: string[]; agents: Record<string, string> };
+
+const COMPANY_DOORS = JSON.parse(process.env.APPROVAL_DOORS || "[]") as CompanyDoor[];
+
+/** Whether an agent's name for a tool is a connection's own prefix and that server's tool (`exposedToolName`). */
+const namesTool = (exposed: string, tool: string) =>
+  [...exposed].some((c, at) => c === "_" && exposedToolName(exposed.slice(0, at), tool) === exposed);
+
+export function doorOf(row: Pick<Approval, "tool" | "agentId">, doors = COMPANY_DOORS): ApprovalDoor | null {
+  for (const { door, signIn, client, tools, agents } of doors) {
+    const agent = agents[row.agentId];
+    const tool = tools.find((held) => namesTool(row.tool, held));
+    if (agent && tool) return { door, signIn, client, agent, tool };
+  }
+  return null;
+}
+
+/** The email a held call sends, from the call's own values: a value it has no place for is given by its name. */
+export function heldMail(row: Pick<Approval, "params">): ApprovalEmail | null {
+  const preview = previewFromParams(row.params, "", "send");
+  if (!preview) return null;
+  const { to, cc, bcc, subject, body } = preview;
+  const shown: Record<string, unknown> = { to, cc, bcc, subject, body };
+  const others = Object.entries(row.params)
+    .filter(
+      ([name, value]) =>
+        !Object.hasOwn(shown, name) || (value !== "" && canonicalJson(value) !== canonicalJson(shown[name])),
+    )
+    .map(([name, value]) => ({ name, value: typeof value === "string" && value ? value : JSON.stringify(value) }));
+  return { ...preview, verb: "send", mailbox: preview.from, provider: null, others };
 }
 
 function previewFromParams(params: Record<string, unknown>, address: string, verb: ApprovalEmail["verb"]) {
@@ -503,7 +559,9 @@ async function viewsOf(
     } = contexts.get(r.id) ?? {
       connector: null,
       connectorAccount: null,
-      email: null,
+      // a person can still say yes to a held mail here, so it is shown even when the rest can't be read
+      email: doorOf(r) ? heldMail(r) : null,
+      door: doorOf(r),
       issue: null,
       trail: [],
     };
@@ -513,7 +571,9 @@ async function viewsOf(
       context.connectorAccount = own.account;
       if (view.title.startsWith(`${own.stored}: `)) view.title = own.label + view.title.slice(own.stored.length);
     }
-    return { ...view, threadId, ...context, ...(trail ? { trail: steps } : {}) };
+    // a held call takes a person's yes each time, so none is offered for good
+    const each = context.door ? { approveAlways: null } : {};
+    return { ...view, threadId, ...context, ...each, ...(trail ? { trail: steps } : {}) };
   });
 }
 
@@ -558,6 +618,7 @@ export const approvalView = (a: Approval, canDecide = false, routine = false): A
   connector: null,
   connectorAccount: null,
   email: null,
+  door: null,
   why: a.why.trim() || null,
   origin: approvalOriginOf(a.origin),
   issue: null,
@@ -1112,7 +1173,7 @@ export async function decideApproval(
     return deps.outside(current, input.decision);
   }
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
-  const kind = input.always ? alwaysKindOf(current) : null;
+  const kind = input.always && !doorOf(current) ? alwaysKindOf(current) : null;
   // Approving for good outlives the cover and changes the agent for everyone: never in someone else's name. A card
   // that names who decides (someone's own mailbox) is kept for good by them alone: an admin's rule would take their
   // say away on every later call.
@@ -1235,8 +1296,9 @@ export async function decideApprovals(
     const out: Approval[] = [];
     const resumed = new Set<string>();
     asking = await askingAgents(tx, orgId, rows);
-    const mine = rows.filter(allowed);
-    theirs = rows.length > 0 && mine.length === 0;
+    // One its company's door holds is approved by itself, by a person who read it: it comes back in `skipped`.
+    const mine = rows.filter((r) => allowed(r) && (input.decision !== "approve" || !doorOf(r)));
+    theirs = rows.length > 0 && !rows.some(allowed);
     const routine = input.only ? await routineIds(tx, mine) : null;
     for (const row of routine ? mine.filter((r) => routine.has(r.id)) : mine) {
       const expired = row.expiresAt <= at;

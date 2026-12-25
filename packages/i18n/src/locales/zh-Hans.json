@@ -5283,6 +5283,7 @@
       "toSender": "发给消息的发件人",
       "toList": "收件人：{{to}}",
       "answers": "回复 <b>“{{subject}}”</b>",
+      "saysAnswers": "智能体称这是对会话 <b>“{{subject}}”</b> 的回复。没有人核实过。",
       "answersFrom": "回复 <b>“{{subject}}”</b>，来自 {{from}}",
       "forwards": "转发 <b>“{{subject}}”</b>",
       "forwardsFrom": "转发 <b>“{{subject}}”</b>，来自 {{from}}",

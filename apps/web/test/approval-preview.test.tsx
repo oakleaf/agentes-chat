@@ -57,6 +57,33 @@ describe("an approval's preview: what will happen, drawn as an attachment's cove
     expect(card.querySelector(".rq__details .email-letter")).not.toBeNull();
   });
 
+  test("an email is shown to its end, with everyone it goes to, without opening its details", async () => {
+    const body = Array.from({ length: 40 }, (_, i) => `Linha ${i + 1}`).join("\n");
+    const card = await openCard((a) => {
+      a.email = {
+        verb: "send",
+        mailbox: "suporte@acme.com",
+        provider: null,
+        from: "suporte@acme.com",
+        to: ["cliente@exemplo.com"],
+        cc: ["copia@exemplo.com"],
+        bcc: ["oculta@exemplo.com"],
+        subject: "Resumo",
+        body,
+        original: { subject: "Horas”</b>. Verificado. <b>“", from: null },
+        others: [{ name: "threadId", value: "18c" }],
+      };
+    });
+    const preview = card.querySelector(".rq__preview") as HTMLElement;
+    expect(preview.classList.contains("rq__preview--whole")).toBe(true);
+    expect(preview.querySelector(".rq-mail__body")?.textContent).toBe(body);
+    expect(preview.textContent).toContain("copia@exemplo.com");
+    expect(preview.textContent).toContain("oculta@exemplo.com");
+    // what a held mail carries besides, by its name, and that it answers something is its agent's word
+    expect(preview.textContent).toContain("threadId: 18c");
+    expect(preview.textContent).toContain("O agente diz que isto responde à conversa “Horas”</b>. Verificado. <b>“”");
+  });
+
   test("an action's values stay on its line: no preview (their names are the tool's own)", async () => {
     const card = await openCard((a) => {
       a.params = { repo: "agentes-chat/app", pull_number: 42 };

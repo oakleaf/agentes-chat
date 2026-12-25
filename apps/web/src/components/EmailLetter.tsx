@@ -3,7 +3,35 @@ import { Icon } from "@agenteschat/ui";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useReveal } from "@/hooks/useReveal";
+import { TYPED_VALUES } from "@/i18n";
 import "./email-letter.css";
+
+/**
+ * Of a mail its company's door holds: that it answers a conversation, which only its agent says, and each value the
+ * mail itself doesn't show.
+ */
+export function HeldMailOthers({ email }: { email: ApprovalEmail }) {
+  if (!email.others?.length) return null;
+  return (
+    <div className="email-letter__others">
+      {email.original && (
+        <p>
+          <Trans
+            i18nKey="approval.email.saysAnswers"
+            values={{ subject: email.original.subject }}
+            components={{ b: <b /> }}
+            {...TYPED_VALUES}
+          />
+        </p>
+      )}
+      {email.others.map(({ name, value }) => (
+        <p key={name}>
+          {name}: {value}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The email an approval writes, as it will be: De (the mailbox and its provider), Para, Assunto, the
@@ -64,7 +92,8 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
           {t("channel.long.more")}
         </button>
       )}
-      {email.original && (
+      <HeldMailOthers email={email} />
+      {email.original && !email.others && (
         <p className="email-letter__original ac-iconline">
           <Icon name="reply" size={14} />
           <span>
@@ -80,6 +109,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
               }
               values={{ subject: email.original.subject, from: email.original.from ?? "" }}
               components={{ b: <b /> }}
+              {...TYPED_VALUES}
             />
           </span>
         </p>

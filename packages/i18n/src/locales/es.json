@@ -5682,6 +5682,7 @@
       "toSender": "Para quien envió el mensaje",
       "toList": "Para {{to}}",
       "answers": "Responde <b>“{{subject}}”</b>",
+      "saysAnswers": "El agente dice que esto responde a la conversación <b>“{{subject}}”</b>. Nadie lo ha comprobado.",
       "answersFrom": "Responde <b>“{{subject}}”</b>, de {{from}}",
       "forwards": "Reenvía <b>“{{subject}}”</b>",
       "forwardsFrom": "Reenvía <b>“{{subject}}”</b>, de {{from}}",

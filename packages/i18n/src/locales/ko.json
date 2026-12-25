@@ -5281,6 +5281,7 @@
       "toSender": "메시지를 보낸 사람에게",
       "toList": "받는 사람: {{to}}",
       "answers": "<b>“{{subject}}”</b>에 답장",
+      "saysAnswers": "에이전트는 이것이 <b>“{{subject}}”</b> 대화에 대한 답장이라고 말합니다. 아무도 확인하지 않았습니다.",
       "answersFrom": "{{from}}의 <b>“{{subject}}”</b>에 답장",
       "forwards": "<b>“{{subject}}”</b> 전달",
       "forwardsFrom": "{{from}}의 <b>“{{subject}}”</b> 전달",

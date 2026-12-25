@@ -18,6 +18,7 @@ export * from "./api/agent-proxies";
 export * from "./api/ai-hub";
 export * from "./api/client";
 export * from "./api/context";
+export type { ApprovalDoor, DoorSignIn } from "./api/door-yes";
 export * from "./api/http";
 export * from "./api/http-client";
 export * from "./api/keys";

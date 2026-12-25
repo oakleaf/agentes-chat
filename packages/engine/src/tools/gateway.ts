@@ -1291,7 +1291,9 @@ export function createToolGateway(deps: {
         return ranBefore(row ?? approval);
       }
       span = tool.connectionId ? newSpanId() : undefined;
-      const decided = approval.decidedByUserId ? { id: approval.id, approver: approval.decidedByUserId } : undefined;
+      const decided = approval.decidedByUserId
+        ? { id: approval.id, approver: approval.decidedByUserId, decided: approval.decidedAt?.toISOString() }
+        : undefined;
       output = await run(
         tool,
         approval.params,

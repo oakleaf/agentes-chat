@@ -93,3 +93,19 @@
   color: var(--ink2);
   font-weight: 600;
 }
+/* Values by the call's own names: long ids, never cut. */
+.email-letter__others {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.email-letter__others p {
+  margin: 0;
+}
+.email-letter > .email-letter__others {
+  margin: 0;
+  padding: 11px 14px;
+}
