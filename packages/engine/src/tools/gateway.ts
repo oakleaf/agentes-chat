@@ -886,6 +886,8 @@ export function createToolGateway(deps: {
     const input = takeWhy(tool.inputSchema, request.input).input;
     const refusal = aheadRefusal(tool, input);
     if (refusal) return no(refusal);
+    const unaskable = tool.cannotAsk?.(input);
+    if (unaskable) return no(unaskable);
     const actions = tool.actions?.(input) ?? [];
     if (toolKind(tool).kind !== "external" || (actions.length > 0 && actions.every((a) => actionLevel(a) === "read"))) {
       return no("This doesn't ask a person at its time: there is nothing to approve ahead.");
@@ -1865,6 +1867,8 @@ export function createToolGateway(deps: {
         // Out of a confidential thread (ADR 0190): a refusal, as for any tool that sends its words elsewhere. Its
         // card would be read by other people, and a reply under it starts a run the lock does not hold.
         if (asksOut) return finish(confidentialRefusal(), "refused");
+        const unaskable = tool.cannotAsk?.(call.input);
+        if (unaskable) return finish({ content: unaskable, isError: true }, "refused");
         const origin = deliverTo
           ? { channelId: deliverTo.channelId, threadRootId: deliverTo.threadId ?? ctx.threadRootId }
           : ctx.runId

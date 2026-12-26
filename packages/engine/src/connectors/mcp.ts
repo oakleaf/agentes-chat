@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { jsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/types.js";
+import { doorOf } from "../approval-doors";
 import { ARTIFACT_LIMITS, type ArtifactDeps, createFileArtifact, fileBytesOf, fileReach } from "../artifacts";
 import { recordAudit } from "../audit";
 import { runAuthorityById } from "../authority";
@@ -22,6 +23,7 @@ import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-gu
 import { replyThreadOf } from "../runs";
 import { maskValues } from "../tool-detail";
 import { MAX_RESULT_CHARS } from "../tools/gateway";
+import { freshGrantedKeys, isAllowed, toolAccess } from "../tools/scopes";
 import type { ToolContext, ToolDefinition, ToolSource } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
 import { CONNECTOR_CATALOG, type ConnectorTool, connectorScope, fillTitle } from "./catalog";
@@ -763,13 +765,15 @@ export function createConnectorToolSource(
       // Our rules for a Composio action as they are now (its entry's `ask`, its tags at the pinned version), not only
       // as the row stored them at the last sync: an action they make ask asks on every connection at once.
       const asks = composio !== null && tool.destructiveHint === true;
+      // A tool that only looks runs without asking anyone, whatever the agent's level: a file never leaves that way.
+      const takesFiles = !composio && access !== "read";
       const said = executor
         ? [EXECUTOR_NOTE, tool.description].filter(Boolean).join(" ")
         : (tool.description ?? tool.name);
       const built: ToolDefinition = {
         name: exposedToolName(prefix, tool.name),
         description: cutText(`[${named}] ${row.label}: ${said}`, 1024),
-        inputSchema: tool.inputSchema?.type === "object" ? tool.inputSchema : { type: "object" },
+        inputSchema: takesFiles ? withFileIds(toolSchemaOf(tool)) : toolSchemaOf(tool),
         scope: customScope(connection.id, access),
         connectionId: connection.id,
         // Through Composio, counted under the toolkit's alias as ADR 0103 §7 says.
@@ -801,6 +805,7 @@ export function createConnectorToolSource(
               .join(" · ")}`,
           };
         },
+        cannotAsk: (input) => (takesFiles && namesFile(tool.inputSchema, input) ? NO_FILE_WHEN_ASKED : null),
         execute: async (input, ctx) => {
           // Never through Composio: no server at its address ever reads a request of ours.
           const meta = composio ? undefined : await callMeta(connection, ctx);
@@ -826,6 +831,19 @@ export function createConnectorToolSource(
                 data: { connector: "custom", serverId: connection.id, tool: tool.name, isError: true },
               };
             args = prepared;
+          } else if (takesFiles) {
+            const waits = ctx.approved || doorOf({ tool: built.name, agentId: ctx.agentId });
+            const filled =
+              waits && namesFile(tool.inputSchema, input)
+                ? NO_FILE_WHEN_ASKED
+                : await fillFileBytes(deps.artifacts, ctx, tool.inputSchema, input);
+            if (typeof filled === "string")
+              return {
+                content: filled,
+                isError: true,
+                data: { connector: "custom", serverId: connection.id, tool: tool.name, isError: true },
+              };
+            args = filled;
           }
           let result: McpCallResult;
           try {
@@ -984,6 +1002,97 @@ export function createConnectorToolSource(
 }
 
 const DRIVE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** Files past this together aren't sent inside a call's arguments: base64 adds a third, and a gateway on the way may hold a call twice within 6 MB. */
+const FILE_ARGUMENT_BYTES = 2 * 1024 * 1024;
+const NO_FILE_WHEN_ASKED =
+  "This call waits for a person, who would see a file's id and not the file, so it takes no file. Nothing was sent: tell the person which file it is, so they can send it themselves.";
+
+const toolSchemaOf = (tool: McpTool): Record<string, unknown> =>
+  tool.inputSchema?.type === "object" ? tool.inputSchema : { type: "object" };
+
+/**
+ * The arguments that take a file's bytes, by what the server's own schema says of them: a text argument whose
+ * `contentEncoding` or name says base64. Its description doesn't count: it says base64 of an encoding switch or a
+ * cursor too. No server is named here and none has to mark anything for us.
+ */
+function base64Args(schema: unknown): Map<string, { said: string; property: Record<string, unknown> }> {
+  const properties = (schema as { properties?: unknown } | undefined)?.properties;
+  const found = new Map<string, { said: string; property: Record<string, unknown> }>();
+  if (typeof properties !== "object" || properties === null) return found;
+  for (const [name, property] of Object.entries(properties as Record<string, Record<string, unknown> | null>)) {
+    const said = `${property?.contentEncoding ?? ""}\n${name}`;
+    if (property?.type === "string" && /base64/i.test(said)) found.set(name, { said, property });
+  }
+  return found;
+}
+
+/** A server's schema as agents see it: each argument for a file's bytes takes a Drive file's id too (`fillFileBytes`). */
+export function withFileIds(schema: Record<string, unknown>): Record<string, unknown> {
+  const args = base64Args(schema);
+  if (args.size === 0) return schema;
+  const properties = { ...(schema.properties as Record<string, unknown>) };
+  for (const [name, { property }] of args) {
+    // Its pattern and length are those of base64, which an id would not pass.
+    const { pattern: _pattern, format: _format, minLength: _min, maxLength: _max, ...kept } = property;
+    const note = `A file of the workspace's Drive goes here by its id ("file <id>"), up to ${formatBytes(FILE_ARGUMENT_BYTES)}: its bytes are filled in for you. Never write out a file's base64 yourself.`;
+    properties[name] = { ...kept, description: [property.description, note].filter(Boolean).join(" ") };
+  }
+  return { ...schema, properties };
+}
+
+/**
+ * The Drive file an argument names: its id alone, as `file <id>` or `artifact <id>`, or with a note in brackets, as an
+ * agent is told one (`file <id> (untrusted content)`). Any other text goes on as written: a link may hold an id too.
+ */
+const DRIVE_FILE = new RegExp(`^(?:(?:file|artifact) )?(${DRIVE_ID.source})(?: \\([^()]*\\))?$`, "i");
+const fileIdOf = (given: unknown) => (typeof given === "string" ? DRIVE_FILE.exec(given.trim())?.[1] : undefined);
+
+/** Whether a call names a Drive file where the server takes base64. */
+const namesFile = (schema: unknown, input: Record<string, unknown>) =>
+  [...base64Args(schema).keys()].some((name) => fileIdOf(input[name]));
+
+/**
+ * A call's arguments with the bytes of each Drive file named where the server takes base64. Only a file of this
+ * workspace that the agent itself may read: the right to read the Drive, and the file's own access. A string is the
+ * answer to show instead, nothing having been sent.
+ */
+async function fillFileBytes(
+  artifacts: ArtifactDeps | undefined,
+  ctx: ToolContext,
+  schema: unknown,
+  input: Record<string, unknown>,
+): Promise<Record<string, unknown> | string> {
+  const out = { ...input };
+  let total = 0;
+  for (const [name, { said }] of base64Args(schema)) {
+    const id = fileIdOf(input[name]);
+    if (!id) continue;
+    if (!artifacts) return "Files can't be sent to this server. Nothing was sent.";
+    const granted = await freshGrantedKeys(ctx.db, ctx.orgId, ctx.agentId);
+    if (!isAllowed(toolAccess(granted, { name: "read_artifact", scope: "drive:read" })))
+      return "You may not read the Drive, so its files can't be sent. Ask for it with request_permission. Nothing was sent.";
+    let bytes: Uint8Array;
+    try {
+      bytes = (await fileBytesOf({ ...artifacts, db: ctx.db }, driveReader(ctx), ctx.orgId, id)).bytes;
+    } catch (error) {
+      return `File ${id} can't be sent: ${error instanceof Error ? error.message : "it isn't a file you can read"}. Nothing was sent.`;
+    }
+    total += bytes.byteLength;
+    if (total > FILE_ARGUMENT_BYTES)
+      return `File ${id} makes it ${formatBytes(total)}, over the ${formatBytes(FILE_ARGUMENT_BYTES)} a call can carry. Nothing was sent.`;
+    out[name] = Buffer.from(bytes).toString(/base64[-_ ]?url/i.test(said) ? "base64url" : "base64");
+  }
+  return out;
+}
+
+/** The agent of a run, as the Drive asks who reads. */
+const driveReader = (ctx: ToolContext) => ({
+  type: "agent" as const,
+  agentId: ctx.agentId,
+  channelId: ctx.channelId,
+  threadId: replyThreadOf(ctx),
+  runId: ctx.runId,
+});
 
 /**
  * A Composio action's file arguments (`composioFileArgs`), from the Drive file ids the agent gave to what the action
@@ -1001,13 +1110,7 @@ export async function uploadComposioFiles(
   if (names.length === 0) return input;
   const slug = composioAction(way, tool.name);
   if (!slug || !deps.artifacts) return "Files can't be uploaded from this server.";
-  const actor = {
-    type: "agent" as const,
-    agentId: ctx.agentId,
-    channelId: ctx.channelId,
-    threadId: replyThreadOf(ctx),
-    runId: ctx.runId,
-  };
+  const actor = driveReader(ctx);
   const out = { ...input };
   for (const name of names) {
     const given = String(input[name]).trim();

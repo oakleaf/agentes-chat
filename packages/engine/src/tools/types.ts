@@ -280,6 +280,8 @@ export interface ToolDefinition {
     ctx: ToolContext,
     requestedBy: string | null,
   ): Promise<{ ok: true; approvers: schema.ApprovalApprovers | null } | { ok: false; message: string }>;
+  /** Why this call can't wait for a person: it is refused with this, before a card is made. Unlike `approvers`, a tool with it can still be approved for good. */
+  cannotAsk?(input: Record<string, unknown>): string | null;
   /**
    * Rules about this call's arguments (which folders, recipients, daily cap…),
    * run by the gateway after the scope check and schema validation, before
