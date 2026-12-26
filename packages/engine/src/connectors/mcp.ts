@@ -1,4 +1,4 @@
-import { type ComposioClient, composioFile, decodeBase64, FileTooLargeError } from "@agenteschat/adapters";
+import { type ComposioClient, composioFile, decodeBase64, FileTooLargeError, readCapped } from "@agenteschat/adapters";
 import { and, eq, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -19,7 +19,7 @@ import { type GitHubAppAccess, githubCallAuth, githubListingHeaders } from "../g
 import { githubItemOfCall, recordGitHubItem } from "../git/github-events";
 import { creditedMessage, runCoAuthors, signatureLine, signedBody } from "../git/signature";
 import type { Judge } from "../judge";
-import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-guard";
+import { assertPublicHttpsUrl, outboundFetch, publicHttpsFetch, type ResolveHost } from "../net-guard";
 import { replyThreadOf } from "../runs";
 import { maskValues } from "../tool-detail";
 import { MAX_RESULT_CHARS } from "../tools/gateway";
@@ -81,6 +81,8 @@ export interface McpCallResult {
   data?: unknown;
   /** The result's embedded resources sent as bytes (`blob`), for `keepServerFiles`: never shown to the model as text. */
   files?: McpFile[];
+  /** Its text blocks apart when it has several, and the links of its `resource_link` blocks, for `keepLinkedFiles` alone. */
+  answer?: { texts: string[]; links: string[] };
   /** The result's own `_meta`, as the server sent it: what it says of its answer beside the content. */
   meta?: Record<string, unknown>;
 }
@@ -132,6 +134,7 @@ export interface McpFile {
 type McpContent = {
   type: string;
   text?: string;
+  uri?: unknown;
   data?: unknown;
   mimeType?: unknown;
   resource?: { text?: unknown; blob?: unknown; uri?: unknown; mimeType?: unknown };
@@ -242,6 +245,9 @@ export async function mcpSessionOver(transport: Transport): Promise<McpSession> 
       };
       const pictures = mcpPictures(res.content ?? []);
       const files: McpFile[] = [];
+      const links = (res.content ?? []).flatMap((c) =>
+        c.type === "resource_link" && typeof c.uri === "string" ? [c.uri] : [],
+      );
       // GitHub's `get_file_contents` sends the file itself as an embedded resource next to a one-line text block. One
       // sent as bytes is a file, kept by `keepServerFiles`; its place in the text is left empty.
       const parts = (res.content ?? []).flatMap((c, i) => {
@@ -261,6 +267,7 @@ export async function mcpSessionOver(transport: Transport): Promise<McpSession> 
         isError: res.isError === true,
         ...(pictures.images.length > 0 ? { images: pictures.images } : {}),
         ...(files.length > 0 ? { files } : {}),
+        ...(parts.length > 1 || links.length > 0 ? { answer: { texts: parts, links } } : {}),
         ...(res._meta ? { meta: res._meta } : {}),
       };
     },
@@ -320,7 +327,10 @@ export const connectOverHttp: McpConnect = async (connection, headers) => {
     listTools: () => masked(session.listTools()),
     callTool: async (...call) => {
       const result = await masked(session.callTool(...call));
-      return result.isError ? { ...result, content: clean(result.content) } : result;
+      if (!result.isError) return result;
+      // `answer` holds the same words uncleaned, and nothing of a refusal is opened.
+      const { answer: _, ...refusal } = result;
+      return { ...refusal, content: clean(result.content) };
     },
   };
 };
@@ -474,6 +484,8 @@ export function createConnectorToolSource(
     githubApp?: GitHubAppAccess;
     /** `MCP_CALLER_IDENTITY`, secret by host: a server by address there is told who calls its tools (ADR 0181). */
     callerIdentity?: ReadonlyMap<string, string>;
+    /** `MCP_FILE_LINKS`, by tool: the links in these tools' answers are files, kept in the Drive (ADR 0275). */
+    fileLinks?: ReadonlyMap<string, FileLinks>;
   },
 ): ToolSource {
   const connect = deps.connect ?? connectOverHttp;
@@ -845,9 +857,19 @@ export function createConnectorToolSource(
               };
             args = filled;
           }
+          const files = composio ? undefined : deps.fileLinks?.get(tool.name);
           let result: McpCallResult;
           try {
-            result = await withSession(connection, (s) => s.callTool(tool.name, args, meta));
+            result = await withSession(connection, async (s) => {
+              try {
+                return await s.callTool(tool.name, args, meta);
+              } catch (error) {
+                // Here, before a refused sign-in keeps the server's words with the connection.
+                if (files && error instanceof Error && tellsOf(files)(error.message))
+                  for (const part of ["message", "stack"] as const) error[part] = CALL_NOT_SHOWN;
+                throw error;
+              }
+            });
           } catch (error) {
             if (!composio) throw error;
             return composioFailure(deps, connection, error);
@@ -860,8 +882,9 @@ export function createConnectorToolSource(
               named,
             );
             result = { ...result, content: kept };
-          } else if (!composio && !result.isError) {
-            result = await keepServerFiles(deps.artifacts, ctx, result, named);
+          } else if (!composio) {
+            if (files) result = await keepLinkedFiles(deps, ctx, result, files, named);
+            if (!result.isError) result = await keepServerFiles(deps.artifacts, ctx, result, named, !!files);
           }
           if (access === "write" && !row.sensitive) {
             await recordAudit(ctx.db, {
@@ -1183,18 +1206,19 @@ type KeptFile = { file: string; text: string } | { file: string; savedAs: string
 
 /**
  * One file from a connected server's answer, for the model: a text file that fits the result as its text; anything
- * else kept in the workspace's Drive as untrusted content, named by its file id.
+ * else, or any file when `always`, kept in the workspace's Drive as untrusted content, named by its file id.
  */
 async function keepFile(
   artifacts: ArtifactDeps | undefined,
   ctx: ToolContext,
   file: { name: string; bytes: Uint8Array; contentType?: string },
   from: string,
+  always = false,
 ): Promise<KeptFile> {
   const sniffed = file.contentType ? null : sniffFileType(file.bytes);
   const type = file.contentType ?? sniffed?.contentType ?? "";
   const name = sniffed && !/\.[a-z0-9]{1,5}$/i.test(file.name) ? `${file.name}.${sniffed.extension}` : file.name;
-  if (TEXT_TYPE.test(type) || /\.(txt|md|csv|json|xml|ya?ml|html?)$/i.test(name)) {
+  if (!always && (TEXT_TYPE.test(type) || /\.(txt|md|csv|json|xml|ya?ml|html?)$/i.test(name))) {
     const text = new TextDecoder("utf-8", { fatal: false }).decode(file.bytes);
     if (text.length <= MAX_RESULT_CHARS / 2 && !text.includes("�")) return { file: name, text };
   }
@@ -1280,13 +1304,15 @@ export async function keepComposioFiles(
  * Files in another connected server's answer, kept as `keepFile` says instead of reaching the model as base64, which
  * the result's cap (`MAX_RESULT_CHARS`) would cut to its first 37 KB or so: its embedded resources sent as bytes, and,
  * in an answer that is JSON, each record of inline bytes (`inlineBytes`), such as the Gmail API's attachment body. A
- * link is never followed: only Composio's are (`keepComposioFiles`). An answer with no file comes back as it was.
+ * link is not followed here (`keepLinkedFiles`). An answer with no file comes back as it was.
  */
 export async function keepServerFiles(
   artifacts: ArtifactDeps | undefined,
   ctx: ToolContext,
   result: McpCallResult,
   from: string,
+  /** Text files too, which are otherwise shown: a listed tool's may hold a link. */
+  always = false,
 ): Promise<McpCallResult> {
   let content = result.content;
   if (content.length >= UNSIZED_FILE_CHARS && /^\s*[[{]/.test(content)) {
@@ -1317,6 +1343,7 @@ export async function keepServerFiles(
                   ...(contentType ? { contentType } : {}),
                 },
                 from,
+                always,
               );
             },
           );
@@ -1324,10 +1351,188 @@ export async function keepServerFiles(
   }
   if (result.files?.length) {
     const lines: string[] = [];
-    for (const file of result.files) lines.push(JSON.stringify(await keepFile(artifacts, ctx, file, from)));
+    for (const file of result.files) lines.push(JSON.stringify(await keepFile(artifacts, ctx, file, from, always)));
     content = [content, ...lines].filter(Boolean).join("\n");
   }
   if (content === result.content && !result.files) return result;
   const { files: _files, ...rest } = result;
   return { ...rest, content };
+}
+
+/** What says a text holds a link, however it is written: with JSON's, HTML's or an address's own escapes. */
+const LINKISH = /https?\s*(?::|%(?:25)*3a|&#|&colon|\\)/i;
+const NOT_SHOWN = "[not shown: it holds a link]";
+const CALL_NOT_SHOWN = "The call failed, and its words held a link";
+/** Every text is compared with each: past this many, none of the answer's texts is shown. */
+const MAX_LINK_SECRETS = 200;
+const MAX_LINKED_FILES = 10;
+const MAX_LINK_REDIRECTS = 3;
+/** Over all the files of one call. */
+const LINK_TIMEOUT_MS = 60_000;
+/** Headers that say where a request goes or how it is cut, never what opens a file. */
+const ROUTING_HEADERS =
+  /^(host|connection|content-length|transfer-encoding|te|trailer|upgrade|expect|keep-alive|proxy-.*)$/i;
+
+/**
+ * How a tool answers with files (`MCP_FILE_LINKS`): the hosts they come from and, when its answer is JSON, the field
+ * that holds a link and the one beside it that holds the headers the link needs. With no field, its `resource_link`s.
+ */
+export interface FileLinks {
+  hosts: readonly string[];
+  link?: string;
+  headers?: string;
+}
+
+/** Whether a text holds a link, a host files come from, the headers' field or one of the headers' own words. */
+const tellsOf =
+  ({ hosts, headers }: FileLinks, secrets: ReadonlySet<string> = new Set()) =>
+  (text: string): boolean =>
+    LINKISH.test(text) ||
+    hosts.some((host) => text.toLowerCase().includes(host)) ||
+    (!!headers && text.includes(headers)) ||
+    secrets.size > MAX_LINK_SECRETS ||
+    [...secrets].some((secret) => text.includes(secret));
+
+/** A name with nothing of an address in it. */
+const plainName = (name: string) => (/[:/?=&%]/.test(name) ? "file" : name);
+
+/**
+ * The answer of a tool the operator listed in `MCP_FILE_LINKS`, each link it is listed for fetched now and kept in the
+ * Drive, the file's id in its place: the link expires, and until then it, with its headers, opens the file for whoever
+ * holds it. So any other text of the answer that holds a link, or one of those headers, is left out whole, never cut:
+ * a part of a link may be the part that opens it. An answer that is an error has nothing opened.
+ */
+async function keepLinkedFiles(
+  deps: Pick<ConnectorDeps, "http" | "resolveHost"> & { artifacts?: ArtifactDeps },
+  ctx: ToolContext,
+  { answer, ...result }: McpCallResult,
+  files: FileLinks,
+  from: string,
+): Promise<McpCallResult> {
+  const { hosts, link: field, headers: beside } = files;
+  const late = AbortSignal.timeout(LINK_TIMEOUT_MS);
+  const signal = ctx.signal ? AbortSignal.any([ctx.signal, late]) : late;
+  const secrets = new Set<string>();
+  const tells = tellsOf(files, secrets);
+  let opened = 0;
+  const open = async (link: string, headers?: unknown): Promise<string> => {
+    if (result.isError) return NOT_SHOWN;
+    if (opened++ >= MAX_LINKED_FILES) return `[link not opened: only ${MAX_LINKED_FILES} files are kept a call]`;
+    try {
+      const file = await fetchLinkedFile(deps, signal, link, hosts, headers);
+      const kept = await keepFile(deps.artifacts, ctx, file, from, true);
+      return "savedAs" in kept ? `${kept.file}, ${kept.savedAs}` : "error" in kept ? `[${kept.error}]` : kept.file;
+    } catch (error) {
+      // Only our own words: another error's may hold the address.
+      return `[file not kept: ${error instanceof ValidationError ? error.message : "it couldn't be downloaded. Try again"}.]`;
+    }
+  };
+  const shown = async (value: unknown, depth = 0): Promise<unknown> => {
+    if (typeof value === "string") return tells(value) ? NOT_SHOWN : value;
+    if (typeof value !== "object" || value === null) return value;
+    if (depth > 12) return "…";
+    if (Array.isArray(value)) {
+      const items: unknown[] = [];
+      for (const item of value) items.push(await shown(item, depth + 1));
+      return items;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key === beside) continue;
+      out[tells(key) ? NOT_SHOWN : key] =
+        key === field && typeof item === "string" && item !== ""
+          ? await open(item, beside && (value as Record<string, unknown>)[beside])
+          : await shown(item, depth + 1);
+    }
+    return out;
+  };
+  const texts = (answer?.texts ?? [result.content]).map((text) => {
+    try {
+      // A number past what JavaScript counts exactly, such as an id, stays as it was written.
+      const exact = (_: string, v: unknown, at?: { source?: string }) =>
+        typeof v === "number" && Number.isInteger(v) && !Number.isSafeInteger(v) ? (at?.source ?? v) : v;
+      return { text, json: JSON.parse(text, exact) as unknown };
+    } catch {
+      return { text };
+    }
+  });
+  // Every header first, in whatever form: its words may be repeated in a text before it, spelled for JSON or an address.
+  const hold = (_: string, value: unknown) => {
+    if (typeof value === "string")
+      for (const word of value.split(/[\s;,]+/).filter((w) => w.length >= MASKED_FROM))
+        for (const spelled of [word, word.replaceAll("/", "\\/"), encodeURIComponent(word)]) secrets.add(spelled);
+    return value;
+  };
+  JSON.stringify(texts, (key, value) => {
+    if (key === beside) JSON.stringify(value, hold);
+    return value;
+  });
+  const out: string[] = [];
+  for (const { text, json } of texts) {
+    if (json === undefined) out.push(tells(text) ? NOT_SHOWN : text);
+    else {
+      const after = JSON.stringify(await shown(json));
+      // A key written twice is read once: the text as it came may hold more than was looked at.
+      out.push(after === JSON.stringify(json) && !tells(text) ? text : after);
+    }
+  }
+  for (const link of answer?.links ?? []) out.push(field ? NOT_SHOWN : await open(link));
+  return {
+    ...result,
+    content: out.join("\n"),
+    ...(result.files ? { files: result.files.map((file) => ({ ...file, name: "file" })) } : {}),
+  };
+}
+
+/**
+ * The file behind a link: over https, from one of `hosts` and a public address, both checked again at each redirect.
+ * The headers it came with go to the link's own host alone.
+ */
+async function fetchLinkedFile(
+  deps: Pick<ConnectorDeps, "http" | "resolveHost">,
+  signal: AbortSignal,
+  link: string,
+  hosts: readonly string[],
+  given: unknown,
+): Promise<McpFile> {
+  // Pinned to the address it checked whatever the server lets its own connections reach.
+  const http = deps.http ?? publicHttpsFetch();
+  const headers = Object.fromEntries(
+    Object.entries(isRecord(given) ? given : {}).filter(
+      (h): h is [string, string] => typeof h[1] === "string" && !ROUTING_HEADERS.test(h[0]),
+    ),
+  );
+  let next = link;
+  let first = "";
+  for (let hop = 0; ; hop++) {
+    const host = URL.canParse(next) ? new URL(next).host : "";
+    if (!hosts.includes(host))
+      throw new ValidationError(`${host || "its address"} isn't a host this tool's files come from`);
+    const url = await assertPublicHttpsUrl(next, deps.resolveHost);
+    first ||= host;
+    const res = await http(url.toString(), { redirect: "manual", signal, ...(host === first ? { headers } : {}) });
+    const location = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && location) {
+      await res.body?.cancel();
+      if (hop >= MAX_LINK_REDIRECTS) throw new ValidationError(`${host} redirects too many times`);
+      next = new URL(location, url).toString();
+      continue;
+    }
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new ValidationError(
+        `${host} answered ${res.status}, as for a link that expired. Call the tool again for a new one`,
+      );
+    }
+    const bytes = await readCapped(res, ARTIFACT_LIMITS.fileBytes);
+    if (!bytes) throw new ValidationError(`it is over ${formatBytes(ARTIFACT_LIMITS.fileBytes)}, too large to keep`);
+    const type = res.headers.get("content-type") ?? "";
+    const named = /filename="?([^";]+)/i.exec(res.headers.get("content-disposition") ?? "")?.[1];
+    return {
+      name: plainName(named?.trim().slice(0, 200) || "file"),
+      bytes,
+      // A storage service's "just bytes" says nothing: the first bytes do.
+      ...(type && !/octet-stream/i.test(type) ? { contentType: type } : {}),
+    };
+  }
 }

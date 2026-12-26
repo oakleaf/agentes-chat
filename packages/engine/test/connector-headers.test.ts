@@ -394,6 +394,13 @@ test("what is masked: a value of 8 characters or more, as a JSON body spells it 
   const answers = [
     { content: [{ type: "text", text: `refused: ${said}, sent as ${JSON.stringify({ key: odd })}` }], isError: true },
     { content: [{ type: "text", text: said }] },
+    {
+      content: [
+        { type: "text", text: "refused" },
+        { type: "text", text: said },
+      ],
+      isError: true,
+    },
   ];
   globalThis.fetch = mcpOverFetch("https://tickets.example.com/icon.png", () => answers.shift()).serve;
   const session = await connectOverHttp({ serverUrl: SERVER }, headers);
@@ -403,6 +410,7 @@ test("what is masked: a value of 8 characters or more, as a JSON body spells it 
   });
   // What a tool answers is the agent's to read as it came.
   expect(await session.callTool("find_ticket", {})).toEqual({ content: said, isError: false });
+  expect(JSON.stringify(await session.callTool("find_ticket", {}))).not.toMatch(/12345678|gate/);
   await session.close();
 });
 

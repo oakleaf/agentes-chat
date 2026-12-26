@@ -49,6 +49,8 @@ const DSN_MESSAGE = "must be a DSN such as https://<key>@errors.example.com/1";
 /** `host=secret` pairs: a bare lower-case host name, and a secret of 32 characters or more with no comma or space. */
 const HOST_NAME = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*";
 const HOST_SECRET = `${HOST_NAME}=[^\\s,]{32,}`;
+const TOOL_HOSTS = `[A-Za-z0-9_.-]+=${HOST_NAME}(?:\\|${HOST_NAME})*(?:;[A-Za-z0-9_-]+){0,2}`;
+const FILE_LINKS = new RegExp(`^${TOOL_HOSTS}(?:,${TOOL_HOSTS})*$`);
 const HOST_SECRETS = new RegExp(`^${HOST_SECRET}(?:,${HOST_SECRET})*$`);
 
 /** Whether `value` is a web origin alone (http or https, host and port), the form a browser sends in `Origin`. */
@@ -1017,6 +1019,20 @@ export const envVars = {
     section: "Connectors",
     example: "tools.example.com=<output of openssl rand -base64 48>",
     secret: true,
+  },
+  MCP_FILE_LINKS: {
+    schema: z
+      .string()
+      .regex(FILE_LINKS, {
+        error:
+          "must be tool=host pairs separated by commas, with no spaces: several hosts of a tool are separated by |, then ;link field;headers field if it has them",
+      })
+      .optional(),
+    description:
+      "Tools of MCP servers connected by address that answer with a temporary link to a file (ADR 0275), as `tool=host` entries separated by commas: the tool's name as its server lists it, and the host names its files come from (lower case, `|` between several, and any host a link redirects to). That opens the links the server marks as such (MCP's `resource_link`). For a tool that writes its link in a JSON answer, the field that holds it follows, and then the one beside it with the headers the link needs, if any: `tool=host;link_field;headers_field`. Each file is fetched at once over https and kept in the workspace's Drive, and the agent gets its id; the rest of the answer is shown without any link or header. Any other tool's links are left as they are, unopened. Unset (default): no link is opened.",
+    section: "Connectors",
+    example:
+      "get_report=files.example.com|storage.example.net;download_url,get_document=docs.example.org;url;url_headers",
   },
   MILLIONSEND_API_KEY: {
     schema: z.string().optional(),
