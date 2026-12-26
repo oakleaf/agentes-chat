@@ -22,6 +22,9 @@ next server wants the bytes, and the link is a key for whoever holds it.
    the link's own host alone.
 4. **No link or header of a listed tool is shown,** nor in an answer that is an error or in a failed call's words. Any
    text that holds one is left out whole: links are written in too many ways to be cut out of a text.
+5. **Of an answer over 256 K characters, or whose headers' words come to over 8 K, nothing is read,** opened or shown;
+   the agent is told that the call was carried out. Every text is compared with every word of the headers, so the two
+   bounds are what keeps one answer from holding up the server. Files it carries as resources don't count.
 
 ## Not covered
 

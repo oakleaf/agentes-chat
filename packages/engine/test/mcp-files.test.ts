@@ -488,7 +488,8 @@ test("a link that needs headers is opened with them on its own host alone, and n
     cookie: json({ url: "", url_headers: { Cookie: "sid=SECRET-SID; path=x" }, note: "sid=SECRET-SID" }),
     // Half a character, in a header.
     half: text('{"id": "d1", "url": "", "url_headers": {"Authorization": "Bearer SECRET\\ud800KEY"}}'),
-    deep: text(`${'{"url_headers":'.repeat(3_000)}[${Array(200_000).fill(1)}]${"}".repeat(3_000)}`),
+    deep: text(`${'{"url_headers":'.repeat(3_000)}[${Array(100_000).fill(1)}]${"}".repeat(3_000)}`),
+    long: json({ ...row, body: "x".repeat(256 * 1024) }),
     named: json({ ...row, url: "https://docs.example.org/named" }),
     bare: text('<a href="//docs.example.org/a.pdf?sig=SECRET">'),
     twice: text(`{"note": "${url}", "note": "x"}`),
@@ -556,7 +557,8 @@ test("a link that needs headers is opened with them on its own host alone, and n
   expect(await shown("exact")).toContain("1234567890123456789");
   const start = performance.now();
   await shown("crafted");
-  expect(await shown("many")).not.toContain("plain");
+  // Too long an answer, or too many headers: not looked through at all, and nothing opened.
+  for (const name of ["long", "many"]) expect(await shown(name)).toMatch(/> *\n?The server carried the call out.*\n?</);
   await shown("deep");
   expect(performance.now() - start).toBeLessThan(5_000);
   await shown("twice");
