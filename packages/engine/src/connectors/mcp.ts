@@ -1419,7 +1419,7 @@ async function keepLinkedFiles(
     if (result.isError) return NOT_SHOWN;
     if (opened++ >= MAX_LINKED_FILES) return `[link not opened: only ${MAX_LINKED_FILES} files are kept a call]`;
     try {
-      const file = await fetchLinkedFile(deps, signal, link, hosts, headers);
+      const file = await fetchLinkedFile(deps, signal, link, hosts, headers, tells);
       const kept = await keepFile(deps.artifacts, ctx, file, from, true);
       return "savedAs" in kept ? `${kept.file}, ${kept.savedAs}` : "error" in kept ? `[${kept.error}]` : kept.file;
     } catch (error) {
@@ -1457,16 +1457,17 @@ async function keepLinkedFiles(
     }
   });
   // Every header first, in whatever form: its words may be repeated in a text before it, spelled for JSON or an address.
-  const hold = (_: string, value: unknown) => {
-    if (typeof value === "string")
+  const left: { value: unknown; held: boolean }[] = texts.map(({ json }) => ({ value: json, held: false }));
+  for (let at = left.pop(); at; at = left.pop()) {
+    const { value, held } = at;
+    if (typeof value === "string" && held)
+      // Through bytes, as half a character has no spelling in an address and would fail a call that was carried out.
       for (const word of value.split(/[\s;,]+/).filter((w) => w.length >= MASKED_FROM))
-        for (const spelled of [word, word.replaceAll("/", "\\/"), encodeURIComponent(word)]) secrets.add(spelled);
-    return value;
-  };
-  JSON.stringify(texts, (key, value) => {
-    if (key === beside) JSON.stringify(value, hold);
-    return value;
-  });
+        for (const spelled of [word, word.replaceAll("/", "\\/"), encodeURIComponent(Buffer.from(word).toString())])
+          secrets.add(spelled);
+    if (typeof value === "object" && value !== null)
+      for (const [key, item] of Object.entries(value)) left.push({ value: item, held: held || key === beside });
+  }
   const out: string[] = [];
   for (const { text, json } of texts) {
     if (json === undefined) out.push(tells(text) ? NOT_SHOWN : text);
@@ -1494,6 +1495,7 @@ async function fetchLinkedFile(
   link: string,
   hosts: readonly string[],
   given: unknown,
+  tells: (text: string) => boolean,
 ): Promise<McpFile> {
   // Pinned to the address it checked whatever the server lets its own connections reach.
   const http = deps.http ?? publicHttpsFetch();
@@ -1526,8 +1528,13 @@ async function fetchLinkedFile(
     }
     const bytes = await readCapped(res, ARTIFACT_LIMITS.fileBytes);
     if (!bytes) throw new ValidationError(`it is over ${formatBytes(ARTIFACT_LIMITS.fileBytes)}, too large to keep`);
-    const type = res.headers.get("content-type") ?? "";
-    const named = /filename="?([^";]+)/i.exec(res.headers.get("content-disposition") ?? "")?.[1];
+    // A host may say back what opened the file.
+    const said = (header: string) => {
+      const text = res.headers.get(header) ?? "";
+      return tells(text) ? "" : text;
+    };
+    const type = said("content-type");
+    const named = /filename="?([^";]+)/i.exec(said("content-disposition"))?.[1];
     return {
       name: plainName(named?.trim().slice(0, 200) || "file"),
       bytes,

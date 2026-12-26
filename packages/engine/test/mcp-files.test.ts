@@ -486,6 +486,10 @@ test("a link that needs headers is opened with them on its own host alone, and n
       note: "SECRET\\/KEY",
     }),
     cookie: json({ url: "", url_headers: { Cookie: "sid=SECRET-SID; path=x" }, note: "sid=SECRET-SID" }),
+    // Half a character, in a header.
+    half: text('{"id": "d1", "url": "", "url_headers": {"Authorization": "Bearer SECRET\\ud800KEY"}}'),
+    deep: text(`${'{"url_headers":'.repeat(3_000)}[${Array(200_000).fill(1)}]${"}".repeat(3_000)}`),
+    named: json({ ...row, url: "https://docs.example.org/named" }),
     bare: text('<a href="//docs.example.org/a.pdf?sig=SECRET">'),
     twice: text(`{"note": "${url}", "note": "x"}`),
     denied: new StreamableHTTPError(401, `expired: ${url}, url_headers ${key.Authorization}`),
@@ -507,7 +511,8 @@ test("a link that needs headers is opened with them on its own host alone, and n
       if (!/^(docs|cdn)\./.test(hostname)) return new Response("{}");
       asked.push([hostname + pathname, headers.get("authorization"), headers.get("host")]);
       if (pathname === "/moved") return Response.redirect("https://cdn.example.org/a.pdf?sig=SECRET", 302);
-      return new Response(PDF, { headers: { "content-disposition": `attachment; filename="${at}"` } });
+      const name = pathname === "/named" ? headers.get("authorization")?.slice(7) : at;
+      return new Response(PDF, { headers: { "content-disposition": `attachment; filename="${name}"` } });
     },
     new Map(Object.keys(answers).map((name) => [name, fields])),
   );
@@ -552,10 +557,15 @@ test("a link that needs headers is opened with them on its own host alone, and n
   const start = performance.now();
   await shown("crafted");
   expect(await shown("many")).not.toContain("plain");
+  await shown("deep");
   expect(performance.now() - start).toBeLessThan(5_000);
   await shown("twice");
+  expect(await shown("half")).toContain('"id":"d1"');
   for (const name of ["bytes", "letter"]) expect(await shown(name)).toContain('"file":"file');
   expect(asked).toEqual([]);
+  expect(JSON.stringify(await fx.db.select().from(schema.artifacts))).not.toContain("SECRET");
+  expect(await shown("named")).toContain("file.pdf, file ");
+  expect(JSON.stringify(await fx.db.select().from(schema.artifacts))).not.toContain("SECRET");
   // Last, as it marks the connection to sign in again: with none of the server's words that held the link.
   const refused = await shown("denied");
   const [kept] = await fx.db.select().from(schema.connectorConnections);
