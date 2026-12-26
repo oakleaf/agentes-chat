@@ -465,7 +465,6 @@ test("a link that needs headers is opened with them on its own host alone, and n
     // Nothing of these is opened.
     refused: { ...json(row), isError: true },
     nested: json({ body: JSON.stringify(row) }),
-    repeated: json({ how: "curl -H 'Authorization: Bearer SECRET-KEY'", url: "", url_headers: key }),
     prose: text(`Use ${url} with the key I gave you.`),
     python: text(`{'url': '${url}', 'url_headers': {'Authorization': 'Bearer SECRET-KEY'}}`),
     yaml: text("url_headers:\n  Authorization: Bearer SECRET-KEY"),
@@ -480,28 +479,10 @@ test("a link that needs headers is opened with them on its own host alone, and n
       ...text("[resource]"),
       files: [{ name: "a.json", contentType: "application/json", bytes: Buffer.from(JSON.stringify(row)) }],
     },
-    listed: json({
-      url: "",
-      url_headers: [{ name: "Authorization", value: "Bearer SECRET/KEY" }],
-      note: "SECRET\\/KEY",
-    }),
-    cookie: json({ url: "", url_headers: { Cookie: "sid=SECRET-SID; path=x" }, note: "sid=SECRET-SID" }),
-    // Half a character, in a header.
-    half: text('{"id": "d1", "url": "", "url_headers": {"Authorization": "Bearer SECRET\\ud800KEY"}}'),
-    deep: text(`${'{"url_headers":'.repeat(3_000)}[${Array(100_000).fill(1)}]${"}".repeat(3_000)}`),
     long: json({ ...row, body: "x".repeat(256 * 1024) }),
-    named: json({ ...row, url: "https://docs.example.org/named" }),
     bare: text('<a href="//docs.example.org/a.pdf?sig=SECRET">'),
     twice: text(`{"note": "${url}", "note": "x"}`),
     denied: new StreamableHTTPError(401, `expired: ${url}, url_headers ${key.Authorization}`),
-    many: json(
-      [...Array(10_000)].map((_, i) => ({
-        url: "",
-        url_headers: { Authorization: `Bearer SECRET-${i}` },
-        i,
-        note: "plain",
-      })),
-    ),
   };
   const asked: [string, string | null, string | null][] = [];
   const { fx, sent, upload, read, mayReadDrive } = await uploadWorld(
@@ -512,8 +493,7 @@ test("a link that needs headers is opened with them on its own host alone, and n
       if (!/^(docs|cdn)\./.test(hostname)) return new Response("{}");
       asked.push([hostname + pathname, headers.get("authorization"), headers.get("host")]);
       if (pathname === "/moved") return Response.redirect("https://cdn.example.org/a.pdf?sig=SECRET", 302);
-      const name = pathname === "/named" ? headers.get("authorization")?.slice(7) : at;
-      return new Response(PDF, { headers: { "content-disposition": `attachment; filename="${name}"` } });
+      return new Response(PDF, { headers: { "content-disposition": `attachment; filename="${at}"` } });
     },
     new Map(Object.keys(answers).map((name) => [name, fields])),
   );
@@ -538,35 +518,17 @@ test("a link that needs headers is opened with them on its own host alone, and n
   expect(await shown("list_documents")).toContain('"name":"folder"');
   expect(await shown("two_texts")).toContain('"name":"second"');
   asked.length = 0;
-  for (const name of [
-    "refused",
-    "nested",
-    "repeated",
-    "prose",
-    "python",
-    "yaml",
-    "escaped",
-    "html",
-    "percent",
-    "spaced",
-    "listed",
-    "cookie",
-    "bare",
-  ])
+  for (const name of ["refused", "nested", "prose", "python", "yaml", "escaped", "html", "percent", "spaced", "bare"])
     expect(await shown(name)).toContain("it holds a link");
   expect(await shown("exact")).toContain("1234567890123456789");
   const start = performance.now();
   await shown("crafted");
-  // Too long an answer, or too many headers: not looked through at all, and nothing opened.
-  for (const name of ["long", "many"]) expect(await shown(name)).toMatch(/> *\n?The server carried the call out.*\n?</);
-  await shown("deep");
+  // Too long an answer is not looked through at all, and nothing of it opened.
+  expect(await shown("long")).toMatch(/> *\n?The server carried the call out.*\n?</);
   expect(performance.now() - start).toBeLessThan(5_000);
   await shown("twice");
-  expect(await shown("half")).toContain('"id":"d1"');
   for (const name of ["bytes", "letter"]) expect(await shown(name)).toContain('"file":"file');
   expect(asked).toEqual([]);
-  expect(JSON.stringify(await fx.db.select().from(schema.artifacts))).not.toContain("SECRET");
-  expect(await shown("named")).toContain("file.pdf, file ");
   expect(JSON.stringify(await fx.db.select().from(schema.artifacts))).not.toContain("SECRET");
   // Last, as it marks the connection to sign in again: with none of the server's words that held the link.
   const refused = await shown("denied");

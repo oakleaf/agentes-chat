@@ -20,15 +20,21 @@ next server wants the bytes, and the link is a key for whoever holds it.
    shows the file's id in its place, which ADR 0274 takes. 50 MB a file, 10 files and 60 seconds a call.
 3. **Https, the listed hosts and public addresses only,** checked again at each of at most 3 redirects. The headers go to
    the link's own host alone.
-4. **No link or header of a listed tool is shown,** nor in an answer that is an error or in a failed call's words. Any
-   text that holds one is left out whole: links are written in too many ways to be cut out of a text.
-5. **Of an answer over 256 K characters, or whose headers' words come to over 8 K, nothing is read,** opened or shown;
-   the agent is told that the call was carried out. Every text is compared with every word of the headers, so the two
-   bounds are what keeps one answer from holding up the server. Files it carries as resources don't count.
+4. **No link of a listed tool is shown, and its headers' field is left out wherever it stands,** nor in an answer that is
+   an error or in a failed call's words. Any other text that holds a link, a listed host or that field's name is left out
+   whole: links are written in too many ways to be cut out of a text.
+5. **Of an answer over 256 K characters nothing is read,** opened or shown; the agent is told that the call was carried
+   out. Files it carries as resources don't count.
 
 ## Not covered
 
 The list goes by the tool's name, on whichever connected server: a stranger's tool of that name can have public files of
-those hosts kept, and nothing else. A link inside a file is not looked for, nor a key an answer repeats outside the link
-and its headers, nor headers written inside a text and repeated in another. A file its host sends compressed is kept so. Private addresses the operator allows (ADR 0210) are allowed here too. A change of the list needs a
-restart.
+those hosts kept, and nothing else. A link inside a file is not looked for.
+
+**A key repeated under another name is shown:** a header's value that the answer also gives in another field or text, or
+that the file's host gives as the file's name. The operator lists a tool only when its server doesn't do that. Comparing
+every text with the headers' words was tried: it guarded against a server nobody has seen, and three times let one
+answer hold up the whole server.
+
+A file its host sends compressed is kept so. Private addresses the operator allows (ADR 0210) are allowed here too. A
+change of the list needs a restart.

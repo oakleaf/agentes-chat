@@ -865,7 +865,7 @@ export function createConnectorToolSource(
                 return await s.callTool(tool.name, args, meta);
               } catch (error) {
                 // Here, before a refused sign-in keeps the server's words with the connection.
-                if (files && error instanceof Error && tellsOf(files)(error.message))
+                if (files && error instanceof Error && holdsLink(files, error.message))
                   for (const part of ["message", "stack"] as const) error[part] = CALL_NOT_SHOWN;
                 throw error;
               }
@@ -1364,9 +1364,8 @@ const LINKISH = /https?\s*(?::|%(?:25)*3a|&#|&colon|\\)/i;
 const NOT_SHOWN = "[not shown: it holds a link]";
 const CALL_NOT_SHOWN = "The call failed, and its words held a link or were too long to read";
 const NOT_READ = "The server carried the call out, but its answer is too large to read safely: don't repeat the call.";
-/** Past either, a listed tool's answer is not read: each of its texts is compared with every word of its headers. */
+/** Past this a listed tool's answer is not read: every text of it is looked through while the server waits. */
 const MAX_LINK_ANSWER_CHARS = 256 * 1024;
-const MAX_LINK_HEADER_CHARS = 8 * 1024;
 const MAX_LINKED_FILES = 10;
 const MAX_LINK_REDIRECTS = 3;
 /** Over all the files of one call. */
@@ -1385,21 +1384,18 @@ export interface FileLinks {
   headers?: string;
 }
 
-/** Whether a text holds a link, a host files come from, the headers' field or one of the headers' own words. */
-const tellsOf =
-  ({ hosts, headers }: FileLinks, secrets: readonly string[] = []) =>
-  (text: string): boolean =>
-    LINKISH.test(text) ||
-    hosts.some((host) => text.toLowerCase().includes(host)) ||
-    (!!headers && text.includes(headers)) ||
-    secrets.some((secret) => text.includes(secret));
+/** Whether a text holds a link, a host files come from or the name of the headers' field. */
+const holdsLink = ({ hosts, headers }: FileLinks, text: string): boolean =>
+  LINKISH.test(text) ||
+  hosts.some((host) => text.toLowerCase().includes(host)) ||
+  (!!headers && text.includes(headers));
 
 /**
  * The answer of a tool the operator listed in `MCP_FILE_LINKS`, each link it is listed for fetched now and kept in the
  * Drive, the file's id in its place: the link expires, and until then it, with its headers, opens the file for whoever
- * holds it. So any other text of the answer that holds a link, or one of those headers, is left out whole, never cut:
- * a part of a link may be the part that opens it. An answer that is an error has nothing opened, and of one too large
- * to be looked through nothing is read.
+ * holds it. So the headers are left out wherever they stand, and any other text that holds a link is left out whole,
+ * never cut: a part of a link may be the part that opens it. An answer that is an error has nothing opened, and of one
+ * too large to be looked through nothing is read.
  */
 async function keepLinkedFiles(
   deps: Pick<ConnectorDeps, "http" | "resolveHost"> & { artifacts?: ArtifactDeps },
@@ -1409,32 +1405,9 @@ async function keepLinkedFiles(
   from: string,
 ): Promise<McpCallResult> {
   const { hosts, link: field, headers: beside } = files;
-  const unread = { content: result.isError ? CALL_NOT_SHOWN : NOT_READ, isError: result.isError };
-  if ([result.content, ...(answer?.links ?? [])].join("\n").length > MAX_LINK_ANSWER_CHARS) return unread;
-  const texts = (answer?.texts ?? [result.content]).map((text) => {
-    try {
-      // A number past what JavaScript counts exactly, such as an id, stays as it was written.
-      const exact = (_: string, v: unknown, at?: { source?: string }) =>
-        typeof v === "number" && Number.isInteger(v) && !Number.isSafeInteger(v) ? (at?.source ?? v) : v;
-      return { text, json: JSON.parse(text, exact) as unknown };
-    } catch {
-      return { text };
-    }
-  });
-  // Every header first, in whatever form: its words may be repeated in a text before it, spelled for JSON or an address.
-  const words = new Set<string>();
-  const parts: { value: unknown; held: boolean }[] = texts.map(({ json }) => ({ value: json, held: false }));
-  for (const { value, held } of parts) {
-    if (typeof value === "string" && held)
-      // Through bytes, as half a character has no spelling in an address and would fail a call that was carried out.
-      for (const word of value.split(/[\s;,]+/).filter((w) => w.length >= MASKED_FROM))
-        for (const spelled of [word, word.replaceAll("/", "\\/"), encodeURIComponent(Buffer.from(word).toString())])
-          words.add(spelled);
-    if (typeof value === "object" && value !== null)
-      for (const [key, item] of Object.entries(value)) parts.push({ value: item, held: held || key === beside });
-  }
-  if ([...words].join("").length > MAX_LINK_HEADER_CHARS) return unread;
-  const tells = tellsOf(files, [...words]);
+  if ([result.content, ...(answer?.links ?? [])].join("\n").length > MAX_LINK_ANSWER_CHARS)
+    return { content: result.isError ? CALL_NOT_SHOWN : NOT_READ, isError: result.isError };
+  const seen = (text: string) => (holdsLink(files, text) ? NOT_SHOWN : text);
   const late = AbortSignal.timeout(LINK_TIMEOUT_MS);
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, late]) : late;
   let opened = 0;
@@ -1442,7 +1415,7 @@ async function keepLinkedFiles(
     if (result.isError) return NOT_SHOWN;
     if (opened++ >= MAX_LINKED_FILES) return `[link not opened: only ${MAX_LINKED_FILES} files are kept a call]`;
     try {
-      const file = await fetchLinkedFile(deps, signal, link, hosts, headers, tells);
+      const file = await fetchLinkedFile(deps, signal, link, hosts, headers);
       const kept = await keepFile(deps.artifacts, ctx, file, from, true);
       return "savedAs" in kept ? `${kept.file}, ${kept.savedAs}` : "error" in kept ? `[${kept.error}]` : kept.file;
     } catch (error) {
@@ -1451,7 +1424,7 @@ async function keepLinkedFiles(
     }
   };
   const shown = async (value: unknown, depth = 0): Promise<unknown> => {
-    if (typeof value === "string") return tells(value) ? NOT_SHOWN : value;
+    if (typeof value === "string") return seen(value);
     if (typeof value !== "object" || value === null) return value;
     if (depth > 12) return "…";
     if (Array.isArray(value)) {
@@ -1462,7 +1435,7 @@ async function keepLinkedFiles(
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
       if (key === beside) continue;
-      out[tells(key) ? NOT_SHOWN : key] =
+      out[seen(key)] =
         key === field && typeof item === "string" && item !== ""
           ? await open(item, beside && (value as Record<string, unknown>)[beside])
           : await shown(item, depth + 1);
@@ -1470,13 +1443,20 @@ async function keepLinkedFiles(
     return out;
   };
   const out: string[] = [];
-  for (const { text, json } of texts) {
-    if (json === undefined) out.push(tells(text) ? NOT_SHOWN : text);
-    else {
-      const after = JSON.stringify(await shown(json));
-      // A key written twice is read once: the text as it came may hold more than was looked at.
-      out.push(after === JSON.stringify(json) && !tells(text) ? text : after);
+  for (const text of answer?.texts ?? [result.content]) {
+    let json: unknown;
+    try {
+      // A number past what JavaScript counts exactly, such as an id, stays as it was written.
+      json = JSON.parse(text, (_, v: unknown, at?: { source?: string }) =>
+        typeof v === "number" && Number.isInteger(v) && !Number.isSafeInteger(v) ? (at?.source ?? v) : v,
+      );
+    } catch {
+      out.push(seen(text));
+      continue;
     }
+    const after = JSON.stringify(await shown(json));
+    // A key written twice is read once: the text as it came may hold more than was looked at.
+    out.push(after === JSON.stringify(json) && !holdsLink(files, text) ? text : after);
   }
   for (const link of answer?.links ?? []) out.push(field ? NOT_SHOWN : await open(link));
   return {
@@ -1496,7 +1476,6 @@ async function fetchLinkedFile(
   link: string,
   hosts: readonly string[],
   given: unknown,
-  tells: (text: string) => boolean,
 ): Promise<McpFile> {
   // Pinned to the address it checked whatever the server lets its own connections reach.
   const http = deps.http ?? publicHttpsFetch();
@@ -1529,12 +1508,13 @@ async function fetchLinkedFile(
     }
     const bytes = await readCapped(res, ARTIFACT_LIMITS.fileBytes);
     if (!bytes) throw new ValidationError(`it is over ${formatBytes(ARTIFACT_LIMITS.fileBytes)}, too large to keep`);
-    // A host may say back what opened the file.
-    const [type = "", disposition = ""] = ["content-type", "content-disposition"]
-      .map((header) => res.headers.get(header) ?? "")
-      .map((text) => (tells(text) ? "" : text));
-    const named = /filename="?([^";]+)/i.exec(disposition)?.[1]?.trim().slice(0, 200);
+    const type = res.headers.get("content-type") ?? "";
+    const named = /filename="?([^";]+)/i
+      .exec(res.headers.get("content-disposition") ?? "")?.[1]
+      ?.trim()
+      .slice(0, 200);
     return {
+      // Never an address: it may be the one that opened the file.
       name: named && !/[:/?=&%]/.test(named) ? named : "file",
       bytes,
       // A storage service's "just bytes" says nothing: the first bytes do.
