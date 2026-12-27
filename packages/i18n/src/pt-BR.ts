@@ -5907,7 +5907,7 @@ export const ptBR = {
       toList: "Para {{to}}",
       answers: "Responde a <b>“{{subject}}”</b>",
       saysAnswers: "O agente diz que isto responde à conversa <b>“{{subject}}”</b>. Ninguém verificou.",
-      asText: "O mesmo e-mail em texto simples. Os dois são enviados.",
+      asText: "A versão em texto simples que o agente escreveu.",
       answersFrom: "Responde a <b>“{{subject}}”</b>, de {{from}}",
       forwards: "Encaminha <b>“{{subject}}”</b>",
       forwardsFrom: "Encaminha <b>“{{subject}}”</b>, de {{from}}",

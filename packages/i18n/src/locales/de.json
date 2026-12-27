@@ -5517,7 +5517,7 @@
       "toList": "An {{to}}",
       "answers": "Antwortet auf <b>„{{subject}}“</b>",
       "saysAnswers": "Der Agent sagt, dies antwortet auf die Unterhaltung <b>„{{subject}}“</b>. Niemand hat das geprüft.",
-      "asText": "Dieselbe E-Mail als reiner Text. Beides wird gesendet.",
+      "asText": "Die Nur-Text-Fassung, die der Agent geschrieben hat.",
       "answersFrom": "Antwortet auf <b>„{{subject}}“</b>, von {{from}}",
       "forwards": "Leitet <b>„{{subject}}“</b> weiter",
       "forwardsFrom": "Leitet <b>„{{subject}}“</b> weiter, von {{from}}",

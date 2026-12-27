@@ -6054,7 +6054,7 @@ export const en = {
       answers: "Answers <b>“{{subject}}”</b>",
       /** A mail its company's door holds: the agent's own claim, checked by nobody. */
       saysAnswers: "The agent says this answers the conversation <b>“{{subject}}”</b>. Nobody has checked that.",
-      asText: "The same mail as plain text. Both are sent.",
+      asText: "The plain-text version the agent wrote.",
       answersFrom: "Answers <b>“{{subject}}”</b>, from {{from}}",
       forwards: "Forwards <b>“{{subject}}”</b>",
       forwardsFrom: "Forwards <b>“{{subject}}”</b>, from {{from}}",

@@ -5697,7 +5697,7 @@
       "toList": "A {{to}}",
       "answers": "Risponde a <b>“{{subject}}”</b>",
       "saysAnswers": "L’agente dice che questo risponde alla conversazione <b>“{{subject}}”</b>. Nessuno l’ha verificato.",
-      "asText": "La stessa email in testo semplice. Vengono inviati entrambi.",
+      "asText": "La versione in testo semplice scritta dall'agente.",
       "answersFrom": "Risponde a <b>“{{subject}}”</b>, da {{from}}",
       "forwards": "Inoltra <b>“{{subject}}”</b>",
       "forwardsFrom": "Inoltra <b>“{{subject}}”</b>, da {{from}}",

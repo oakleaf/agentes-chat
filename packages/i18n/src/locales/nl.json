@@ -5514,7 +5514,7 @@
       "toList": "Aan {{to}}",
       "answers": "Beantwoordt <b>“{{subject}}”</b>",
       "saysAnswers": "De agent zegt dat dit het gesprek <b>“{{subject}}”</b> beantwoordt. Niemand heeft dat gecontroleerd.",
-      "asText": "Dezelfde e-mail als platte tekst. Beide worden verzonden.",
+      "asText": "De versie in platte tekst die de agent schreef.",
       "answersFrom": "Beantwoordt <b>“{{subject}}”</b>, van {{from}}",
       "forwards": "Stuurt <b>“{{subject}}”</b> door",
       "forwardsFrom": "Stuurt <b>“{{subject}}”</b> door, van {{from}}",

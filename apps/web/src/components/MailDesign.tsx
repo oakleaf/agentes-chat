@@ -6,8 +6,8 @@ import "./mail-design.css";
 
 /**
  * The very HTML a held mail sends, sealed tighter than an agent's page (`HtmlFrame`): the sandbox allows nothing, so no
- * script runs, and the page's policy fetches nothing. Its text always follows, whole: a style can hide a word here, and
- * the company's door sends a design only when the text holds each of its words.
+ * script runs, and the page's policy fetches nothing: a picture from outside shows as missing. The text the agent wrote
+ * follows, whole; nobody checks it against the design, so a word a style hides here goes out unseen.
  */
 export function MailDesign({ email }: { email: ApprovalEmail }) {
   const { t } = useTranslation();

@@ -5694,7 +5694,7 @@
       "toList": "À {{to}}",
       "answers": "Répond à <b>« {{subject}} »</b>",
       "saysAnswers": "L’agent dit que ceci répond à la conversation <b>« {{subject}} »</b>. Personne ne l’a vérifié.",
-      "asText": "Le même e-mail en texte brut. Les deux sont envoyés.",
+      "asText": "La version en texte brut écrite par l'agent.",
       "answersFrom": "Répond à <b>« {{subject}} »</b>, de {{from}}",
       "forwards": "Transfère <b>« {{subject}} »</b>",
       "forwardsFrom": "Transfère <b>« {{subject}} »</b>, de {{from}}",

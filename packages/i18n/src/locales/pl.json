@@ -5911,7 +5911,7 @@
       "toList": "Do {{to}}",
       "answers": "Odpowiedź na <b>„{{subject}}”</b>",
       "saysAnswers": "Agent twierdzi, że to odpowiedź w rozmowie <b>„{{subject}}”</b>. Nikt tego nie sprawdził.",
-      "asText": "Ten sam e-mail jako zwykły tekst. Wysyłane są obie wersje.",
+      "asText": "Wersja tekstowa napisana przez agenta.",
       "answersFrom": "Odpowiedź na <b>„{{subject}}”</b>, od {{from}}",
       "forwards": "Przekazanie <b>„{{subject}}”</b>",
       "forwardsFrom": "Przekazanie <b>„{{subject}}”</b>, od {{from}}",

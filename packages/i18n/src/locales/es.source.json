@@ -13489,7 +13489,7 @@
     "value": "The agent says this answers the conversation <b>“{{subject}}”</b>. Nobody has checked that."
   },
   "approval.email.asText": {
-    "value": "The same mail as plain text. Both are sent."
+    "value": "The plain-text version the agent wrote."
   },
   "approval.email.answersFrom": {
     "value": "Answers <b>“{{subject}}”</b>, from {{from}}"

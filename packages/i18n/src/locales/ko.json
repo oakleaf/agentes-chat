@@ -5283,7 +5283,7 @@
       "toList": "받는 사람: {{to}}",
       "answers": "<b>“{{subject}}”</b>에 답장",
       "saysAnswers": "에이전트는 이것이 <b>“{{subject}}”</b> 대화에 대한 답장이라고 말합니다. 아무도 확인하지 않았습니다.",
-      "asText": "같은 이메일의 일반 텍스트입니다. 둘 다 전송됩니다.",
+      "asText": "에이전트가 작성한 일반 텍스트 버전입니다.",
       "answersFrom": "{{from}}의 <b>“{{subject}}”</b>에 답장",
       "forwards": "<b>“{{subject}}”</b> 전달",
       "forwardsFrom": "{{from}}의 <b>“{{subject}}”</b> 전달",

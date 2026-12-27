@@ -5285,7 +5285,7 @@
       "toList": "收件人：{{to}}",
       "answers": "回复 <b>“{{subject}}”</b>",
       "saysAnswers": "智能体称这是对会话 <b>“{{subject}}”</b> 的回复。没有人核实过。",
-      "asText": "同一封邮件的纯文本。两者都会发送。",
+      "asText": "智能体撰写的纯文本版本。",
       "answersFrom": "回复 <b>“{{subject}}”</b>，来自 {{from}}",
       "forwards": "转发 <b>“{{subject}}”</b>",
       "forwardsFrom": "转发 <b>“{{subject}}”</b>，来自 {{from}}",
