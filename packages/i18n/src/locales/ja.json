@@ -5285,6 +5285,7 @@
       "toList": "宛先: {{to}}",
       "answers": "<b>「{{subject}}」</b>に返信",
       "saysAnswers": "エージェントによると、これは会話<b>「{{subject}}」</b>への返信です。誰も確認していません。",
+      "asText": "同じメールのテキスト版です。両方が送信されます。",
       "answersFrom": "{{from}}からの<b>「{{subject}}」</b>に返信",
       "forwards": "<b>「{{subject}}」</b>を転送",
       "forwardsFrom": "{{from}}からの<b>「{{subject}}」</b>を転送",

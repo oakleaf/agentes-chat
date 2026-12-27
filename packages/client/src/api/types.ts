@@ -2704,6 +2704,8 @@ export interface ApprovalEmail {
   original: { subject: string; from: string | null } | null;
   /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
   others?: { name: string; value: string }[];
+  /** A held mail's design, exactly as it is sent beside its text. */
+  html?: string;
 }
 
 /** Who asked when nobody was watching (`approvals.origin`). */

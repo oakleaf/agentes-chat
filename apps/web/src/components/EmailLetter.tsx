@@ -2,6 +2,7 @@ import type { ApprovalEmail } from "@agenteschat/client";
 import { Icon } from "@agenteschat/ui";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { MailDesign } from "@/components/MailDesign";
 import { useReveal } from "@/hooks/useReveal";
 import { TYPED_VALUES } from "@/i18n";
 import "./email-letter.css";
@@ -44,7 +45,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
   const words = useRef<HTMLDivElement>(null);
   const reveal = useReveal(words, open);
   const long = email.body.length > 220 || email.body.split("\n").length > 4;
-  const folded = !full && !open && long;
+  const folded = !full && !open && long && !email.html;
   const people: [string, string[]][] = [
     [t("approval.email.to"), email.to],
     [t("approval.email.cc"), email.cc],
@@ -75,6 +76,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
           <dd className="email-letter__subject">{email.subject || t("approval.email.noSubject")}</dd>
         </div>
       </dl>
+      <MailDesign email={email} />
       {email.body && (
         <div ref={words} className="email-letter__body" data-folded={folded ? "" : undefined}>
           {email.body}

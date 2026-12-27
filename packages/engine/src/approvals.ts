@@ -88,6 +88,8 @@ export interface ApprovalEmail extends MailPreview {
   provider: string | null;
   /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
   others?: { name: string; value: string }[];
+  /** A held mail's design, exactly as it is sent beside its text. */
+  html?: string;
 }
 
 export interface ApprovalView {
@@ -371,14 +373,16 @@ export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<ApprovalD
   const preview = previewFromParams(row.params, "", "send");
   if (!preview) return null;
   const { to, cc, bcc, subject, body } = preview;
-  const shown: Record<string, unknown> = { to, cc, bcc, subject, body };
+  const { html } = row.params;
+  const design = typeof html === "string" && html ? { html } : {};
+  const shown: Record<string, unknown> = { to, cc, bcc, subject, body, ...design };
   const others = Object.entries(row.params)
     .filter(
       ([name, value]) =>
         !Object.hasOwn(shown, name) || (value !== "" && canonicalJson(value) !== canonicalJson(shown[name])),
     )
     .map(([name, value]) => ({ name, value: typeof value === "string" && value ? value : JSON.stringify(value) }));
-  return { ...preview, verb: "send", mailbox: preview.from, provider: null, others };
+  return { ...preview, ...design, verb: "send", mailbox: preview.from, provider: null, others };
 }
 
 function previewFromParams(params: Record<string, unknown>, address: string, verb: ApprovalEmail["verb"]) {

@@ -5485,6 +5485,7 @@
       "toList": "Alıcı: {{to}}",
       "answers": "<b>“{{subject}}”</b> e-postasını yanıtlar",
       "saysAnswers": "Ajan, bunun <b>“{{subject}}”</b> konuşmasına yanıt olduğunu söylüyor. Bunu kimse doğrulamadı.",
+      "asText": "Aynı e-postanın düz metni. İkisi de gönderilir.",
       "answersFrom": "{{from}} kişisinden gelen <b>“{{subject}}”</b> e-postasını yanıtlar",
       "forwards": "<b>“{{subject}}”</b> e-postasını iletir",
       "forwardsFrom": "{{from}} kişisinden gelen <b>“{{subject}}”</b> e-postasını iletir",

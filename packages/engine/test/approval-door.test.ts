@@ -53,4 +53,12 @@ test("a held mail leaves no value out: what the mail has no place for comes by i
       { name: "label", value: '""' },
     ],
   });
+  const design = heldMail({ params: { ...params, html: "<p>Hello</p>" } }, { tool: "mail___send" });
+  expect(design?.html).toBe("<p>Hello</p>");
+  expect(design?.others?.map(({ name }) => name)).not.toContain("html");
+  // not a text: still named, never dropped
+  expect(heldMail({ params: { ...params, html: 1 } }, { tool: "mail___send" })?.others).toContainEqual({
+    name: "html",
+    value: "1",
+  });
 });

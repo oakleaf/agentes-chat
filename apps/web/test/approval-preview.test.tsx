@@ -171,3 +171,35 @@ describe("an email folded to its first lines", () => {
     expect(document.activeElement === text).toBe(true);
   });
 });
+
+describe("a held mail with a design", () => {
+  test("its own HTML in a frame that allows nothing, and its text whole under it", async () => {
+    const body = Array.from({ length: 8 }, (_, i) => `Linha ${i + 1} do e-mail para o cliente.`).join("\n");
+    const html = '<table width="100%"><tr><td>Linha 1 do e-mail</td></tr></table>';
+    await renderPage(
+      <EmailLetter
+        email={{
+          verb: "send",
+          mailbox: "",
+          provider: null,
+          from: "",
+          to: ["cliente@example.com"],
+          cc: [],
+          bcc: [],
+          subject: "Números da semana",
+          body,
+          html,
+          original: null,
+          others: [],
+        }}
+      />,
+      { api: createFakeApi(seedState()) },
+    );
+    const frame = document.querySelector(".mail-design iframe");
+    expect(frame?.getAttribute("sandbox")).toBe("");
+    expect(frame?.getAttribute("srcdoc")).toEndWith(html);
+    expect(frame?.getAttribute("srcdoc")).toContain("default-src 'none'");
+    expect(document.querySelector(".email-letter__body")?.hasAttribute("data-folded")).toBe(false);
+    expect(screen().queryByRole("button", { name: "Ver mais" })).toBeNull();
+  });
+});

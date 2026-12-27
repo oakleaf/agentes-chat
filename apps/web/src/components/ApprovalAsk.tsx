@@ -43,6 +43,7 @@ import { AheadLine, ApproveAlways, CancelAhead } from "@/components/ApprovalItem
 import { WhenAsksLink } from "@/components/ApprovalsLevelDialog";
 import { HeldMailOthers } from "@/components/EmailLetter";
 import { HeldCall } from "@/components/HeldCall";
+import { MailDesign } from "@/components/MailDesign";
 import { useOrg } from "@/components/org-context";
 import { inlineWords } from "@/lib/markdown";
 import {
@@ -272,6 +273,7 @@ function ApprovalPreview({ approval }: { approval: Approval }) {
         </span>
       )}
       <HeldMailOthers email={email} />
+      <MailDesign email={email} />
       {email.body && <p className="rq-mail__body">{email.body}</p>}
     </div>
   );

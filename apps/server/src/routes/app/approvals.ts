@@ -60,6 +60,9 @@ export const ApprovalEmail = z
       .array(z.object({ name: z.string(), value: z.string() }))
       .optional()
       .openapi({ description: "A held mail's values the fields above don't show, by the call's own names." }),
+    html: z.string().optional().openapi({
+      description: "A held mail's design, exactly as it is sent beside `body`. Show it sealed, and the text with it.",
+    }),
   })
   .openapi("ApprovalEmail");
 
