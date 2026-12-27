@@ -1117,8 +1117,11 @@ export async function decideApproval(
   actorId: string,
   orgId: string,
   approvalId: string,
-  /** `via`: the card message it was decided from (the audit's "via", `approvalCardVia`). */
-  input: { decision: "approve" | "refuse"; reason?: string; always?: boolean; via?: string },
+  /**
+   * `via`: the card message it was decided from (the audit's "via", `approvalCardVia`). `door`: the caller also gives
+   * the person's yes at the company's door, which a held one needs (`approval-doors.ts`).
+   */
+  input: { decision: "approve" | "refuse"; reason?: string; always?: boolean; via?: string; door?: boolean },
 ): Promise<ApprovalView> {
   const { db } = deps;
   const at = deps.now?.() ?? new Date();
@@ -1150,6 +1153,10 @@ export async function decideApproval(
     // Nothing of it is decided for good: the other system has no such thing.
     if (!deps.outside || input.always) throw new ConflictError(ELSEWHERE, "approval.outside");
     return deps.outside(current, input.decision);
+  }
+  // Approved without the yes, the door turns the call away and the request is spent: it waits for an app that gives it.
+  if (input.decision === "approve" && !input.door && doorOf(current)) {
+    throw new ConflictError("Approve this one in the web app", "door.elsewhere");
   }
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
   const kind = input.always && !doorOf(current) ? alwaysKindOf(current) : null;

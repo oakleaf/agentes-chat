@@ -41,6 +41,32 @@ function returned(state: string): Promise<string> {
   });
 }
 
+/**
+ * Asks for one tap of its own to open the window: an iPhone's browser opens one only in the tap itself, never after a
+ * request or a button held down (measured in Safari on iOS 27, 2026-12-27).
+ */
+function byTap(open: () => Window | null): Promise<boolean> {
+  const box = document.createElement("dialog");
+  box.style.cssText = "border: 0; border-radius: 16px; padding: 24px";
+  const button = document.createElement("button");
+  button.className = "ac-btn ac-btn--primary";
+  button.textContent = "Sign in to approve";
+  box.append(button);
+  document.body.append(box);
+  return new Promise((resolve) => {
+    let opened = false;
+    button.onclick = () => {
+      opened = open() !== null;
+      box.close();
+    };
+    box.onclose = () => {
+      box.remove();
+      resolve(opened);
+    };
+    box.showModal();
+  });
+}
+
 /** The person's token for that door: kept in this page's memory until it runs out, asked for in a window of its own. */
 export async function doorSignIn(d: ApprovalDoor): Promise<string> {
   const standing = held.get(d.door);
@@ -58,8 +84,8 @@ export async function doorSignIn(d: ApprovalDoor): Promise<string> {
     code_challenge_method: "S256",
   });
   const answered = returned(state);
-  if (!window.open(`${d.signIn}/oauth2/authorize?${query}`, "_blank", "popup,width=480,height=680"))
-    throw new Error("Allow the sign-in window to approve this");
+  const open = () => window.open(`${d.signIn}/oauth2/authorize?${query}`, "_blank", "popup,width=480,height=680");
+  if (!open() && !(await byTap(open))) throw new Error("Allow the sign-in window to approve this");
   const code = await answered;
   const answer = await fetch(`${d.signIn}/oauth2/token`, {
     method: "POST",

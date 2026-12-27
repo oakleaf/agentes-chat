@@ -409,6 +409,8 @@ test("a provider refused this server's own OAuth app: what's wrong and who fixes
  * hit goes in `KNOWN` instead.
  */
 const PLAIN_LINE = new Set([
+  // A request its company's door holds, approved from an app that gives no yes there: this app always does.
+  "door.elsewhere",
   // Another system's request (ADR 0273): its card offers only its two buttons, which are never refused with this.
   "approval.outside",
   // A proxy card saved twice (ADR 0262): once saved, the card shows it and has no Save left.

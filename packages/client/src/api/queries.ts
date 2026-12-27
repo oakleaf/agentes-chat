@@ -3389,8 +3389,9 @@ export function useDecideApproval(orgId: string) {
     mutationKey: decidingKey(orgId),
     mutationFn: async ({ id, decision, reason, always }: ApprovalDecision) => {
       if (decision !== "approve") return api.approvals.refuse(orgId, id, reason, via);
-      const yes = await doorYes(await api.approvals.get(orgId, id), signIn);
-      const approved = await api.approvals.approve(orgId, id, reason, always, via);
+      const asked = await api.approvals.get(orgId, id);
+      const yes = await doorYes(asked, signIn);
+      const approved = await api.approvals.approve(orgId, id, reason, always, via, !!asked.door);
       await yes(approved.decidedAt);
       return approved;
     },

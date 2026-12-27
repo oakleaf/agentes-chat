@@ -232,6 +232,10 @@ const Approve = Decision.extend({
     description:
       "Also approve this kind for good (only where `approveAlways` is set, else 409 `approval.always_unavailable`).",
   }),
+  door: z.boolean().optional().openapi({
+    description:
+      "The caller gives the person's yes at `door` too; without it one with a `door` is 409 `door.elsewhere`.",
+  }),
 });
 
 /**
@@ -350,7 +354,7 @@ export function approvalRoutes(deps: AppDeps) {
       }),
       async (c) => {
         const { orgId, approvalId } = c.req.valid("param");
-        const input: { reason?: string; always?: boolean; via?: string } = c.req.valid("json");
+        const input: { reason?: string; always?: boolean; via?: string; door?: boolean } = c.req.valid("json");
         const view = await decideApproval(
           {
             db,
@@ -369,7 +373,13 @@ export function approvalRoutes(deps: AppDeps) {
           c.get("user").id,
           orgId,
           approvalId,
-          { decision, reason: input.reason, always: decision === "approve" && input.always === true, via: input.via },
+          {
+            decision,
+            reason: input.reason,
+            always: decision === "approve" && input.always === true,
+            via: input.via,
+            door: input.door,
+          },
         );
         deps.wakeWorkers?.();
         return c.json(view, 200);
