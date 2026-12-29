@@ -18053,6 +18053,7 @@
       "roleArn": "请检查角色的 ARN：须为 IAM 角色的 ARN，例如 arn:aws:iam::123456789012:role/name。",
       "roleAudience": "请输入令牌所面向的唯一受众，例如服务器给你的名称。",
       "awsRoleOff": "这里的代理还不能通过 AWS 角色登录。管理员可用 `AWS_ROLE_STS_REGION` 开启。",
+      "roleOtherAgent": "此 AWS 角色属于另一个智能体。请为这个智能体提供自己的角色，或先将该角色与另一个智能体断开连接。",
       "roleRefused": "AWS 拒绝了代理的角色。请检查该角色是否信任这些代理运行所用的 AWS 身份。",
       "roleUnavailable": "AWS 暂时无法为该智能体的角色签发令牌。请一分钟后重试。",
       "roleAgain": "请重新输入代理的角色和受众：已保存的已无法读取。",

@@ -19565,6 +19565,8 @@ export const ptBR = {
       roleAudience: "Digite o único público a que o token se destina, como o nome que o servidor lhe deu.",
       awsRoleOff:
         "Os agentes ainda não podem entrar por uma função da AWS aqui. Um administrador liga isso com `AWS_ROLE_STS_REGION`.",
+      roleOtherAgent:
+        "Esta função da AWS é de outro agente. Dê a este agente uma função só dele ou desconecte-a do outro agente antes.",
       roleRefused:
         "A AWS recusou a função do agente. Confira se a função confia na identidade da AWS com que estes agentes rodam.",
       roleUnavailable: "A AWS não conseguiu dar um token para a função do agente agora. Tente de novo em um minuto.",

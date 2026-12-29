@@ -19302,6 +19302,7 @@
       "roleArn": "Vérifie l’ARN du rôle : celui d’un rôle IAM, comme arn:aws:iam::123456789012:role/nom.",
       "roleAudience": "Saisis l’unique audience à laquelle le jeton est destiné, comme le nom que le serveur t’a donné.",
       "awsRoleOff": "Les agents ne peuvent pas encore se connecter ici avec un rôle AWS. Un administrateur l'active avec `AWS_ROLE_STS_REGION`.",
+      "roleOtherAgent": "Ce rôle AWS est celui d'un autre agent. Donnez à cet agent son propre rôle, ou déconnectez d'abord ce rôle de l'autre agent.",
       "roleRefused": "AWS a refusé le rôle de l'agent. Vérifiez que le rôle fait confiance à l'identité AWS sous laquelle ces agents s'exécutent.",
       "roleUnavailable": "AWS n’a pas pu fournir de jeton pour le rôle de l’agent pour l’instant. Réessaie dans une minute.",
       "roleAgain": "Saisissez à nouveau le rôle et l'audience de l'agent : ceux enregistrés ne sont plus lisibles.",

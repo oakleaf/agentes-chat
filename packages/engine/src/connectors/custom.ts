@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import type { BlobStore, PubSub } from "@agenteschat/adapters";
 import { AwsRoleRefused, AwsRoleUnavailable } from "@agenteschat/adapters/aws-role";
-import { and, asc, type Database, type Executor, eq, inArray, isNull, like, schema, sql } from "@agenteschat/db";
+import { and, asc, type Database, type Executor, eq, inArray, isNull, like, ne, schema, sql } from "@agenteschat/db";
 import { getAgent, requireAgentManager } from "../agents";
 import { cancelApprovalsOn, publishApproval, releaseUnasked } from "../approvals";
 import { recordAudit } from "../audit";
 import { caches } from "../cache";
 import { readDeclaration, SESSIONS_META_KEY } from "../coding/declared";
 import { type ConnectorEventId, connectorEventsOf } from "../connector-triggers";
-import { randomToken, sealSecret, sha256 } from "../crypto";
+import { randomToken, SealedValueError, sealSecret, sha256 } from "../crypto";
 import { ConflictError, isUniqueViolation, NotFoundError, ValidationError } from "../errors";
 import { publishPersonEvent } from "../events";
 import { cutText, pgSafeText, valueAtPath } from "../format";
@@ -724,6 +724,7 @@ export async function storeCustomConnection(
     // ADR 0271 §5).
     const into = target.id;
     const { row, canceled } = await deps.db.transaction(async (tx) => {
+      await claimRole(deps, tx, input.orgId, agentId, input.secret);
       const [updated] = await tx
         .update(connectorConnections)
         .set({
@@ -773,6 +774,7 @@ export async function storeCustomConnection(
         // Two connects of one server at once: read under the lock, so only one of them is its first account, and
         // one that reached the same account as the other is that connection, not a second one.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`connector-accounts:${input.orgId}:${key}`}))`);
+        await claimRole(deps, tx, input.orgId, agentId, input.secret);
         const live = await liveAccounts(tx, input.orgId, key, owner);
         const mine = live.filter((c) => c.agentId === agentId);
         const twin = account
@@ -850,6 +852,51 @@ export async function storeCustomConnection(
       throw error;
     }
   }
+}
+
+/**
+ * An AWS role belongs to one agent in a workspace (ADR 0271): a 409 while another agent's live connection signs in by
+ * it. The words name no agent. A sealed role this server can never open signs nobody in, so it holds none; one that
+ * can't be read just now fails the connect, since whose role it is isn't known.
+ */
+async function requireFreeRole(deps: CustomDeps, db: Executor, orgId: string, agentId: string, roleArn: string) {
+  const others = await db
+    .select()
+    .from(connectorConnections)
+    .where(
+      and(
+        eq(connectorConnections.orgId, orgId),
+        eq(connectorConnections.authType, AWS_ROLE),
+        ne(connectorConnections.agentId, agentId),
+        isNull(connectorConnections.revokedAt),
+      ),
+    );
+  for (const c of others) {
+    const secret = await openConnectionSecret(deps.keyWrappers, c).catch((error) => {
+      if (error instanceof SealedValueError) return null;
+      const why = error instanceof Error ? error.message : String(error);
+      throw new Error(`Can't read which AWS role connection ${c.id} holds: ${why}`, { cause: error });
+    });
+    if (secret?.awsRole?.roleArn !== roleArn) continue;
+    throw new ConflictError(
+      "This AWS role is another agent's: give this agent its own, or disconnect it from the other agent first",
+      "connector.role_other_agent",
+    );
+  }
+}
+
+/** `requireFreeRole` as the connection is stored, one connect of a role at a time, so two at once can't both take it. */
+async function claimRole(
+  deps: CustomDeps,
+  tx: Executor,
+  orgId: string,
+  agentId: string | null,
+  secret: ConnectionSecret | null,
+) {
+  if (!agentId || !secret?.awsRole) return;
+  const { roleArn } = secret.awsRole;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`connector-role:${orgId}:${roleArn}`}))`);
+  await requireFreeRole(deps, tx, orgId, agentId, roleArn);
 }
 
 /** One owner's live accounts of one server (`serverKey`) in a workspace, oldest first: the team's, or a person's. */
@@ -1319,6 +1366,8 @@ async function connectAsRole(
 ): Promise<CustomConnectStart> {
   const agent = await ownAgent(deps.db, actorId, orgId, input.role.agentId);
   const role = { roleArn: input.role.roleArn, audience: input.role.audience };
+  // Before AWS is asked: the role's token would go to the address given here.
+  await requireFreeRole(deps, deps.db, orgId, agent.id, role.roleArn);
   const token = await awsRoleToken(deps, role, orgId, new Date(), true).catch((error) => {
     if (error instanceof AwsRoleRefused) {
       throw new ValidationError("AWS refused this server the agent's role", "connector.role_refused");

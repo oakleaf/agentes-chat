@@ -18041,6 +18041,7 @@
       "roleArn": "Periksa ARN peran: ARN peran IAM, seperti arn:aws:iam::123456789012:role/nama.",
       "roleAudience": "Ketik satu audiens tujuan token, seperti nama yang diberikan server kepadamu.",
       "awsRoleOff": "Agen belum bisa masuk dengan peran AWS di sini. Administrator menyalakannya dengan `AWS_ROLE_STS_REGION`.",
+      "roleOtherAgent": "Peran AWS ini milik agen lain. Beri agen ini perannya sendiri, atau putuskan dulu peran itu dari agen lain tersebut.",
       "roleRefused": "AWS menolak peran agen. Pastikan peran itu memercayai identitas AWS yang dipakai agen-agen ini.",
       "roleUnavailable": "AWS belum bisa memberi token untuk peran agen saat ini. Coba lagi dalam satu menit.",
       "roleAgain": "Ketik lagi peran dan audiens agen: yang tersimpan tidak bisa dibaca lagi.",

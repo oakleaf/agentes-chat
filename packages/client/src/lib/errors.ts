@@ -456,6 +456,7 @@ const KNOWN = {
   "connector.role_arn": "errors.connector.roleArn",
   "connector.role_audience": "errors.connector.roleAudience",
   "connector.aws_role_off": "errors.connector.awsRoleOff",
+  "connector.role_other_agent": "errors.connector.roleOtherAgent",
   "connector.role_refused": "errors.connector.roleRefused",
   "connector.role_unavailable": "errors.connector.roleUnavailable",
   "connector.address_changed": "errors.connector.addressChanged",

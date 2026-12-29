@@ -1695,6 +1695,50 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
     const rowOf = async (id: string) =>
       (await f.db.select().from(schema.connectorConnections).where(eq(schema.connectorConnections.id, id)))[0];
 
+    test("an AWS role belongs to one agent in a workspace: refused for another, also as it is stored, until it is free", async () => {
+      f = await setup();
+      const gw = gatewayAuth();
+      const sts = roles(gw);
+      const deps = roleDeps(f, gw, sts);
+      const legal = await legalAgent(f);
+      const taken = { code: "connector.role_other_agent" };
+      const held = await connectRole(deps, f.agent.id, CFO_ROLE);
+      const asked = sts.seen.asked.length;
+      const refused = await connectRole(deps, legal.id, CFO_ROLE).catch((error) => error);
+      expect(refused).toMatchObject(taken);
+      expect(refused.message).not.toContain(f.agent.name);
+      expect(sts.seen.asked).toHaveLength(asked);
+      // Its own agent connects it again; the other one's connection doesn't take it in place of its own role.
+      await connectRole(deps, f.agent.id, CFO_ROLE, { connectionId: held.id });
+      const law = await connectRole(deps, legal.id, LEGAL_ROLE);
+      await expect(connectRole(deps, legal.id, CFO_ROLE, { connectionId: law.id })).rejects.toMatchObject(taken);
+      // A key that can't be read just now leaves the holder unknown: nothing is connected.
+      const keyDown = { ...f.keyWrapper, id: f.keyWrapper.id, unwrap: () => Promise.reject(new Error("key service")) };
+      await expect(connectRole({ ...deps, keyWrappers: [keyDown] }, legal.id, CFO_ROLE)).rejects.toThrow(
+        `${held.id} holds: key service`,
+      );
+      // Taken by one agent while the other waits on AWS: refused as it is stored, new or in place of its own role.
+      const free = async (id: string) => revokeConnection(f.db, f.owner.id, f.org.id, id);
+      const whileWaiting = (take: () => Promise<unknown>): CustomDeps => ({
+        ...deps,
+        awsRole: {
+          token: async (request) => {
+            await take();
+            return sts.awsRole.token(request);
+          },
+        },
+      });
+      await free(held.id);
+      let again = held;
+      const cfoTakes = whileWaiting(async () => {
+        again = await connectRole(deps, f.agent.id, CFO_ROLE);
+      });
+      await expect(connectRole(cfoTakes, legal.id, CFO_ROLE, { connectionId: law.id })).rejects.toMatchObject(taken);
+      await free(again.id);
+      const legalTakes = whileWaiting(() => connectRole(deps, legal.id, CFO_ROLE, { connectionId: law.id }));
+      await expect(connectRole(legalTakes, f.agent.id, CFO_ROLE)).rejects.toMatchObject(taken);
+    });
+
     test("only who manages the agent gives it its own role connection; the server must take the role's token", async () => {
       f = await setup();
       const gw = gatewayAuth();
@@ -1778,8 +1822,9 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
 
       // AWS refusing this server the role is said as such, and nothing is kept.
       const asked = sts.seen.asked.length;
-      sts.seen.denied.add(LEGAL_ROLE);
-      await expect(connectRole(deps, f.agent.id, LEGAL_ROLE)).rejects.toMatchObject({ code: "connector.role_refused" });
+      const untrusting = `${LEGAL_ROLE}-untrusting`;
+      sts.seen.denied.add(untrusting);
+      await expect(connectRole(deps, f.agent.id, untrusting)).rejects.toMatchObject({ code: "connector.role_refused" });
       sts.seen.down = true;
       await expect(connectRole(deps, f.agent.id, CFO_ROLE)).rejects.toMatchObject({
         code: "connector.role_unavailable",

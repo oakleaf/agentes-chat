@@ -19325,6 +19325,7 @@
       "roleArn": "Controlla l’ARN del ruolo: quello di un ruolo IAM, come arn:aws:iam::123456789012:role/nome.",
       "roleAudience": "Scrivi l’unico pubblico a cui è destinato il token, come il nome che ti ha dato il server.",
       "awsRoleOff": "Qui gli agenti non possono ancora accedere con un ruolo AWS. Un amministratore lo attiva con `AWS_ROLE_STS_REGION`.",
+      "roleOtherAgent": "Questo ruolo AWS è di un altro agente. Dai a questo agente un ruolo tutto suo, oppure scollega prima quel ruolo dall'altro agente.",
       "roleRefused": "AWS ha rifiutato il ruolo dell'agente. Controlla che il ruolo si fidi dell'identità AWS con cui girano questi agenti.",
       "roleUnavailable": "AWS non è riuscito a dare un token per il ruolo dell’agente in questo momento. Riprova tra un minuto.",
       "roleAgain": "Scrivi di nuovo il ruolo e il pubblico dell'agente: quelli salvati non si possono più leggere.",

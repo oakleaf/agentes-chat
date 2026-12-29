@@ -18676,6 +18676,7 @@
       "roleArn": "Prüfe den ARN der Rolle: den einer IAM-Rolle, etwa arn:aws:iam::123456789012:role/name.",
       "roleAudience": "Gib die eine Zielgruppe ein, für die das Token ist, etwa den Namen, den dir der Server gegeben hat.",
       "awsRoleOff": "Agenten können sich hier noch nicht über eine AWS-Rolle anmelden. Ein Administrator schaltet das mit `AWS_ROLE_STS_REGION` ein.",
+      "roleOtherAgent": "Diese AWS-Rolle gehört einem anderen Agenten. Gib diesem Agenten eine eigene Rolle oder trenne sie zuerst vom anderen Agenten.",
       "roleRefused": "AWS hat die Rolle des Agenten abgelehnt. Prüf, ob die Rolle der AWS-Identität vertraut, unter der diese Agenten laufen.",
       "roleUnavailable": "AWS konnte gerade kein Token für die Rolle des Agenten ausstellen. Versuch es in einer Minute noch einmal.",
       "roleAgain": "Gib die Rolle und die Zielgruppe des Agenten erneut ein: Die gespeicherten lassen sich nicht mehr lesen.",
