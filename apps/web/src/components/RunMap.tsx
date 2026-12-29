@@ -1,6 +1,6 @@
 import type { BrainPageRead, RunStep } from "@agenteschat/client";
 import { useApi } from "@agenteschat/client";
-import { appearanceStyle, Button } from "@agenteschat/ui";
+import { appearanceStyle, Button, CloseButton } from "@agenteschat/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -199,7 +199,7 @@ export function RunMap({ runId, onClose }: { runId: string; onClose: () => void 
     >
       <header className="run-map__head">
         <strong>{t("runMap.title")}</strong>
-        <Button variant="ghost" size="sm" iconOnly icon="close" aria-label={t("runMap.close")} onClick={onClose} />
+        <CloseButton label={t("runMap.close")} onClick={onClose} />
       </header>
       {run.isError && !run.data ? (
         <p className="run-map__note">{t("common.gone")}</p>
