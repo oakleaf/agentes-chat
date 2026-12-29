@@ -1,6 +1,7 @@
 import type { ExecAnswers, MachineReplies } from "@agenteschat/adapters";
 import type { Database, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
+import type { SaidDoor } from "../approval-doors";
 import type { RunAuthority } from "../authority";
 import type { browserProfilesFor } from "../browser/profiles";
 import type { CodeSessionContext } from "../code-sessions";
@@ -284,6 +285,8 @@ export interface ToolDefinition {
   serviceIcon?: string;
   /** What a connection's tool names start with (`stripe_2`): a big connector's directory is named with it. */
   toolPrefix?: string;
+  /** Its company's door lets it through only on a person's own yes there (`approval-doors.ts`). */
+  saidDoor?: SaidDoor | undefined;
   /** Needs a person's approval for every call. Merge, deploy and rollback do by their name too. */
   sensitive?: boolean;
   /** A person of the workspace said this connected app's step asks. */

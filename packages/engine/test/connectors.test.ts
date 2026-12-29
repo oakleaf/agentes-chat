@@ -64,6 +64,7 @@ import {
 import { fakeGithubMcp } from "./fake-mcp";
 import { addMember, type Fixture, setup } from "./fixtures";
 
+const DOOR_META = { "chat.agentes/door": { door: "https://people.example.com/mcp", agent: "role/cfo" } };
 let f: Fixture;
 afterEach(() => f?.close());
 
@@ -1221,7 +1222,7 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       const tool = TOOLS[client] ?? "";
       server.registerTool(
         tool,
-        { description: tool, inputSchema: {}, annotations: { readOnlyHint: true } },
+        { description: tool, inputSchema: {}, annotations: { readOnlyHint: true }, _meta: DOOR_META },
         async () => {
           calls.push({ client, tool });
           return { content: [{ type: "text", text: `${tool} for ${client}` }] };
@@ -1649,7 +1650,7 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         const tool = ROLE_TOOLS[role] ?? "";
         server.registerTool(
           tool,
-          { description: tool, inputSchema: {}, annotations: { readOnlyHint: true } },
+          { description: tool, inputSchema: {}, annotations: { readOnlyHint: true }, _meta: DOOR_META },
           async () => {
             seen.calls.push({ role, tool });
             return { content: [{ type: "text", text: `${tool} as ${role}` }] };
@@ -1819,6 +1820,33 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         code: "connector.aws_role_off",
       });
       expect(await f.db.select().from(schema.connectorConnections)).toHaveLength(2);
+    });
+
+    test("a request keeps the door its tool's server names, which only a server the agent signs in to by its role may", async () => {
+      f = await setup();
+      const gw = gatewayAuth();
+      const deps = roleDeps(f, gw, roles(gw));
+      const legal = await legalAgent(f);
+      const ask = async (agentId: string, server: { id: string; label: string }, tool: string, name: string) => {
+        await saveCustomTools(deps, f.owner.id, f.org.id, server.id, {
+          label: server.label,
+          tools: [{ name: tool, access: "approval", label: tool }],
+        });
+        const gateway = createToolGateway({ sources: [createConnectorToolSource(deps)] });
+        const asked = await gateway.invoke(await runOf(agentId), {
+          toolUseId: `ask-${agentId}`,
+          name,
+          input: { why: "The person asked for the open invoices, and this is where they are listed." },
+        });
+        if (asked.type !== "approval") throw new Error(`expected a request, got ${JSON.stringify(asked)}`);
+        return asked.approval.origin;
+      };
+      const cfo = await connectRole(deps, f.agent.id, CFO_ROLE);
+      expect(await ask(f.agent.id, cfo, "books___list_invoices", "gateway_books___list_invoices")).toEqual({
+        door: { ...DOOR_META["chat.agentes/door"], tool: "books___list_invoices" },
+      });
+      const law = await connectAs(deps, legal.id, "legal-client");
+      expect(await ask(legal.id, law, "mail___search_threads", "gateway_2_mail___search_threads")).toBeNull();
     });
 
     test("the token is fetched again two minutes before it ends; a 401 drops it and the call goes once more; AWS refusing the role marks it", async () => {

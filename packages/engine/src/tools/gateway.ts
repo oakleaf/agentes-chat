@@ -470,6 +470,10 @@ const plainAction = (name: string) =>
   !neverInRoutine(name) &&
   !nameWords(name).some((w) => RUNS_ITS_INPUT.has(w) || REACHES_FAR.has(w));
 
+/** Where a request comes from, with the door that holds its tool kept beside it (`doorOf`). */
+const withDoor = ({ saidDoor }: ToolDefinition, origin: Record<string, unknown> | null) =>
+  saidDoor ? { ...origin, door: saidDoor } : origin;
+
 type AskedCall = Pick<
   Approval,
   "tool" | "scope" | "connectionId" | "highRisk" | "approvers" | "approveAlways" | "origin"
@@ -491,7 +495,7 @@ export function readsSqlOnly(a: Pick<Approval, "approveAlways">): boolean {
  * enough: the connection has its say after this (`routineIds` in `approvals.ts`).
  */
 export function routineCall(a: AskedCall): boolean {
-  if (!a.connectionId || a.approvers || a.scope.startsWith("mail:")) return false;
+  if (!a.connectionId || a.approvers || a.origin?.door || a.scope.startsWith("mail:")) return false;
   if (readsSqlOnly(a)) return true;
   // At the level that asks for some things (the only one that offers a kind to keep), a person's run asks a
   // connected app's call only when the tool is marked to ask.
@@ -1434,6 +1438,7 @@ export function createToolGateway(deps: {
         title: cutMarked(described.title, 300),
         detail: cutMarked(await cardDetailOf(tool, input, ctx, described.detail), APPROVAL_DETAIL_CHARS),
         why: request.why,
+        origin: withDoor(tool, null),
         ownerUserId: owner.ownerUserId,
         ownerRoleId: owner.ownerRoleId,
         requestedByUserId: authority.personId,
@@ -2884,11 +2889,14 @@ export function createToolGateway(deps: {
               detail: isOwnMail(tool) || tool.wholeDetail ? detail : cutMarked(onCard(detail), APPROVAL_DETAIL_CHARS),
               why: said,
               // `stranger`, `inside`: a no to it teaches nothing, and a yes needs the whole of it shown (`readFirst`).
-              origin: stranger
-                ? { kind: "unattended", stranger: true, ...(inside ? { inside: true } : {}) }
-                : authority
-                  ? approvalOrigin(authority)
-                  : null,
+              origin: withDoor(
+                tool,
+                stranger
+                  ? { kind: "unattended", stranger: true, ...(inside ? { inside: true } : {}) }
+                  : authority
+                    ? approvalOrigin(authority)
+                    : null,
+              ),
               ownerUserId: owner.ownerUserId,
               ownerRoleId: owner.ownerRoleId,
               expiresAt: new Date(

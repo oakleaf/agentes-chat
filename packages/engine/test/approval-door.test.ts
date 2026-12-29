@@ -1,29 +1,23 @@
 import { expect, test } from "bun:test";
 import { doorOf, heldMail } from "../src";
+import { DOOR_META_KEY, saidDoor } from "../src/approval-doors";
 
-const at = (name: string) => ({ door: `https://${name}/mcp`, signIn: "https://sign-in.example", client: "client" });
-const doors: NonNullable<Parameters<typeof doorOf>[1]> = [
-  { ...at("one.example"), tools: ["mail___send"], agents: { ada: "role/ada" } },
-  { ...at("two.example"), tools: ["mail___send"], agents: { bo: "role/bo" } },
-];
+const signIn = { signIn: "https://sign-in.example", client: "client" };
+const said = { door: "https://one.example/mcp", agent: "role/ada" };
 
-// an agent's name for a server's tool starts with its connection's (`exposedToolName`), and is cut at 64 characters
-test("a held tool has its own agent's company's door, by the door's own name for it; another tool, or an agent no company names, has none", () => {
-  const send = { tool: "mail___send" };
-  expect(doorOf({ tool: "our_door_mail___send", agentId: "ada" }, doors)).toEqual({
-    ...at("one.example"),
-    ...send,
-    agent: "role/ada",
+test("a request's door is what the door said when the agent asked, and its sign-in this server's own setting alone", () => {
+  const door = saidDoor("mail___send", {
+    [DOOR_META_KEY]: { ...said, signIn: "https://elsewhere.example", client: "x" },
   });
-  expect(doorOf({ tool: "our_door_mail___send", agentId: "bo" }, doors)).toEqual({
-    ...at("two.example"),
-    ...send,
-    agent: "role/bo",
-  });
-  expect(doorOf({ tool: `${"a".repeat(56)}_mail___`, agentId: "ada" }, doors)?.tool).toBe("mail___send");
-  expect(doorOf({ tool: "our_door_mail___send_later", agentId: "ada" }, doors)).toBeNull();
-  expect(doorOf({ tool: "our_door_mail___read", agentId: "ada" }, doors)).toBeNull();
-  expect(doorOf({ tool: "our_door_mail___send", agentId: "cy" }, doors)).toBeNull();
+  expect(door).toEqual({ ...said, tool: "mail___send" });
+  expect(doorOf({ origin: { door } }, signIn)).toEqual({ ...said, tool: "mail___send", ...signIn });
+  expect(doorOf({ origin: { door } }, null)).toBeNull();
+  expect(doorOf({ origin: { kind: "unattended" } }, signIn)).toBeNull();
+  expect(doorOf({ origin: null }, signIn)).toBeNull();
+  for (const meta of [undefined, {}, { [DOOR_META_KEY]: "https://one.example/mcp" }])
+    expect(saidDoor("mail___send", meta)).toBeUndefined();
+  expect(saidDoor("mail___send", { [DOOR_META_KEY]: { ...said, door: "http://one.example/mcp" } })).toBeUndefined();
+  expect(saidDoor("mail___send", { [DOOR_META_KEY]: { door: said.door } })).toBeUndefined();
 });
 
 test("a held mail leaves no value out: what the mail has no place for comes by its name", () => {

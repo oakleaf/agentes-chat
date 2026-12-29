@@ -756,7 +756,7 @@ export const approvals = pgTable(
      * routineName?, mail?, stranger?, inside? }`. The card and the notification say so, but where an email started the
      * run (`mail` a member's, `stranger` a stranger's, whose refusal teaches nothing): they show the email. Null when a
      * person was behind the run. `inside`: it may hold something from inside the workspace, so approving it takes having
-     * read it whole.
+     * read it whole. `door`: its company's door holds the tool, whoever was behind the run (`approval-doors.ts`).
      */
     origin: jsonb().$type<Record<string, unknown>>(),
     status: approvalStatusEnum().notNull().default("pending"),

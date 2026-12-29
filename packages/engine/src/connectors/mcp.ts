@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { jsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/types.js";
-import { doorOf } from "../approval-doors";
+import { saidDoor } from "../approval-doors";
 import {
   ARTIFACT_LIMITS,
   type ArtifactActor,
@@ -55,6 +55,7 @@ import { CONNECTOR_CATALOG, type ConnectorTool, connectorScope, exposedToolName,
 import { SCHEDULED_POSTS, sqlArgOf } from "./classify";
 import { composioFailure, composioFileArgs, composioServiceOf, postMediaArgs, withPostMediaArgs } from "./composio";
 import {
+  AWS_ROLE,
   activeConnections,
   type ConnectorConnection,
   type ConnectorDeps,
@@ -1170,6 +1171,8 @@ export function createConnectorToolSource(
         service: preset,
         serviceIcon: connection.icon ?? undefined,
         toolPrefix: prefix,
+        // Only of a server the agent signs in to by its AWS role, as companies' doors are: any other could name a door.
+        saidDoor: connection.authType === AWS_ROLE ? saidDoor(tool.name, tool.meta) : undefined,
         // A step that holds a post makes the workspace's files public, so with one it asks whatever its level.
         sensitive: sensitive || media !== null,
         ...(setToAsk ? { setToAsk } : {}),
@@ -1287,7 +1290,7 @@ export function createConnectorToolSource(
             if (typeof prepared === "string") return refused(prepared);
             args = prepared;
           } else if (takesFiles) {
-            const waits = ctx.approved || doorOf({ tool: built.name, agentId: ctx.agentId });
+            const waits = ctx.approved || built.saidDoor;
             const filled =
               waits && namesFile(tool.inputSchema, input)
                 ? NO_FILE_WHEN_ASKED
