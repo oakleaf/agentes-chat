@@ -451,6 +451,8 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
+  // Read with the person's own sign-in, on the map they look at: never an agent's or an AI app's to ask for.
+  "POST /brain-pages/read": "a brain page the person opens on a run's map",
   // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with upload_file.
   "POST /uploads": "bytes from a device, in parts",
   "POST /uploads/:uploadId/links": "bytes from a device, in parts",

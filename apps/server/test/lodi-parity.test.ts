@@ -40,6 +40,8 @@ const OWN_SUMMARY = "a summary the app shows one person alone: asked in the chat
 const OWN_WORDS = "the person's own words in the chat: Lodi speaks as itself, never as the person";
 
 const LODI_APP_ONLY: Record<string, string> = {
+  // Read with the person's own sign-in, on the map they look at: never an agent's or an AI app's to ask for.
+  "POST /brain-pages/read": "a brain page the person opens on a run's map",
   // A large file in parts (ADR 0328): bytes on their way from a device, never an agent's.
   "POST /uploads": "bytes from a device, in parts",
   "POST /uploads/:uploadId/links": "bytes from a device, in parts",

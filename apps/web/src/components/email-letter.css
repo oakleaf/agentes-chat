@@ -101,7 +101,7 @@
 }
 /* Values by the call's own names: long ids, never cut. */
 .email-letter__others {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: 12.5px;
   line-height: 18px;
   color: var(--ink2);
@@ -113,5 +113,5 @@
 }
 .email-letter > .email-letter__others {
   margin: 0;
-  padding: 11px 14px;
+  padding: var(--space-3) var(--space-4);
 }

@@ -4,7 +4,7 @@
   bottom: var(--space-4);
   z-index: 40;
   width: min(480px, calc(100vw - var(--space-8)));
-  max-height: calc(100vh - var(--space-8));
+  max-height: calc(100vh - var(--window-top) - var(--space-8));
   overflow: auto;
   padding: var(--space-2) var(--space-3) var(--space-3);
   border: 1px solid var(--line2);
