@@ -10,11 +10,29 @@ const b64 = (bytes: ArrayBuffer) =>
 const RETURN = "/door-return";
 const channel = () => new BroadcastChannel("door-return");
 
+/**
+ * An iPhone's Safari leaves the window open: it then says where to go, in the start page's own box (index.html), whose
+ * fade-in keeps it unseen in a window that does close.
+ */
+function stillOpen() {
+  const boot = document.querySelector("#root > .boot");
+  if (!boot || !new URLSearchParams(location.search).get("code")) return;
+  const box = document.createElement("div");
+  box.className = "boot__box";
+  box.setAttribute("role", "status");
+  const line = document.createElement("p");
+  line.textContent = "Signed in. Go back to the Agentes tab.";
+  box.append(line);
+  boot.removeAttribute("aria-hidden");
+  boot.replaceChildren(box);
+}
+
 /** The sign-in's own window, back at this app: hands its answer to the page that asked, and goes. */
 export function doorReturn(): boolean {
   if (location.pathname !== RETURN) return false;
   channel().postMessage(location.search);
   window.close();
+  stillOpen();
   return true;
 }
 
