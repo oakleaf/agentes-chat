@@ -11,7 +11,7 @@ test("a request's door is what the door said when the agent asked, and its sign-
   });
   expect(door).toEqual({ ...said, tool: "mail___send" });
   expect(doorOf({ origin: { door } }, signIn)).toEqual({ ...said, tool: "mail___send", ...signIn });
-  expect(doorOf({ origin: { door } }, null)).toBeNull();
+  expect(doorOf({ origin: { door } }, null)).toMatchObject(said);
   expect(doorOf({ origin: { kind: "unattended" } }, signIn)).toBeNull();
   expect(doorOf({ origin: null }, signIn)).toBeNull();
   for (const meta of [undefined, {}, { [DOOR_META_KEY]: "https://one.example/mcp" }])

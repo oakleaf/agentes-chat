@@ -1994,7 +1994,8 @@ export async function releaseUnasked(
             : and(
                 eq(approvals.connectionId, which.connectionId),
                 inArray(approvals.tool, tools),
-                isNull(approvals.origin),
+                // a person behind it: nothing there, but the door that holds the tool (`doorOf`)
+                sql`coalesce(${approvals.origin}, '{}'::jsonb) - 'door' = '{}'::jsonb`,
                 eq(agents.approvalsLevel, "risky"),
               ),
         ),

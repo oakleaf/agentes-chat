@@ -1827,24 +1827,39 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       const gw = gatewayAuth();
       const deps = roleDeps(f, gw, roles(gw));
       const legal = await legalAgent(f);
-      const ask = async (agentId: string, server: { id: string; label: string }, tool: string, name: string) => {
-        await saveCustomTools(deps, f.owner.id, f.org.id, server.id, {
-          label: server.label,
-          tools: [{ name: tool, access: "approval", label: tool }],
-        });
-        const gateway = createToolGateway({ sources: [createConnectorToolSource(deps)] });
+      const ask = async (
+        agentId: string,
+        server: { id: string; label: string },
+        tool: string,
+        name: string,
+        from = deps,
+      ) => {
+        if (from === deps)
+          await saveCustomTools(deps, f.owner.id, f.org.id, server.id, {
+            label: server.label,
+            tools: [{ name: tool, access: "approval", label: tool }],
+          });
+        const gateway = createToolGateway({ sources: [createConnectorToolSource(from)] });
         const asked = await gateway.invoke(await runOf(agentId), {
-          toolUseId: `ask-${agentId}`,
+          toolUseId: `ask-${crypto.randomUUID()}`,
           name,
           input: { why: "The person asked for the open invoices, and this is where they are listed." },
         });
         if (asked.type !== "approval") throw new Error(`expected a request, got ${JSON.stringify(asked)}`);
+        await f.db.delete(schema.approvals);
         return asked.approval.origin;
       };
       const cfo = await connectRole(deps, f.agent.id, CFO_ROLE);
-      expect(await ask(f.agent.id, cfo, "books___list_invoices", "gateway_books___list_invoices")).toEqual({
-        door: { ...DOOR_META["chat.agentes/door"], tool: "books___list_invoices" },
-      });
+      const said = { door: { ...DOOR_META["chat.agentes/door"], tool: "books___list_invoices" } };
+      expect(await ask(f.agent.id, cfo, "books___list_invoices", "gateway_books___list_invoices")).toEqual(said);
+      // Restarted, with a server slower than the wait before pinned tools, which don't keep the door.
+      const connect: McpConnect = async (connection, headers) => {
+        await Bun.sleep(700);
+        return (deps.connect as McpConnect)(connection, headers);
+      };
+      expect(
+        await ask(f.agent.id, cfo, "books___list_invoices", "gateway_books___list_invoices", { ...deps, connect }),
+      ).toEqual(said);
       const law = await connectAs(deps, legal.id, "legal-client");
       expect(await ask(legal.id, law, "mail___search_threads", "gateway_2_mail___search_threads")).toBeNull();
     });

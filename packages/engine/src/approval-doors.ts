@@ -32,8 +32,11 @@ export function saidDoor(tool: string, meta: Record<string, unknown> | undefined
   return { door, agent, tool };
 }
 
-/** A request's door, as it was when the agent asked (`approvals.origin`). */
+/**
+ * A request's door, as it was when the agent asked (`approvals.origin`). Held there without `APPROVAL_SIGN_IN` too: it
+ * then can't be approved here at all, instead of here alone and refused there.
+ */
 export function doorOf(row: Pick<Approval, "origin">, signIn = SIGN_IN): ApprovalDoor | null {
   const said = row.origin?.door as SaidDoor | undefined;
-  return said && signIn ? { ...said, ...signIn } : null;
+  return said ? { ...said, ...(signIn ?? { signIn: "", client: "" }) } : null;
 }

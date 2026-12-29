@@ -156,7 +156,11 @@ test("the workspace set to never ask: the agents that follow it let their waitin
 test("a tool moved off 'Pede sua aprovação' frees a person's run's request of it", async () => {
   const { first } = await twoTopLevel();
   // As a connected app's tool asks: the connection is on the request.
-  await f.db.update(schema.approvals).set({ connectionId: CONNECTION }).where(eq(schema.approvals.id, first.id));
+  // Its door is kept beside where it comes from, and says nothing of that.
+  await f.db
+    .update(schema.approvals)
+    .set({ connectionId: CONNECTION, origin: { door: { door: "https://one.example/mcp", agent: "a", tool: "t" } } })
+    .where(eq(schema.approvals.id, first.id));
   const freed = await releaseUnasked({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, {
     connectionId: CONNECTION,
     prefix: "crm",

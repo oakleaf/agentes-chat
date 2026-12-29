@@ -824,8 +824,10 @@ export function createConnectorToolSource(
       return hit;
     }
     if (hit && "failed" in hit && fresh) throw hit.failed;
-    // A connection that changed in this process is listed again before it is used: only a restart starts from pins.
-    const pinned = hit || listedHere.has(connection.id) ? undefined : pinnedListing(connection).catch(() => null);
+    // A connection that changed in this process is listed again before it is used: only a restart starts from pins. One
+    // signed in to by role never does: pins don't keep what its server says of a held tool (`saidDoor`).
+    const unpinned = hit || listedHere.has(connection.id) || connection.authType === AWS_ROLE;
+    const pinned = unpinned ? undefined : pinnedListing(connection).catch(() => null);
     const listed = refreshTools(connection, key);
     const within = (ms: number) => Promise.race([listed.catch(() => null), Bun.sleep(ms).then(() => undefined)]);
     if (pinned) {
