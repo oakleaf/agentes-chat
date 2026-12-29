@@ -18739,6 +18739,7 @@
       "roleArn": "Controleer de ARN van de rol: die van een IAM-rol, zoals arn:aws:iam::123456789012:role/naam.",
       "roleAudience": "Typ de ene audience waarvoor het token is, zoals de naam die de server je gaf.",
       "awsRoleOff": "Agenten kunnen hier nog niet inloggen met een AWS-rol. Een beheerder zet het aan met `AWS_ROLE_STS_REGION`.",
+      "roleOtherAgent": "Deze AWS-rol is van een andere agent. Geef deze agent een eigen rol, of ontkoppel de rol eerst bij de andere agent.",
       "roleRefused": "AWS heeft de rol van de agent geweigerd. Controleer of de rol de AWS-identiteit vertrouwt waaronder deze agenten draaien.",
       "roleUnavailable": "AWS kon nu geen token voor de rol van de agent geven. Probeer het over een minuut opnieuw.",
       "roleAgain": "Typ de rol en de doelgroep van de agent opnieuw: de opgeslagen zijn niet meer te lezen.",

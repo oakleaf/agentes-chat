@@ -20130,6 +20130,8 @@ export const en = {
       roleAudience: "Type the one audience the token is for, such as the name the server gave you.",
       awsRoleOff:
         "Agents can't sign in by an AWS role here yet. An administrator turns it on with `AWS_ROLE_STS_REGION`.",
+      roleOtherAgent:
+        "This AWS role is another agent's. Give this agent a role of its own, or disconnect it from the other agent first.",
       roleRefused: "AWS refused the agent's role. Check that the role trusts the AWS identity these agents run as.",
       roleUnavailable: "AWS couldn't give a token for the agent's role just now. Try again in a minute.",
       roleAgain: "Type the agent's role and audience again: the ones kept can't be read any more.",

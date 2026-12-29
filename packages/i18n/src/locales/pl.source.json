@@ -45498,6 +45498,9 @@
   "errors.connector.awsRoleOff": {
     "value": "Agents can't sign in by an AWS role here yet. An administrator turns it on with `AWS_ROLE_STS_REGION`."
   },
+  "errors.connector.roleOtherAgent": {
+    "value": "This AWS role is another agent's. Give this agent a role of its own, or disconnect it from the other agent first."
+  },
   "errors.connector.roleRefused": {
     "value": "AWS refused the agent's role. Check that the role trusts the AWS identity these agents run as."
   },

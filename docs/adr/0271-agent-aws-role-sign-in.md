@@ -136,3 +136,12 @@ A failed ask that isn't AWS refusing the role (STS busy) keeps what is held, a t
 is never held, and a call holding the row as it was before a Reconectar marks it only while the row still names that
 role. Point 2's 10 s bound on each STS call now bounds how long a call waits, not a lease. A token sealed in a row
 before this change is never read again; it had ended within five minutes of being got.
+
+## Addendum (2026-12-29): an AWS role belongs to one agent in a workspace
+
+A server knows an agent by its role, so one agent to a role lets the server's rules and its log say which agent calls.
+A role another agent's live connection in the workspace signs in by is refused for any other agent, compared by its
+whole ARN: a 409 `connector.role_other_agent`, before AWS is asked and once more as the connection is stored, where
+connects of one role wait for each other. The words name no agent. The same agent connects its role again as before,
+also at another address, and a connection taken away frees its role. An archived agent keeps its connection, and so its
+role. The rule is read as an agent connects; it ends no connection.

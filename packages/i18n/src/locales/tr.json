@@ -18601,6 +18601,7 @@
       "roleArn": "Rolün ARN’sini kontrol et: bir IAM rolünün ARN’si olmalı, örneğin arn:aws:iam::123456789012:role/ad.",
       "roleAudience": "Tokenin hedeflendiği tek kitleyi yaz, örneğin sunucunun sana verdiği adı.",
       "awsRoleOff": "Ajanlar burada henüz bir AWS rolüyle oturum açamıyor. Bir yönetici bunu `AWS_ROLE_STS_REGION` ile açar.",
+      "roleOtherAgent": "Bu AWS rolü başka bir ajana ait. Bu ajana kendi rolünü verin veya önce rolün diğer ajanla bağlantısını kesin.",
       "roleRefused": "AWS ajanın rolünü reddetti. Rolün, bu ajanların çalıştığı AWS kimliğine güvendiğini kontrol edin.",
       "roleUnavailable": "AWS şu anda ajanın rolü için token veremedi. Bir dakika sonra tekrar dene.",
       "roleAgain": "Ajanın rolünü ve hedef kitlesini yeniden yazın: kaydedilenler artık okunamıyor.",
