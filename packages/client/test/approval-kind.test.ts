@@ -5,6 +5,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import i18next from "i18next";
 import { ApiError, type Approval, type ApprovalEmail, type ApproveAlwaysOff, cacheApproval, keys } from "../src/index";
+import { approvalPhase } from "../src/lib/approval-card";
 import {
   aheadPhase,
   alwaysOffAtLevel,
@@ -17,7 +18,7 @@ import {
   planAskOf,
 } from "../src/lib/approval-kind";
 import { approvalOriginShort } from "../src/lib/approval-origin";
-import { approvalText } from "../src/lib/approval-review";
+import { approvalDetail, approvalText } from "../src/lib/approval-review";
 import {
   actionName,
   aheadEndLine,
@@ -1147,5 +1148,35 @@ describe("a request reads as the tool that will run", () => {
     expect(approvalTitle(en, close)).toBe("Close issue #5");
     const create = { ...close, tool: "github_create_issue", params: { title: "A\nB \u202eC" } };
     expect(approvalTitle(en, create)).toBe("Create the issue “A B \\u{202e}C”");
+  });
+});
+
+describe("another system's request (ADR 0273)", () => {
+  const asked = {
+    tool: "outside_ask",
+    scope: "outside:ask",
+    title: "Clerk asks to change the company acme",
+    detail: "Adds: lease: true\nTakes effect: for everyone in acme, once built",
+    params: {},
+    email: null,
+    connector: null,
+  };
+
+  test("its card says that system's words as they are, in every language", () => {
+    for (const lng of LOCALE_CODES) {
+      const instance = i18next.createInstance();
+      void instance.init({ lng, fallbackLng: "en", resources, initAsync: false });
+      expect({ lng, title: approvalTitle(instance.t, asked) }).toEqual({ lng, title: asked.title });
+      expect(approvalDetail(asked, { t: instance.t, title: asked.title })).toBe(asked.detail);
+    }
+  });
+
+  test("approved an hour ago with no word since, it still runs: only that system says it is done", () => {
+    const a = { ...asked, status: "approved", decidedAt: "2026-12-15T12:00:00Z", result: null } as unknown as Approval;
+    expect(approvalPhase(a, Date.parse("2026-12-15T13:00:00Z"))).toBe("running");
+  });
+
+  test("one tap approves it: it takes no hold", () => {
+    expect(approvalRisk(asked)).toBe("normal");
   });
 });

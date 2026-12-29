@@ -64,6 +64,8 @@ const DSN_MESSAGE = "must be a DSN such as https://<key>@errors.example.com/1";
 /** `host=secret` pairs: a bare lower-case host name, and a secret of 32 characters or more with no comma or space. */
 const HOST_NAME = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*";
 const HOST_SECRET = `${HOST_NAME}=[^\\s,]{32,}`;
+const TOOL_HOSTS = `[A-Za-z0-9_.-]+=${HOST_NAME}(?:\\|${HOST_NAME})*(?:;[A-Za-z0-9_-]+){0,2}`;
+const FILE_LINKS = new RegExp(`^${TOOL_HOSTS}(?:,${TOOL_HOSTS})*$`);
 const HOST_SECRETS = new RegExp(`^${HOST_SECRET}(?:,${HOST_SECRET})*$`);
 
 /** Whether `value` is a web origin alone (http or https, host and port), the form a browser sends in `Origin`. */
@@ -687,6 +689,51 @@ export const envVars = {
     section: "Security",
     example: "*.tail1234.ts.net,nas.example.com",
   },
+  AWS_ROLE_STS_REGION: {
+    schema: z
+      .string()
+      .regex(/^[a-z]{2,4}(-[a-z]+)+-\d+$/, "must be an AWS region such as eu-north-1")
+      .optional(),
+    description:
+      "The AWS region whose STS endpoint signs agents in by their own AWS role (ADR 0271): this server's own AWS identity (an ECS task role, or the AWS SDK's default credentials) becomes an agent's role and asks for a short web identity token, so a server by address can know each agent with no stored secret. Use the region of the account the roles live in. Unset: connections by an AWS role are refused.",
+    section: "Security",
+    example: "eu-north-1",
+  },
+  APPROVAL_CHANNELS: {
+    schema: z
+      .string()
+      .transform((raw, ctx) => {
+        try {
+          return JSON.parse(raw) as unknown;
+        } catch {
+          ctx.addIssue({ code: "custom", message: "must be JSON" });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z
+          .array(
+            z.strictObject({
+              name: z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,39}$/),
+              org: z.uuid(),
+              channel: z.uuid(),
+              agent: z.uuid(),
+              people: z.record(z.string().min(1), z.email()),
+              region: z.string().regex(/^[a-z]{2,4}(-[a-z]+)+-\d+$/),
+              role: z.string().regex(/^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/),
+              queue: z.url({ protocol: /^https$/ }),
+              url: z.url({ protocol: /^https$/ }),
+            }),
+          )
+          .refine((all) => new Set(all.map((c) => c.name)).size === all.length, "each channel has its own name"),
+      )
+      .optional(),
+    description:
+      "Other systems whose requests for a person's approval show as cards here and are decided there (ADR 0273), as a JSON list. Each has a `name`, the workspace (`org`), conversation (`channel`) and agent (`agent`) its cards are posted in and under, the `people` who may decide there (each user's id with the address the other system knows them by), and its AWS side: the `region`, the `role` this server's own AWS identity becomes (its trust requires the external id `approval-channel`), the SQS `queue` that says what moved and the `url` that tells and decides one request. Set by whoever runs the server, never in a workspace. Unset: none.",
+    section: "Security",
+    example:
+      '[{"name":"Ledger","org":"00000000-0000-4000-8000-000000000001","channel":"00000000-0000-4000-8000-000000000002","agent":"00000000-0000-4000-8000-000000000003","people":{"user-id":"ana@example.com"},"region":"eu-north-1","role":"arn:aws:iam::123456789012:role/approvals","queue":"https://sqs.eu-north-1.amazonaws.com/123456789012/approvals","url":"https://approvals.example.com/"}]',
+  },
   OUTBOUND_ALLOW_CIDRS: {
     schema: commaList(allowedRange, "must be IP addresses or CIDR ranges such as 100.64.0.0/10, comma-separated"),
     description:
@@ -1120,6 +1167,20 @@ export const envVars = {
     section: "Connectors",
     example: "tools.example.com=<output of openssl rand -base64 48>",
     secret: true,
+  },
+  MCP_FILE_LINKS: {
+    schema: z
+      .string()
+      .regex(FILE_LINKS, {
+        error:
+          "must be tool=host pairs separated by commas, with no spaces: several hosts of a tool are separated by |, then ;link field;headers field if it has them",
+      })
+      .optional(),
+    description:
+      "Tools of MCP servers connected by address that answer with a temporary link to a file (ADR 0275), as `tool=host` entries separated by commas: the tool's name as its server lists it, and the host names its files come from (lower case, `|` between several, and any host a link redirects to). That opens the links the server marks as such (MCP's `resource_link`). For a tool that writes its link in a JSON answer, the field that holds it follows, and then the one beside it with the headers the link needs, if any: `tool=host;link_field;headers_field`. Each file is fetched at once over https and kept in the workspace's Drive, and the agent gets its id; the rest of the answer is shown without any link and without the headers field. List a tool only if its server doesn't repeat a header's value elsewhere: that would be shown. Any other tool's links are left as they are, unopened. Unset (default): no link is opened.",
+    section: "Connectors",
+    example:
+      "get_report=files.example.com|storage.example.net;download_url,get_document=docs.example.org;url;url_headers",
   },
   MILLIONSEND_API_KEY: {
     schema: z.string().optional(),

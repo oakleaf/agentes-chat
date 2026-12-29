@@ -146,6 +146,17 @@ export interface ToolContext {
   /** The certificates that approval's card named: its command gets no other (ADR 0144). */
   certificatesApproved?: string[];
   /**
+   * The approval a person gave this call (`executeApproved`): its id and who decided it. A connected server the
+   * operator listed (`MCP_CALLER_IDENTITY`) is told both as W3C Baggage (`connectors/trace-context.ts`). Never set
+   * from a call's input.
+   */
+  approval?: { id: string; approver: string; decided?: string };
+  /**
+   * Set by the gateway and the executor, never from a call's input: the span of this one call in its run's trace
+   * (`connectors/trace-context.ts`), sent to a connected server as W3C `traceparent` and kept on the call's audit row.
+   */
+  span?: string;
+  /**
    * Set by the gateway for our own tools, never a connected server's (`schedule_action`): asks a person now to
    * approve one exact call for a routine's run later, after every check that call meets then (ADR 0015, ahead).
    */
@@ -193,6 +204,8 @@ export interface ToolOutput {
   browser?: { offDesktop?: boolean; tab?: { title: string; host: string } | null };
   /** This answer carries text from outside the org, from a tool that otherwise reads the org's own (`readsOutside`). */
   outside?: true;
+  /** The call carried its run's trace context (`traceparent`): its step names the span the server got. */
+  traced?: true;
   /** What the vendor bills this server for the call (X), in nano-US$: the gateway adds it to the connector's day. */
   costNanoUsd?: number;
   /** Ground truth this call produced (tests passed, PR merged…), recorded by the gateway. */
@@ -335,6 +348,8 @@ export interface ToolDefinition {
    * the only one who reads its calls in the audit log.
    */
   ownerUserId?: string;
+  /** An agent's own connection's tool (ADR 0270): that agent, the only one whose runs it serves (the gateway checks). */
+  agentId?: string;
   /**
    * Whose server a connected app's tool runs on, when that says who reads its arguments (ADR 0190): `catalog`, a
    * connector of our catalog on its vendor's own server; `vouched`, a server by address the operator listed in
@@ -441,6 +456,8 @@ export interface ToolDefinition {
     ctx: ToolContext,
     requestedBy: string | null,
   ): Promise<string[] | null>;
+  /** Why this call can't wait for a person: it is refused with this, before a card is made. Unlike `approvers`, a tool with it can still be approved for good. */
+  cannotAsk?(input: Record<string, unknown>): string | null;
   /**
    * Rules about this call's arguments (which folders, recipients, daily cap…),
    * run by the gateway after the scope check and schema validation, before

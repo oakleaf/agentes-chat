@@ -67,6 +67,7 @@ import { countToolCall, sharedConnectorKey } from "../connector-usage";
 import { actionLevel, namesAChange, nameWords, openEnded } from "../connectors/classify";
 import { COMPOSIO_EXECUTOR, isComposioSlug } from "../connectors/custom";
 import { missingConnectors, type ServerCatalog } from "../connectors/listing";
+import { newSpanId, runTraceId } from "../connectors/trace-context";
 import { answersAgentsOnly, cardOrigin, consultationOrigin } from "../consultations";
 import { type AskedMeasureDeps, measureAsked } from "../context/asked-measure";
 import { recordOutcome } from "../context/outcomes";
@@ -599,6 +600,12 @@ export const ranBefore = (approval: { result: unknown }): ToolOutput =>
     isError: true,
   };
 
+/** A call's place in its run's trace, as its audit row keeps it: none for a call outside a run or that sent nothing. */
+const traceOf = (runId: string | undefined, span: string | undefined) => {
+  const traceId = runTraceId(runId);
+  return traceId && span ? { traceId, spanId: span } : null;
+};
+
 /** The answer to a call that carries a credential (`carriesCredential`) on a run a routine's reading feeds (`fedByRoutine`). */
 export const CREDENTIAL_REFUSAL =
   "Refused: this call carries what looks like a key, token or private key. Work that comes from a routine's background work never sends credentials anywhere: leave the value out (you may say one was found, and where).";
@@ -970,11 +977,16 @@ const asksOutsideThread = async (ctx: ToolContext, authority: RunAuthority | nul
   asksOutside(ctx, authority, ctx.runId ? await consultationOrigin(ctx.db, ctx.orgId, ctx.runId) : null);
 
 /** A confidential answer for a caller that may not read it: the stub, with nothing of the mark left on it. */
-const stubbed = (output: ToolOutput): ToolOutput => ({
-  content: CONFIDENTIAL_STUB,
-  ...(output.isError ? { isError: true } : {}),
-  ...(output.data ? { data: output.data } : {}),
-});
+const stubbed = (output: ToolOutput): ToolOutput => {
+  // The pages a brain answered with name what it said: they stay with the answer.
+  const { pages: _pages, ...data } = output.data ?? {};
+  return {
+    content: CONFIDENTIAL_STUB,
+    ...(output.isError ? { isError: true } : {}),
+    ...(output.data ? { data } : {}),
+    ...(output.traced ? { traced: true as const } : {}),
+  };
+};
 
 /** A source of tools slower than this to list is told (`ToolContext.slowSource`): a run waits on its tools. */
 export const SLOW_TOOL_SOURCE_MS = 500;
@@ -1333,6 +1345,8 @@ export function createToolGateway(deps: {
     const input = takeWhy(tool.inputSchema, request.input).input;
     const refusal = aheadRefusal(tool, input);
     if (refusal) return no(refusal);
+    const unaskable = tool.cannotAsk?.(input);
+    if (unaskable) return no(unaskable);
     const actions = tool.actions?.(input) ?? [];
     if (toolKind(tool).kind !== "external" || (actions.length > 0 && actions.every((a) => actionLevel(a) === "read"))) {
       return no("This doesn't ask a person at its time: there is nothing to approve ahead.");
@@ -1905,6 +1919,8 @@ export function createToolGateway(deps: {
     let outside = false;
     /** The connection whose confidential answer this run read; undefined: none. */
     let marks: string | null | undefined;
+    /** The approved call's span in its run's trace, once it runs on a connected server. */
+    let span: string | undefined;
     const refused = await refusal();
     if (refused || !tool) {
       output =
@@ -1932,7 +1948,16 @@ export function createToolGateway(deps: {
         }
         return ranBefore(row ?? approval);
       }
-      output = await run(tool, approval.params, asApproved(), 1);
+      span = tool.connectionId ? newSpanId() : undefined;
+      const decided = approval.decidedByUserId
+        ? { id: approval.id, approver: approval.decidedByUserId, decided: approval.decidedAt?.toISOString() }
+        : undefined;
+      output = await run(
+        tool,
+        approval.params,
+        { ...asApproved(), ...(span ? { span } : {}), ...(decided ? { approval: decided } : {}) },
+        1,
+      );
       if (output.confidential) {
         const sealed = ctx.runId ? await runConfidentiality(ctx.db, ctx.orgId, ctx.runId) : null;
         if (readsConfidential(ctx, sealed)) marks = tool.connectionId ?? null;
@@ -1961,6 +1986,7 @@ export function createToolGateway(deps: {
       .where(sql`${approvals.id} = ${approval.id}`);
     recordRead(ctx.runId, approval.tool, output.content, output.data, approval.params);
     const confidential = marks !== undefined;
+    const trace = output.traced ? traceOf(ctx.runId, span) : undefined;
     const step = {
       toolUseId,
       name: approval.tool,
@@ -1971,6 +1997,7 @@ export function createToolGateway(deps: {
       ...(tool && saysNothingInside(tool) && strangerMail(await authorityOf(ctx).catch(() => null))
         ? { nothingInside: true }
         : {}),
+      ...(trace ? { trace } : {}),
       ...(output.data || outside || confidential
         ? { data: { ...output.data, ...(outside ? { outside: true } : {}), ...(confidential ? { confidential } : {}) } }
         : {}),
@@ -1998,6 +2025,7 @@ export function createToolGateway(deps: {
           approvalId: approval.id,
           personalOf: tool.ownerUserId ?? null,
           confidential: ctx.confidential === true,
+          trace: traceOf(ctx.runId, span),
         });
       }
     }
@@ -2140,6 +2168,8 @@ export function createToolGateway(deps: {
       let already: AskedAlready | null = null;
       /** It holds posts already prepared with nobody asked: their order goes with what it answers (`stillAsked`). */
       let carried: AskedAlready["prepared"];
+      /** This call's span in its run's trace, once it runs on a connected server (`connectors/trace-context.ts`). */
+      let span: string | undefined;
       // The audit (agent-audit.ts): every call that matters, with how it ended. A routine's belongs where it
       // delivers, never to its room.
       const actionChannel =
@@ -2174,6 +2204,7 @@ export function createToolGateway(deps: {
           asked: already?.sure,
           personalOf: tool.ownerUserId ?? null,
           confidential: ctx.confidential === true,
+          trace: traceOf(ctx.runId, span),
           ...extra,
         });
       };
@@ -2218,6 +2249,7 @@ export function createToolGateway(deps: {
             ? { ...output.data, ...outside, ...(confidential ? { confidential } : {}) }
             : null;
         recordRead(ctx.runId, call.name, output.content, output.data, call.input);
+        const trace = output.traced ? traceOf(ctx.runId, span) : undefined;
         const result = {
           toolUseId: call.toolUseId,
           name: call.name,
@@ -2233,6 +2265,8 @@ export function createToolGateway(deps: {
           ...(tool?.external ? { external: true } : {}),
           ...(stranger && nothingInside ? { nothingInside: true } : {}),
           ...(data ? { data } : {}),
+          // The call's place in its run's trace, as the server it called got it: what the server records joins here.
+          ...(trace ? { trace } : {}),
           ...(autoApproved ? { autoApproved } : {}),
         };
         try {
@@ -2272,9 +2306,15 @@ export function createToolGateway(deps: {
       // still makes the tool available or not. Reveal nothing about cards in other conversations.
       if (!tool && sealed?.connectionIds && call.name === WITHDRAW_REQUEST_TOOL)
         return finish(confidentialRefusal(), "refused");
-      // A person's own connection serves only them (ADR 0099 addendum): a call of its tool from any other run is a tool
-      // this run doesn't have, whatever listed it. A run someone else wrote into lost it: the model hears why.
-      if (unknownInDirectory || !tool || (tool.ownerUserId && tool.ownerUserId !== (await ownerOnlyPerson(ctx)))) {
+      // A person's own connection serves only them (ADR 0099 addendum), and an agent's own connection only that agent
+      // (ADR 0270): a call of its tool from any other run is a tool this run doesn't have, whatever listed it. A run
+      // someone else wrote into lost it: the model hears why.
+      if (
+        unknownInDirectory ||
+        !tool ||
+        (tool.agentId && tool.agentId !== ctx.agentId) ||
+        (tool.ownerUserId && tool.ownerUserId !== (await ownerOnlyPerson(ctx)))
+      ) {
         const lost = await personalLostNote(ctx, call.name);
         if (lost) return finish({ content: lost, isError: true, data: { code: "tool.personal_lost" } });
         return finish({ content: unknownInDirectory ?? `Unknown tool ${call.name}`, isError: true, data: unknown });
@@ -2767,6 +2807,8 @@ export function createToolGateway(deps: {
         // Out of a confidential thread (ADR 0190): a refusal, as for any tool that sends its words elsewhere. Its
         // card would be read by other people, and a reply under it starts a run the lock does not hold.
         if (asksOut) return finish(confidentialRefusal(), "refused");
+        const unaskable = tool.cannotAsk?.(call.input);
+        if (unaskable) return finish({ content: unaskable, isError: true }, "refused");
         const origin = deliverTo
           ? { channelId: deliverTo.channelId, threadRootId: deliverTo.threadId ?? ctx.threadRootId }
           : ctx.runId
@@ -2915,12 +2957,14 @@ export function createToolGateway(deps: {
             : null;
         return askPerson(why, own ?? remember);
       }
+      span = tool.connectionId ? newSpanId() : undefined;
       // `readRun` ends here: a tool may work for minutes and call others, which read the run as it then is.
       const runCtx: ToolContext = {
         ...ctx,
         toolUseId: call.toolUseId,
         readRun: undefined,
         everyMember: openRead || undefined,
+        ...(span ? { span } : {}),
       };
       if (widgetRead) runCtx.widgetRead = true;
       // Our own tools only (`schedule_action`), never a connected server's.

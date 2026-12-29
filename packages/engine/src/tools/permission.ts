@@ -1,5 +1,5 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, eq, isNull, schema } from "@agenteschat/db";
+import { and, eq, isNull, or, schema } from "@agenteschat/db";
 import { browsersForRun } from "../browser/device-link";
 import { browserGivable, notifyBrowser, shownName } from "../browser/devices";
 import { browserProfilesFor, grantBrowserProfile } from "../browser/profiles";
@@ -109,7 +109,7 @@ export async function missingPermissions(
 }
 
 /** The team's connectors the agent has no grant on at all, mailboxes and databases aside. */
-async function connectionsToGive(ctx: Pick<ToolContext, "db" | "orgId">, granted: Set<string>) {
+async function connectionsToGive(ctx: Pick<ToolContext, "db" | "orgId" | "agentId">, granted: Set<string>) {
   const held = new Set([...granted].map((k) => k.split("|")[0]));
   const connections = await ctx.db
     .select({ id: schema.connectorConnections.id, label: schema.connectorConnections.label })
@@ -120,6 +120,8 @@ async function connectionsToGive(ctx: Pick<ToolContext, "db" | "orgId">, granted
         isNull(schema.connectorConnections.revokedAt),
         // A person's own connection reaches an agent only from that person, never through a card.
         isNull(schema.connectorConnections.ownerUserId),
+        // Another agent's own connection (ADR 0270) is never this one's.
+        or(isNull(schema.connectorConnections.agentId), eq(schema.connectorConnections.agentId, ctx.agentId)),
       ),
     );
   const free = connections.filter((c) => !held.has(c.id));

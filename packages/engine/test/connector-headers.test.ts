@@ -412,6 +412,7 @@ test("what is masked: a value of 8 characters or more, as a JSON body spells it 
     content: "refused\nversion 1, mode 1234567, team ••••, key ••••",
     isError: true,
   });
+  expect(JSON.stringify(await session.callTool("find_ticket", {}))).not.toMatch(/12345678|gate/);
   await session.close();
 });
 

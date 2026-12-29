@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { KeyWrapper, PubSub } from "@agenteschat/adapters";
+import { AwsRoleRefused, type AwsRoleTokens } from "@agenteschat/adapters/aws-role";
 import {
   and,
   asc,
@@ -29,6 +30,7 @@ import { can, requireChangePermission, requirePermission } from "../organization
 import { enqueue } from "../outbox";
 import { firstIn, productEvent } from "../product-events";
 import { ALL_TOOLS, BUILTIN_SCOPES, CONNECTOR_ALL, grantScopes, NOT_IN_ALL } from "../tools/scopes";
+import { type AwsRole, awsRoleToken, dropAwsRoleToken } from "./aws-role";
 import { CONNECTOR_CATALOG, type ConnectorDefinition } from "./catalog";
 import {
   abandonComposioOAuth,
@@ -41,7 +43,14 @@ import { offersCatalog } from "./listing";
 import type { McpConnect } from "./mcp";
 import { NATIVE_SERVICES } from "./native/services";
 import { NativeError } from "./native/types";
-import { clientAuth, connectorClientUrl, getOAuthClient, type McpOAuthDeps, probeMcpServer } from "./oauth-mcp";
+import {
+  clientAuth,
+  clientSecretAuth,
+  connectorClientUrl,
+  getOAuthClient,
+  type McpOAuthDeps,
+  probeMcpServer,
+} from "./oauth-mcp";
 import {
   DESKTOP_OAUTH_RETURN,
   isDesktopReturn,
@@ -177,11 +186,13 @@ export async function grantInitialAccess(
   orgId: string,
   actorId: string,
   connection: Pick<ConnectorConnection, "id" | "label"> &
-    Partial<Pick<ConnectorConnection, "ownerUserId" | "accountLabel">>,
+    Partial<Pick<ConnectorConnection, "ownerUserId" | "accountLabel" | "agentId">>,
   initialAgentIds?: string[] | null,
 ) {
   const owner = connection.ownerUserId ?? null;
-  if (initialAgentIds && !owner) await spellOutAllTools(tx, orgId, actorId, connection, initialAgentIds);
+  // An agent's own connection (ADR 0270) goes on that agent alone.
+  const only = connection.agentId ?? null;
+  if (initialAgentIds && !owner && !only) await spellOutAllTools(tx, orgId, actorId, connection, initialAgentIds);
   const recipients = await tx
     .select({ id: agents.id })
     .from(agents)
@@ -191,6 +202,7 @@ export async function grantInitialAccess(
         isNull(agents.archivedAt),
         owner ? and(eq(agents.ownerUserId, owner), isNull(agents.deletedAt)) : undefined,
         initialAgentIds ? inArray(agents.id, initialAgentIds) : undefined,
+        only ? eq(agents.id, only) : undefined,
       ),
     );
   if (recipients.length === 0) return;
@@ -291,10 +303,33 @@ export interface ConnectionSecret {
   headers?: Record<string, string>;
   /** Telegram: what its webhook calls carry in `X-Telegram-Bot-Api-Secret-Token`. */
   webhookSecret?: string;
+  /**
+   * An agent's own sign-in (OAuth client credentials, RFC 6749 §4.4; ADR 0270): the client it signs in as, and the
+   * token endpoint the server's metadata named. `accessToken` is the token it got last, fetched again before it ends.
+   */
+  client?: SoftwareClient;
+  /**
+   * An agent's own sign-in by an AWS role (ADR 0271): the role this server becomes for it and the audience its token is
+   * for. Its token is never sealed here: this process holds it in memory (`awsRoleToken`, addendum of 2026-12-03).
+   */
+  awsRole?: AwsRole;
+}
+
+/** The client an agent signs in as. Only ever sealed in its connection's secret. */
+export interface SoftwareClient {
+  id: string;
+  secret: string;
+  tokenEndpoint: string;
+  /** How the token endpoint takes the client (RFC 6749 §2.3.1), as its metadata lists. */
+  auth: "client_secret_basic" | "client_secret_post";
+  /** The scopes asked for, space separated; absent: the server's default for the client. */
+  scope?: string;
 }
 
 export interface ConnectorDeps {
   db: Database;
+  /** STS for an agent's AWS role (ADR 0271); absent: this process's, set at boot (`setAwsRoleTokens`). */
+  awsRole?: AwsRoleTokens;
   /** Current wrapper first (seals), then legacy ones (open only). */
   keyWrappers: KeyWrapper[];
   oauthApps?: OAuthApps;
@@ -396,6 +431,8 @@ export const connectionView = (c: ConnectorConnection) => ({
   revokedAt: c.revokedAt ? c.revokedAt.toISOString() : null,
   reconnectAdds: missingOAuthScopes(c),
   status: c.status === "needs_reconnect" ? ("needs_reconnect" as const) : ("active" as const),
+  // An agent's own connection (ADR 0270): the one agent it is on. Its client never leaves the sealed secret.
+  ...(c.agentId ? { agentIds: [c.agentId] } : {}),
 });
 
 /**
@@ -921,6 +958,25 @@ export async function dropPersonalConnections(tx: Executor, orgId: string, userI
   return theirs;
 }
 
+/**
+ * Revokes an agent's own connections (ADR 0270) in the caller's transaction, when the agent is deleted for good, and
+ * erases their sealed clients: nothing could use them again. The caller clears the caches after the commit.
+ */
+export async function dropAgentConnections(tx: Executor, orgId: string, agentId: string, actorId: string) {
+  const theirs = await tx
+    .select()
+    .from(connectorConnections)
+    .where(and(activeConnection(orgId), eq(connectorConnections.agentId, agentId)));
+  for (const row of theirs) {
+    await dropConnection(tx, orgId, row, { type: "person", id: actorId });
+    await tx
+      .update(connectorConnections)
+      .set({ secretCiphertext: null, wrappedDataKey: null, kekId: null })
+      .where(eq(connectorConnections.id, row.id));
+  }
+  return theirs;
+}
+
 /** Clears what a process keeps of a workspace's connections and grants (after the commit that changed them). */
 export function forgetConnectionCaches(orgId: string) {
   caches.connections.delete(`${orgId}:active`);
@@ -929,6 +985,19 @@ export function forgetConnectionCaches(orgId: string) {
 
 /** `auth_type` of GitHub through the workspace's GitHub App installations alone (ADR 0156): no secret of its own. */
 export const GITHUB_APP_AUTH = "github_app";
+
+/** `auth_type` of an agent's own sign-in to a server by address (OAuth client credentials, ADR 0270). */
+export const CLIENT_CREDENTIALS = "client_credentials";
+
+/** `auth_type` of an agent's own sign-in by its AWS role, an STS web identity token (ADR 0271). */
+export const AWS_ROLE = "aws_role";
+
+/**
+ * A connection one agent signs in to as itself (ADR 0270, 0271): it holds a token it fetches again on its own, which a
+ * 401 only drops.
+ */
+export const signsInAsAgent = (c: Pick<ConnectorConnection, "authType">) =>
+  c.authType === CLIENT_CREDENTIALS || c.authType === AWS_ROLE;
 
 /** What a GitHub connection keeps of an account once only the app is left. */
 const APP_ALONE = {
@@ -1178,10 +1247,51 @@ async function tokenRequest(
       );
     }
     // Its own answer (some say `error` with a 200): a 5xx or a 429 is the provider busy, not the sign-in gone.
-    throw res.status < 500 && res.status !== 429 ? new TokenRefused(said) : new ValidationError(said);
+    throw res.status < 500 && res.status !== 429
+      ? new TokenRefused(said, typeof body.error === "string" ? body.error : undefined)
+      : new ValidationError(said);
   }
   return body;
 }
+
+/**
+ * A token for an agent's own client (OAuth client credentials, RFC 6749 §4.4; ADR 0270), for the protected resource
+ * it signs in to (RFC 8707). Through the pinned fetch: the client's secret only goes to a public address. A refusal
+ * is `TokenRefused` with the server's `error` (`invalid_client`: a wrong or revoked client).
+ */
+export async function softwareToken(
+  deps: ConnectorDeps,
+  client: SoftwareClient,
+  resource: string | null,
+): Promise<{ accessToken: string; expiresIn: number | null }> {
+  const auth = clientSecretAuth(client.id, client.secret, client.auth);
+  const token = await tokenRequest(
+    deps,
+    client.tokenEndpoint,
+    { grant_type: "client_credentials", scope: client.scope, resource: resource ?? undefined, ...auth.form },
+    auth.headers,
+    undefined,
+    namedTokenFetch(deps),
+  ).catch((error) => {
+    // Only a refusal of the client itself ends the sign-in; any other no (a proxy's 403, a 404 while the server
+    // deploys) is tried again with the same client on the next call.
+    if (error instanceof TokenRefused && !CLIENT_ENDS.has(error.oauthError ?? "")) {
+      throw new ValidationError(error.message);
+    }
+    throw error;
+  });
+  // Some token endpoints send the number as a string.
+  const life = Number(token.expires_in);
+  return { accessToken: token.access_token as string, expiresIn: Number.isFinite(life) && life > 0 ? life : null };
+}
+
+/** A token endpoint's answers that end an agent's own sign-in: its client is wrong, revoked or no longer allowed. */
+const CLIENT_ENDS: ReadonlySet<string> = new Set([
+  "invalid_client",
+  "incorrect_client_credentials",
+  "unauthorized_client",
+  "invalid_scope",
+]);
 
 /**
  * How this server's own OAuth app shows itself at a vendor's token endpoint: in the form (`client_id`, or the vendor's
@@ -1202,7 +1312,14 @@ function ownClient(
 }
 
 /** The provider answered a token request with no: the sign-in it was made with no longer works. */
-export class TokenRefused extends ValidationError {}
+export class TokenRefused extends ValidationError {
+  /** The token endpoint's own `error` (RFC 6749 §5.2), when it sent one. */
+  readonly oauthError?: string;
+  constructor(message: string, oauthError?: string) {
+    super(message);
+    this.oauthError = oauthError;
+  }
+}
 
 /**
  * A connection whose sign-in stopped working (a refresh refused, a server answering 401, a Composio account gone): no
@@ -1236,13 +1353,50 @@ export async function markToReconnect(
   caches.connections.delete(`${connection.orgId}:active`);
 }
 
+/** The server refused the credentials a request carried (HTTP 401): the request itself did nothing. */
+export const refusedSignIn = (error: unknown): error is StreamableHTTPError =>
+  error instanceof StreamableHTTPError && error.code === 401;
+
 /**
  * A server that refused the connection's credentials (HTTP 401) marks it to reconnect, never through Composio: its
  * refusals say whose they are (`composioFailure`).
  */
 async function noteRefusedSignIn(db: Database, connection: ConnectorConnection, sealed: string | null, error: unknown) {
-  if (!(error instanceof StreamableHTTPError) || error.code !== 401 || connection.composioAccountId) return;
+  if (!refusedSignIn(error) || connection.composioAccountId) return;
   await markToReconnect(db, connection, error.message, sealed);
+}
+
+/**
+ * Lets go of the token an agent's own sign-in (ADR 0270, 0271) was refused with, so the next call gets a new one, and
+ * gives the row as it stands now, which a caller reads a move to another address from (ADR 0271 §5).
+ */
+export async function dropRefusedToken(
+  deps: Pick<ConnectorDeps, "db" | "keyWrappers" | "awsRole">,
+  connection: ConnectorConnection,
+  sent: Record<string, string>,
+): Promise<ConnectorConnection> {
+  const [now] = await deps.db.select().from(connectorConnections).where(eq(connectorConnections.id, connection.id));
+  // A role's token is only in this process's memory (ADR 0271, addendum of 2026-12-03): the one refused is let go there.
+  if (connection.authType === AWS_ROLE) {
+    const secret = await openConnectionSecret(deps.keyWrappers, connection).catch(() => null);
+    const refused = sent.authorization?.replace(/^Bearer /, "");
+    if (secret?.awsRole && refused) dropAwsRoleToken(deps, secret.awsRole, connection.orgId, refused);
+    return now ?? connection;
+  }
+  // Only the token that was refused, as the row holds it now (the call may have fetched it itself, after
+  // `connection` was read): one another process fetched meanwhile stays.
+  if (!now?.secretCiphertext) return now ?? connection;
+  const held = await openConnectionSecret(deps.keyWrappers, now).then(
+    (secret) => (secret ? secretHeaders(secret, now.serverUrl).authorization === sent.authorization : false),
+    () => false,
+  );
+  if (!held) return now;
+  await deps.db
+    .update(connectorConnections)
+    .set({ tokenExpiresAt: new Date(0) })
+    .where(and(eq(connectorConnections.id, now.id), eq(connectorConnections.secretCiphertext, now.secretCiphertext)));
+  caches.connections.delete(`${connection.orgId}:active`);
+  return { ...now, tokenExpiresAt: new Date(0) };
 }
 
 /**
@@ -1495,10 +1649,14 @@ export async function completeOAuth(
   return { ...stored, returnTo: row.returnTo };
 }
 
-/** A connection's secret and the sealed form of it in the row, which tells it from what a Reconnect puts there. */
+/**
+ * A connection's secret and the sealed form of it in the row, which tells it from what a Reconnect puts there; the
+ * address is the one it is for.
+ */
 interface SignIn {
   secret: ConnectionSecret | null;
   sealed: string | null;
+  serverUrl: string | null;
 }
 
 /** This process's refreshes in flight, by connection id: calls that need the same one share it. */
@@ -1521,6 +1679,8 @@ async function headersAndSignIn(deps: ConnectorDeps, c: ConnectorConnection) {
 /**
  * Runs `call` with the headers of the connection's own sign-in (`connectionHeaders`). A server that refuses them marks
  * the connection to reconnect, unless it was reconnected while the call ran: the refusal is of the sign-in before.
+ * An agent's own sign-in (ADR 0270, 0271) first runs `call` once more with a new token (a 401 did nothing): only a new
+ * token refused too marks it, as the agent the server no longer takes.
  */
 export async function withConnectionHeaders<T>(
   deps: ConnectorDeps,
@@ -1531,10 +1691,27 @@ export async function withConnectionHeaders<T>(
   try {
     return await call(headers);
   } catch (error) {
-    await noteRefusedSignIn(deps.db, c, sealed, error);
+    if (!signsInAsAgent(c) || !refusedSignIn(error)) {
+      await noteRefusedSignIn(deps.db, c, sealed, error);
+      throw error;
+    }
+  }
+  const now = await dropRefusedToken(deps, c, headers);
+  if (now.serverUrl !== c.serverUrl) throw addressChanged();
+  const renewed = await headersAndSignIn(deps, { ...now, tokenExpiresAt: new Date(0) });
+  try {
+    return await call(renewed.headers);
+  } catch (error) {
+    if (refusedSignIn(error)) {
+      await markToReconnect(deps.db, c, "The server refused the tokens this agent's sign-in gets", renewed.sealed);
+    }
     throw error;
   }
 }
+
+/** The connection was moved to another server while a call was on its way to the old one (ADR 0271 §5). */
+const addressChanged = () =>
+  new ValidationError("This connection moved to another address: try again", "connector.address_changed");
 
 /** A connection's secret, its OAuth token refreshed first when it expires within a minute. Backend only. */
 export const connectionSecret = async (deps: ConnectorDeps, c: ConnectorConnection): Promise<ConnectionSecret | null> =>
@@ -1542,9 +1719,12 @@ export const connectionSecret = async (deps: ConnectorDeps, c: ConnectorConnecti
 
 async function connectionSignIn(deps: ConnectorDeps, c: ConnectorConnection): Promise<SignIn> {
   const secret = await openConnectionSecret(deps.keyWrappers, c);
-  const read = { secret, sealed: c.secretCiphertext };
+  const read = { secret, sealed: c.secretCiphertext, serverUrl: c.serverUrl };
   if (!secret) return read;
   const at = deps.now?.() ?? new Date();
+  if (secret.awsRole) {
+    return { ...read, secret: { ...secret, accessToken: await roleToken(deps, c, secret.awsRole, at) } };
+  }
   if (!expiring(c, secret, at)) return read;
   let pending = refreshing.get(c.id);
   if (!pending) {
@@ -1553,7 +1733,40 @@ async function connectionSignIn(deps: ConnectorDeps, c: ConnectorConnection): Pr
   }
   const fresh = await pending;
   caches.connections.delete(`${c.orgId}:active`);
+  // The row moved to another address (ADR 0271 §5) after `c` was read: its new token is for that server, never `c`'s.
+  if (fresh.secret && fresh.serverUrl !== c.serverUrl) throw addressChanged();
+  // It took an AWS role in place meanwhile, at the same address: the role's token, which no row holds.
+  if (fresh.secret?.awsRole) {
+    return { ...fresh, secret: { ...fresh.secret, accessToken: await roleToken(deps, c, fresh.secret.awsRole, at) } };
+  }
   return fresh;
+}
+
+/**
+ * An AWS role's token for a call (ADR 0271, addendum of 2026-12-03): held in this process's memory for its workspace,
+ * role and audience, asked of STS again in its last two minutes, never written to the connection. AWS refusing the role
+ * is the agent removed or stopped, and a server that no longer signs agents in by a role (`AWS_ROLE_STS_REGION` unset)
+ * can't either: both mark the connection to reconnect. Anything else (STS throttled or unreachable) fails this call.
+ */
+async function roleToken(deps: ConnectorDeps, c: ConnectorConnection, role: AwsRole, at: Date): Promise<string> {
+  try {
+    return (await awsRoleToken(deps, role, c.orgId, at)).accessToken;
+  } catch (error) {
+    if (
+      error instanceof AwsRoleRefused ||
+      (error instanceof ValidationError && error.code === "connector.aws_role_off")
+    ) {
+      // Only while the row still signs in as this role: a call holding it as it was before a Reconectar (another
+      // role, or a client) never marks the sign-in that replaced it.
+      const [now] = await deps.db.select().from(connectorConnections).where(eq(connectorConnections.id, c.id));
+      const held = now ? await openConnectionSecret(deps.keyWrappers, now).catch(() => null) : null;
+      if (held?.awsRole?.roleArn === role.roleArn && held.awsRole.audience === role.audience) {
+        await markToReconnect(deps.db, c, error.message);
+      }
+      throw new TokenRefused(error.message);
+    }
+    throw error;
+  }
 }
 
 /** A connector of our own (ADR 0170), by its catalog id. */
@@ -1562,6 +1775,8 @@ const nativeServiceOf = (connector: string) =>
 
 function expiring(c: ConnectorConnection, secret: ConnectionSecret, at: Date) {
   const left = c.tokenExpiresAt ? c.tokenExpiresAt.getTime() - at.getTime() : null;
+  // An agent's own sign-in holds a token until a minute before it ends; one with no end is kept until a 401.
+  if (secret.client) return !secret.accessToken || (left !== null && left < 60_000);
   if (left === null) return false;
   const service = nativeServiceOf(c.connector);
   if (service?.refresh) return Boolean(secret.accessToken) && left < (service.refreshBefore ?? 60_000);
@@ -1580,9 +1795,9 @@ async function refreshOnce(deps: ConnectorDeps, id: string, at: Date): Promise<S
     (await deps.db.select().from(connectorConnections).where(eq(connectorConnections.id, id)))[0];
   const row = await read();
   const stored = row ? await openConnectionSecret(deps.keyWrappers, row) : null;
-  if (!row?.secretCiphertext || !stored) return { secret: null, sealed: null };
+  if (!row?.secretCiphertext || !stored) return { secret: null, sealed: null, serverUrl: row?.serverUrl ?? null };
   const old = row.secretCiphertext;
-  if (!expiring(row, stored, at)) return { secret: stored, sealed: old };
+  if (!expiring(row, stored, at)) return { secret: stored, sealed: old, serverUrl: row.serverUrl };
   for (;;) {
     const [leased] = await deps.db
       .update(connectorConnections)
@@ -1597,7 +1812,9 @@ async function refreshOnce(deps: ConnectorDeps, id: string, at: Date): Promise<S
       .returning({ id: connectorConnections.id });
     if (leased) {
       try {
-        return (await refreshTokens(deps, row, stored, at)) ?? { secret: stored, sealed: old };
+        return (
+          (await refreshTokens(deps, row, stored, at)) ?? { secret: stored, sealed: old, serverUrl: row.serverUrl }
+        );
       } catch (error) {
         if (error instanceof TokenRefused) await markToReconnect(deps.db, row, error.message, old);
         throw error;
@@ -1611,9 +1828,13 @@ async function refreshOnce(deps: ConnectorDeps, id: string, at: Date): Promise<S
       }
     }
     const latest = await read();
-    if (!latest?.secretCiphertext) return { secret: null, sealed: null };
+    if (!latest?.secretCiphertext) return { secret: null, sealed: null, serverUrl: latest?.serverUrl ?? null };
     if (latest.secretCiphertext !== old) {
-      return { secret: await openConnectionSecret(deps.keyWrappers, latest), sealed: latest.secretCiphertext };
+      return {
+        secret: await openConnectionSecret(deps.keyWrappers, latest),
+        sealed: latest.secretCiphertext,
+        serverUrl: latest.serverUrl,
+      };
     }
     await Bun.sleep(200);
   }
@@ -1632,7 +1853,11 @@ async function refreshTokens(
   const refresh = { grant_type: "refresh_token", refresh_token: secret.refreshToken };
   const client = c.oauthClientId ? await getOAuthClient(deps.db, c.oauthClientId) : null;
   let token: TokenResponse;
-  if (client) {
+  if (secret.client) {
+    // An agent's own sign-in has no refresh token: its client asks for a new one (ADR 0270).
+    const fresh = await softwareToken(deps, secret.client, c.resource);
+    token = { access_token: fresh.accessToken, ...(fresh.expiresIn ? { expires_in: fresh.expiresIn } : {}) };
+  } else if (client) {
     const auth = await clientAuth(deps.keyWrappers, client);
     token = await tokenRequest(
       deps,
@@ -1681,7 +1906,7 @@ async function refreshTokens(
       tokenExpiresAt: token.expires_in ? new Date(at.getTime() + token.expires_in * 1000) : null,
     })
     .where(and(eq(connectorConnections.id, c.id), eq(connectorConnections.secretCiphertext, c.secretCiphertext ?? "")));
-  return { secret: next, sealed: sealed.ciphertext };
+  return { secret: next, sealed: sealed.ciphertext, serverUrl: c.serverUrl };
 }
 
 /** Validates a connector grant: the connection is active in the org and the scope is in its catalog. */

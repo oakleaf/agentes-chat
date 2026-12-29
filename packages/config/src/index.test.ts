@@ -7,6 +7,7 @@ import {
   loadConfig,
   maxFileBytes,
   mcpCallerIdentity,
+  mcpFileLinks,
   productAnalyticsOf,
   redactConfig,
   referralsLinkSecret,
@@ -479,6 +480,27 @@ describe("loadConfig", () => {
     } catch (error) {
       expect(String(error)).not.toContain(secret);
     }
+  });
+
+  test("MCP_FILE_LINKS: a tool's hosts, bare and lower case, and the fields of a link and its headers", () => {
+    expect(mcpFileLinks(loadConfig(valid)).size).toBe(0);
+    const set = "docs___get-pdf=files.example.com|store.example.net,get=a.example;url;url_headers";
+    expect([...mcpFileLinks(loadConfig({ ...valid, MCP_FILE_LINKS: set }))]).toEqual([
+      ["docs___get-pdf", { hosts: ["files.example.com", "store.example.net"] }],
+      ["get", { hosts: ["a.example"], link: "url", headers: "url_headers" }],
+    ]);
+    for (const malformed of [
+      "get",
+      "get=",
+      "get=*.example.com",
+      "get=https://a.example",
+      "get=a.example:8443",
+      "get=A.example",
+      "get=a.example;",
+      "get=a.example;x;y;z",
+      "get=a.example, put=b.example",
+    ])
+      expect(() => loadConfig({ ...valid, MCP_FILE_LINKS: malformed })).toThrow(/MCP_FILE_LINKS: must be tool=host/);
   });
 
   test("billing: the address and the link's secret together, the hold on new workspaces only with them and the operator API", () => {

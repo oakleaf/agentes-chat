@@ -1032,2527 +1032,2541 @@
       "breakpoints": true
     },
     {
-      "idx": 148,
+      "idx": 147,
       "version": "7",
       "when": 1793544676936,
       "tag": "0148_previous_handles",
       "breakpoints": true
     },
     {
-      "idx": 149,
+      "idx": 148,
       "version": "7",
       "when": 1793544830928,
       "tag": "0149_wiki_visibility",
       "breakpoints": true
     },
     {
-      "idx": 150,
+      "idx": 149,
       "version": "7",
       "when": 1793551035930,
       "tag": "0151_skill_source_via",
       "breakpoints": true
     },
     {
-      "idx": 151,
+      "idx": 150,
       "version": "7",
       "when": 1793551062464,
       "tag": "0152_mcp_oauth_refresh",
       "breakpoints": true
     },
     {
-      "idx": 152,
+      "idx": 151,
       "version": "7",
       "when": 1793551126205,
       "tag": "0153_connector_usage",
       "breakpoints": true
     },
     {
-      "idx": 153,
+      "idx": 152,
       "version": "7",
       "when": 1793551290494,
       "tag": "0154_routine_hooks",
       "breakpoints": true
     },
     {
-      "idx": 154,
+      "idx": 153,
       "version": "7",
       "when": 1793551291494,
       "tag": "0155_connector_accounts",
       "breakpoints": true
     },
     {
-      "idx": 155,
+      "idx": 154,
       "version": "7",
       "when": 1793551292494,
       "tag": "0156_composio_connectors",
       "breakpoints": true
     },
     {
-      "idx": 156,
+      "idx": 155,
       "version": "7",
       "when": 1793551293494,
       "tag": "0157_connector_accounts_not_null",
       "breakpoints": true
     },
     {
-      "idx": 157,
+      "idx": 156,
       "version": "7",
       "when": 1793551294494,
       "tag": "0158_approvals_ahead",
       "breakpoints": true
     },
     {
-      "idx": 158,
+      "idx": 157,
       "version": "7",
       "when": 1793551295494,
       "tag": "0159_start_page",
       "breakpoints": true
     },
     {
-      "idx": 159,
+      "idx": 158,
       "version": "7",
       "when": 1793558117869,
       "tag": "0160_browser_profiles",
       "breakpoints": true
     },
     {
-      "idx": 160,
+      "idx": 159,
       "version": "7",
       "when": 1793568117869,
       "tag": "0161_blocks_and_polls",
       "breakpoints": true
     },
     {
-      "idx": 161,
+      "idx": 160,
       "version": "7",
       "when": 1793578094022,
       "tag": "0162_agent_audience_members",
       "breakpoints": true
     },
     {
-      "idx": 162,
+      "idx": 161,
       "version": "7",
       "when": 1793578094023,
       "tag": "0163_agent_audience_roles",
       "breakpoints": true
     },
     {
-      "idx": 163,
+      "idx": 162,
       "version": "7",
       "when": 1793578384352,
       "tag": "0164_agent_consultable",
       "breakpoints": true
     },
     {
-      "idx": 164,
+      "idx": 163,
       "version": "7",
       "when": 1793578384353,
       "tag": "0165_show_activity",
       "breakpoints": true
     },
     {
-      "idx": 165,
+      "idx": 164,
       "version": "7",
       "when": 1793579502194,
       "tag": "0166_secret_replaces",
       "breakpoints": true
     },
     {
-      "idx": 166,
+      "idx": 165,
       "version": "7",
       "when": 1793579502195,
       "tag": "0167_connector_tool_pins",
       "breakpoints": true
     },
     {
-      "idx": 167,
+      "idx": 166,
       "version": "7",
       "when": 1793589502195,
       "tag": "0168_wiki_agents_and_folders",
       "breakpoints": true
     },
     {
-      "idx": 168,
+      "idx": 167,
       "version": "7",
       "when": 1793599502195,
       "tag": "0169_wiki_editors",
       "breakpoints": true
     },
     {
-      "idx": 169,
+      "idx": 168,
       "version": "7",
       "when": 1793599502196,
       "tag": "0170_ai_apps",
       "breakpoints": true
     },
     {
-      "idx": 170,
+      "idx": 169,
       "version": "7",
       "when": 1793599502197,
       "tag": "0171_app_token_family",
       "breakpoints": true
     },
     {
-      "idx": 171,
+      "idx": 170,
       "version": "7",
       "when": 1793599502198,
       "tag": "0172_long_work_extra_usage",
       "breakpoints": true
     },
     {
-      "idx": 172,
+      "idx": 171,
       "version": "7",
       "when": 1793599502199,
       "tag": "0173_agent_learning",
       "breakpoints": true
     },
     {
-      "idx": 173,
+      "idx": 172,
       "version": "7",
       "when": 1793599502200,
       "tag": "0174_background_work",
       "breakpoints": true
     },
     {
-      "idx": 174,
+      "idx": 173,
       "version": "7",
       "when": 1793605482256,
       "tag": "0175_locales",
       "breakpoints": true
     },
     {
-      "idx": 175,
+      "idx": 174,
       "version": "7",
       "when": 1793622112358,
       "tag": "0176_notifications_done",
       "breakpoints": true
     },
     {
-      "idx": 176,
+      "idx": 175,
       "version": "7",
       "when": 1793622317657,
       "tag": "0177_search_filters",
       "breakpoints": true
     },
     {
-      "idx": 177,
+      "idx": 176,
       "version": "7",
       "when": 1793622400000,
       "tag": "0178_choice_cards",
       "breakpoints": true
     },
     {
-      "idx": 178,
+      "idx": 177,
       "version": "7",
       "when": 1793627909237,
       "tag": "0179_channel_audience",
       "breakpoints": true
     },
     {
-      "idx": 179,
+      "idx": 178,
       "version": "7",
       "when": 1793627986412,
       "tag": "0180_approval_requests",
       "breakpoints": true
     },
     {
-      "idx": 180,
+      "idx": 179,
       "version": "7",
       "when": 1793649927611,
       "tag": "0181_machine_egress",
       "breakpoints": true
     },
     {
-      "idx": 181,
+      "idx": 180,
       "version": "7",
       "when": 1793659927611,
       "tag": "0182_voice_messages",
       "breakpoints": true
     },
     {
-      "idx": 182,
+      "idx": 181,
       "version": "7",
       "when": 1793661228525,
       "tag": "0183_work_analytics_indexes",
       "breakpoints": true
     },
     {
-      "idx": 183,
+      "idx": 182,
       "version": "7",
       "when": 1793664732527,
       "tag": "0184_autonomy_brakes",
       "breakpoints": true
     },
     {
-      "idx": 184,
+      "idx": 183,
       "version": "7",
       "when": 1793665112110,
       "tag": "0185_routine_hook_source",
       "breakpoints": true
     },
     {
-      "idx": 185,
+      "idx": 184,
       "version": "7",
       "when": 1793665289811,
       "tag": "0186_routine_hook_methods",
       "breakpoints": true
     },
     {
-      "idx": 186,
+      "idx": 185,
       "version": "7",
       "when": 1793665349811,
       "tag": "0187_notifications_done_backfill",
       "breakpoints": true
     },
     {
-      "idx": 187,
+      "idx": 186,
       "version": "7",
       "when": 1793705852784,
       "tag": "0188_unread_states",
       "breakpoints": true
     },
     {
-      "idx": 188,
+      "idx": 187,
       "version": "7",
       "when": 1793705854298,
       "tag": "0189_admin_hoist",
       "breakpoints": true
     },
     {
-      "idx": 189,
+      "idx": 188,
       "version": "7",
       "when": 1793706987308,
       "tag": "0190_routine_own_actions",
       "breakpoints": true
     },
     {
-      "idx": 190,
+      "idx": 189,
       "version": "7",
       "when": 1793708447561,
       "tag": "0191_channel_deleted",
       "breakpoints": true
     },
     {
-      "idx": 191,
+      "idx": 190,
       "version": "7",
       "when": 1793708507561,
       "tag": "0192_member_issues_view",
       "breakpoints": true
     },
     {
-      "idx": 192,
+      "idx": 191,
       "version": "7",
       "when": 1793725976871,
       "tag": "0193_question_dismissed",
       "breakpoints": true
     },
     {
-      "idx": 193,
+      "idx": 192,
       "version": "7",
       "when": 1793727546494,
       "tag": "0194_channel_permissions",
       "breakpoints": true
     },
     {
-      "idx": 194,
+      "idx": 193,
       "version": "7",
       "when": 1793728196643,
       "tag": "0195_skill_auto_update",
       "breakpoints": true
     },
     {
-      "idx": 195,
+      "idx": 194,
       "version": "7",
       "when": 1793730234354,
       "tag": "0196_agents_improve_skills",
       "breakpoints": true
     },
     {
-      "idx": 196,
+      "idx": 195,
       "version": "7",
       "when": 1793731584844,
       "tag": "0197_skill_edited_since_source",
       "breakpoints": true
     },
     {
-      "idx": 197,
+      "idx": 196,
       "version": "7",
       "when": 1793733666011,
       "tag": "0198_command_rules",
       "breakpoints": true
     },
     {
-      "idx": 198,
+      "idx": 197,
       "version": "7",
       "when": 1793743666011,
       "tag": "0199_dashboards",
       "breakpoints": true
     },
     {
-      "idx": 199,
+      "idx": 198,
       "version": "7",
       "when": 1793753666011,
       "tag": "0200_block_states",
       "breakpoints": true
     },
     {
-      "idx": 200,
+      "idx": 199,
       "version": "7",
       "when": 1793763666011,
       "tag": "0201_skill_link_base",
       "breakpoints": true
     },
     {
-      "idx": 201,
+      "idx": 200,
       "version": "7",
       "when": 1793773666011,
       "tag": "0202_plan_seat_top",
       "breakpoints": true
     },
     {
-      "idx": 202,
+      "idx": 201,
       "version": "7",
       "when": 1793783666011,
       "tag": "0203_billing_payer",
       "breakpoints": true
     },
     {
-      "idx": 203,
+      "idx": 202,
       "version": "7",
       "when": 1793793666011,
       "tag": "0204_db_whole_server",
       "breakpoints": true
     },
     {
-      "idx": 204,
+      "idx": 203,
       "version": "7",
       "when": 1793803666011,
       "tag": "0205_right_hand",
       "breakpoints": true
     },
     {
-      "idx": 205,
+      "idx": 204,
       "version": "7",
       "when": 1793813666011,
       "tag": "0206_right_hand_settings",
       "breakpoints": true
     },
     {
-      "idx": 207,
+      "idx": 205,
       "version": "7",
       "when": 1793813667011,
       "tag": "0207_home_dashboard",
       "breakpoints": true
     },
     {
-      "idx": 208,
+      "idx": 206,
       "version": "7",
       "when": 1793823667011,
       "tag": "0208_usage_per_person",
       "breakpoints": true
     },
     {
-      "idx": 209,
+      "idx": 207,
       "version": "7",
       "when": 1793833667011,
       "tag": "0209_approval_covers",
       "breakpoints": true
     },
     {
-      "idx": 210,
+      "idx": 208,
       "version": "7",
       "when": 1793843667011,
       "tag": "0210_right_hand_approvals",
       "breakpoints": true
     },
     {
-      "idx": 211,
+      "idx": 209,
       "version": "7",
       "when": 1793853667011,
       "tag": "0211_own_computers",
       "breakpoints": true
     },
     {
-      "idx": 212,
+      "idx": 210,
       "version": "7",
       "when": 1793863667011,
       "tag": "0212_right_hand_plans",
       "breakpoints": true
     },
     {
-      "idx": 213,
+      "idx": 211,
       "version": "7",
       "when": 1793873667011,
       "tag": "0213_plans_lent",
       "breakpoints": true
     },
     {
-      "idx": 214,
+      "idx": 212,
       "version": "7",
       "when": 1793883667011,
       "tag": "0214_vault",
       "breakpoints": true
     },
     {
-      "idx": 215,
+      "idx": 213,
       "version": "7",
       "when": 1793893667011,
       "tag": "0215_task_conversations",
       "breakpoints": true
     },
     {
-      "idx": 216,
+      "idx": 214,
       "version": "7",
       "when": 1793903667011,
       "tag": "0216_remove_forum",
       "breakpoints": true
     },
     {
-      "idx": 217,
+      "idx": 215,
       "version": "7",
       "when": 1793913667011,
       "tag": "0217_agent_style",
       "breakpoints": true
     },
     {
-      "idx": 218,
+      "idx": 216,
       "version": "7",
       "when": 1793923667011,
       "tag": "0218_team_week",
       "breakpoints": true
     },
     {
-      "idx": 219,
+      "idx": 217,
       "version": "7",
       "when": 1793933667011,
       "tag": "0219_sectors",
       "breakpoints": true
     },
     {
-      "idx": 220,
+      "idx": 218,
       "version": "7",
       "when": 1793943667011,
       "tag": "0220_standing_rules",
       "breakpoints": true
     },
     {
-      "idx": 221,
+      "idx": 219,
       "version": "7",
       "when": 1793953667011,
       "tag": "0221_right_hand_brains",
       "breakpoints": true
     },
     {
-      "idx": 222,
+      "idx": 220,
       "version": "7",
       "when": 1793963667011,
       "tag": "0222_agent_merge_repos",
       "breakpoints": true
     },
     {
-      "idx": 223,
+      "idx": 221,
       "version": "7",
       "when": 1793973667011,
       "tag": "0223_chat_prefs",
       "breakpoints": true
     },
     {
-      "idx": 224,
+      "idx": 222,
       "version": "7",
       "when": 1793983667011,
       "tag": "0224_one_tool_change_notice",
       "breakpoints": true
     },
     {
-      "idx": 225,
+      "idx": 223,
       "version": "7",
       "when": 1793990000000,
       "tag": "0225_agent_speed",
       "breakpoints": true
     },
     {
-      "idx": 226,
+      "idx": 224,
       "version": "7",
       "when": 1794000000000,
       "tag": "0226_machine_file_pulls",
       "breakpoints": true
     },
     {
-      "idx": 227,
+      "idx": 225,
       "version": "7",
       "when": 1794000100000,
       "tag": "0227_agent_passwords",
       "breakpoints": true
     },
     {
-      "idx": 228,
+      "idx": 226,
       "version": "7",
       "when": 1794010000000,
       "tag": "0228_agents_write_tasks",
       "breakpoints": true
     },
     {
-      "idx": 229,
+      "idx": 227,
       "version": "7",
       "when": 1794020000000,
       "tag": "0229_private_tasks",
       "breakpoints": true
     },
     {
-      "idx": 230,
+      "idx": 228,
       "version": "7",
       "when": 1794030000000,
       "tag": "0230_account_deletion",
       "breakpoints": true
     },
     {
-      "idx": 231,
+      "idx": 229,
       "version": "7",
       "when": 1794040000000,
       "tag": "0231_claude_auth",
       "breakpoints": true
     },
     {
-      "idx": 232,
+      "idx": 230,
       "version": "7",
       "when": 1794280000000,
       "tag": "0232_task_github_url",
       "breakpoints": true
     },
     {
-      "idx": 233,
+      "idx": 231,
       "version": "7",
       "when": 1794380000000,
       "tag": "0233_refusal_proposals",
       "breakpoints": true
     },
     {
-      "idx": 234,
+      "idx": 232,
       "version": "7",
       "when": 1794480000000,
       "tag": "0234_task_audience",
       "breakpoints": true
     },
     {
-      "idx": 235,
+      "idx": 233,
       "version": "7",
       "when": 1794580000000,
       "tag": "0235_question_for_person",
       "breakpoints": true
     },
     {
-      "idx": 236,
+      "idx": 234,
       "version": "7",
       "when": 1794581000000,
       "tag": "0236_dm_memory_stays_personal",
       "breakpoints": true
     },
     {
-      "idx": 237,
+      "idx": 235,
       "version": "7",
       "when": 1794582000000,
       "tag": "0237_webhook_deliveries",
       "breakpoints": true
     },
     {
-      "idx": 238,
+      "idx": 236,
       "version": "7",
       "when": 1794583000000,
       "tag": "0238_wiki_trash_and_context",
       "breakpoints": true
     },
     {
-      "idx": 239,
+      "idx": 237,
       "version": "7",
       "when": 1794593000000,
       "tag": "0239_push_relay",
       "breakpoints": true
     },
     {
-      "idx": 240,
+      "idx": 238,
       "version": "7",
       "when": 1794594000000,
       "tag": "0240_agent_reports_to",
       "breakpoints": true
     },
     {
-      "idx": 241,
+      "idx": 239,
       "version": "7",
       "when": 1794595000000,
       "tag": "0241_agent_setup",
       "breakpoints": true
     },
     {
-      "idx": 242,
+      "idx": 240,
       "version": "7",
       "when": 1794600000000,
       "tag": "0242_github_app_settings",
       "breakpoints": true
     },
     {
-      "idx": 243,
+      "idx": 241,
       "version": "7",
       "when": 1794601000000,
       "tag": "0243_file_sharing",
       "breakpoints": true
     },
     {
-      "idx": 244,
+      "idx": 242,
       "version": "7",
       "when": 1794603000000,
       "tag": "0244_devices",
       "breakpoints": true
     },
     {
-      "idx": 245,
+      "idx": 243,
       "version": "7",
       "when": 1794603300000,
       "tag": "0245_workspace_mode",
       "breakpoints": true
     },
     {
-      "idx": 246,
+      "idx": 244,
       "version": "7",
       "when": 1794613300000,
       "tag": "0246_feedback_files",
       "breakpoints": true
     },
     {
-      "idx": 247,
+      "idx": 245,
       "version": "7",
       "when": 1794614300000,
       "tag": "0247_github_items",
       "breakpoints": true
     },
     {
-      "idx": 248,
+      "idx": 246,
       "version": "7",
       "when": 1794615300000,
       "tag": "0248_machine_standby",
       "breakpoints": true
     },
     {
-      "idx": 249,
+      "idx": 247,
       "version": "7",
       "when": 1794625300000,
       "tag": "0249_run_working_since",
       "breakpoints": true
     },
     {
-      "idx": 250,
+      "idx": 248,
       "version": "7",
       "when": 1794635300000,
       "tag": "0250_machine_egress_waiting",
       "breakpoints": true
     },
     {
-      "idx": 251,
+      "idx": 249,
       "version": "7",
       "when": 1794645300000,
       "tag": "0251_user_work_area",
       "breakpoints": true
     },
     {
-      "idx": 252,
+      "idx": 250,
       "version": "7",
       "when": 1794655300000,
       "tag": "0252_machine_paused_by",
       "breakpoints": true
     },
     {
-      "idx": 253,
+      "idx": 251,
       "version": "7",
       "when": 1794665300000,
       "tag": "0253_task_projects",
       "breakpoints": true
     },
     {
-      "idx": 254,
+      "idx": 252,
       "version": "7",
       "when": 1794675300000,
       "tag": "0254_agent_approvals_level",
       "breakpoints": true
     },
     {
-      "idx": 255,
+      "idx": 253,
       "version": "7",
       "when": 1794685300000,
       "tag": "0255_destructive_hint_suggests",
       "breakpoints": true
     },
     {
-      "idx": 256,
+      "idx": 254,
       "version": "7",
       "when": 1794695300000,
       "tag": "0256_machine_holds",
       "breakpoints": true
     },
     {
-      "idx": 257,
+      "idx": 255,
       "version": "7",
       "when": 1794695400000,
       "tag": "0257_widget_creator_backfill",
       "breakpoints": true
     },
     {
-      "idx": 258,
+      "idx": 256,
       "version": "7",
       "when": 1794705400000,
       "tag": "0258_picture_size",
       "breakpoints": true
     },
     {
-      "idx": 259,
+      "idx": 257,
       "version": "7",
       "when": 1794715400000,
       "tag": "0259_approval_superseded_by",
       "breakpoints": true
     },
     {
-      "idx": 260,
+      "idx": 258,
       "version": "7",
       "when": 1794725400000,
       "tag": "0260_plans_serve_everyone",
       "breakpoints": true
     },
     {
-      "idx": 261,
+      "idx": 259,
       "version": "7",
       "when": 1794735400000,
       "tag": "0261_machine_spill",
       "breakpoints": true
     },
     {
-      "idx": 262,
+      "idx": 260,
       "version": "7",
       "when": 1794745400000,
       "tag": "0262_agent_co_author",
       "breakpoints": true
     },
     {
-      "idx": 263,
+      "idx": 261,
       "version": "7",
       "when": 1794745500000,
       "tag": "0263_right_hand_seats",
       "breakpoints": true
     },
     {
-      "idx": 264,
+      "idx": 262,
       "version": "7",
       "when": 1794745600000,
       "tag": "0264_partner_waitlist",
       "breakpoints": true
     },
     {
-      "idx": 265,
+      "idx": 263,
       "version": "7",
       "when": 1794755500000,
       "tag": "0265_right_hand_proactive",
       "breakpoints": true
     },
     {
-      "idx": 266,
+      "idx": 264,
       "version": "7",
       "when": 1794755600000,
       "tag": "0266_operator_read_indexes",
       "breakpoints": true
     },
     {
-      "idx": 267,
+      "idx": 265,
       "version": "7",
       "when": 1794755700000,
       "tag": "0268_invite_choices",
       "breakpoints": true
     },
     {
-      "idx": 268,
+      "idx": 266,
       "version": "7",
       "when": 1794755800000,
       "tag": "0269_phone_state_since",
       "breakpoints": true
     },
     {
-      "idx": 269,
+      "idx": 267,
       "version": "7",
       "when": 1794756000000,
       "tag": "0271_agent_runs_done_index",
       "breakpoints": true
     },
     {
-      "idx": 270,
+      "idx": 268,
       "version": "7",
       "when": 1794756100000,
       "tag": "0272_everyone_creates_agents",
       "breakpoints": true
     },
     {
-      "idx": 271,
+      "idx": 269,
       "version": "7",
       "when": 1794756700000,
       "tag": "0273_push_apns",
       "breakpoints": true
     },
     {
-      "idx": 272,
+      "idx": 270,
       "version": "7",
       "when": 1794756800000,
       "tag": "0274_personal_skills",
       "breakpoints": true
     },
     {
-      "idx": 273,
+      "idx": 271,
       "version": "7",
       "when": 1794756900000,
       "tag": "0275_view_all_agents",
       "breakpoints": true
     },
     {
-      "idx": 274,
+      "idx": 272,
       "version": "7",
       "when": 1794757000000,
       "tag": "0276_skill_source_by_folder",
       "breakpoints": true
     },
     {
-      "idx": 275,
+      "idx": 273,
       "version": "7",
       "when": 1794757100000,
       "tag": "0277_mcp_request_headers",
       "breakpoints": true
     },
     {
-      "idx": 276,
+      "idx": 274,
       "version": "7",
       "when": 1794757200000,
       "tag": "0278_workspace_approvals_level",
       "breakpoints": true
     },
     {
-      "idx": 277,
+      "idx": 275,
       "version": "7",
       "when": 1794757300000,
       "tag": "0279_voice_clip_text",
       "breakpoints": true
     },
     {
-      "idx": 278,
+      "idx": 276,
       "version": "7",
       "when": 1794780937391,
       "tag": "0280_outbox_last_error_status",
       "breakpoints": true
     },
     {
-      "idx": 279,
+      "idx": 277,
       "version": "7",
       "when": 1794790937391,
       "tag": "0281_issue_assignees",
       "breakpoints": true
     },
     {
-      "idx": 280,
+      "idx": 278,
       "version": "7",
       "when": 1794832275026,
       "tag": "0282_handed_works",
       "breakpoints": true
     },
     {
-      "idx": 281,
+      "idx": 279,
       "version": "7",
       "when": 1794854801793,
       "tag": "0283_run_id_indexes",
       "breakpoints": true
     },
     {
-      "idx": 282,
+      "idx": 280,
       "version": "7",
       "when": 1794859029901,
       "tag": "0285_query_sweep",
       "breakpoints": true
     },
     {
-      "idx": 283,
+      "idx": 281,
       "version": "7",
       "when": 1794867197842,
       "tag": "0286_confidential_threads",
       "breakpoints": true
     },
     {
-      "idx": 284,
+      "idx": 282,
       "version": "7",
       "when": 1794867198842,
       "tag": "0287_confidential_thread_ai",
       "breakpoints": true
     },
     {
-      "idx": 285,
+      "idx": 283,
       "version": "7",
       "when": 1794867298842,
       "tag": "0288_next_account_order",
       "breakpoints": true
     },
     {
-      "idx": 286,
+      "idx": 284,
       "version": "7",
       "when": 1794917194719,
       "tag": "0289_outside_collaborators",
       "breakpoints": true
     },
     {
-      "idx": 287,
+      "idx": 285,
       "version": "7",
       "when": 1794917393261,
       "tag": "0290_workspace_accent",
       "breakpoints": true
     },
     {
-      "idx": 288,
+      "idx": 286,
       "version": "7",
       "when": 1794933529896,
       "tag": "0291_support_requests",
       "breakpoints": true
     },
     {
-      "idx": 289,
+      "idx": 287,
       "version": "7",
       "when": 1794942564490,
       "tag": "0292_brand_hosts",
       "breakpoints": true
     },
     {
-      "idx": 290,
+      "idx": 288,
       "version": "7",
       "when": 1794947961099,
       "tag": "0293_chat_surfaces",
       "breakpoints": true
     },
     {
-      "idx": 291,
+      "idx": 289,
       "version": "7",
       "when": 1794952526821,
       "tag": "0294_machine_wake_wanted",
       "breakpoints": true
     },
     {
-      "idx": 292,
+      "idx": 290,
       "version": "7",
       "when": 1794952626821,
       "tag": "0295_handed_for_user",
       "breakpoints": true
     },
     {
-      "idx": 293,
+      "idx": 291,
       "version": "7",
       "when": 1794963495178,
       "tag": "0296_run_profiles",
       "breakpoints": true
     },
     {
-      "idx": 294,
+      "idx": 292,
       "version": "7",
       "when": 1794964106130,
       "tag": "0297_operator_events_covering",
       "breakpoints": true
     },
     {
-      "idx": 295,
+      "idx": 293,
       "version": "7",
       "when": 1794984191596,
       "tag": "0298_host_powered_by",
       "breakpoints": true
     },
     {
-      "idx": 296,
+      "idx": 294,
       "version": "7",
       "when": 1794984291596,
       "tag": "0299_personal_connections",
       "breakpoints": true
     },
     {
-      "idx": 297,
+      "idx": 295,
       "version": "7",
       "when": 1794994291596,
       "tag": "0300_live_files",
       "breakpoints": true
     },
     {
-      "idx": 298,
+      "idx": 296,
       "version": "7",
       "when": 1795004291596,
       "tag": "0301_drive_files_shared",
       "breakpoints": true
     },
     {
-      "idx": 299,
+      "idx": 297,
       "version": "7",
       "when": 1795014291596,
       "tag": "0302_agent_editors",
       "breakpoints": true
     },
     {
-      "idx": 300,
+      "idx": 298,
       "version": "7",
       "when": 1795025576604,
       "tag": "0303_lodi_own_sign_in",
       "breakpoints": true
     },
     {
-      "idx": 301,
+      "idx": 299,
       "version": "7",
       "when": 1795028809526,
       "tag": "0304_claude_auth_percent",
       "breakpoints": true
     },
     {
-      "idx": 302,
+      "idx": 300,
       "version": "7",
       "when": 1795031928914,
       "tag": "0305_drive_folders",
       "breakpoints": true
     },
     {
-      "idx": 303,
+      "idx": 301,
       "version": "7",
       "when": 1795041928914,
       "tag": "0306_after_message_ids",
       "breakpoints": true
     },
     {
-      "idx": 304,
+      "idx": 302,
       "version": "7",
       "when": 1795051928914,
       "tag": "0307_workspace_reset",
       "breakpoints": true
     },
     {
-      "idx": 305,
+      "idx": 303,
       "version": "7",
       "when": 1795061928914,
       "tag": "0308_machine_disconnects",
       "breakpoints": true
     },
     {
-      "idx": 306,
+      "idx": 304,
       "version": "7",
       "when": 1795215601286,
       "tag": "0309_live_activity_devices",
       "breakpoints": true
     },
     {
-      "idx": 307,
+      "idx": 305,
       "version": "7",
       "when": 1795219383867,
       "tag": "0310_move_learned_sections",
       "breakpoints": true
     },
     {
-      "idx": 308,
+      "idx": 306,
       "version": "7",
       "when": 1795280060278,
       "tag": "0311_provider_outage_wait_index",
       "breakpoints": true
     },
     {
-      "idx": 309,
+      "idx": 307,
       "version": "7",
       "when": 1795282927263,
       "tag": "0312_file_access",
       "breakpoints": true
     },
     {
-      "idx": 310,
+      "idx": 308,
       "version": "7",
       "when": 1795292927263,
       "tag": "0313_agent_owner_role",
       "breakpoints": true
     },
     {
-      "idx": 311,
+      "idx": 309,
       "version": "7",
       "when": 1795299112482,
       "tag": "0314_reply_in_threads",
       "breakpoints": true
     },
     {
-      "idx": 312,
+      "idx": 310,
       "version": "7",
       "when": 1795305895422,
       "tag": "0315_telegram_updates",
       "breakpoints": true
     },
     {
-      "idx": 313,
+      "idx": 311,
       "version": "7",
       "when": 1795313515258,
       "tag": "0316_connector_spend",
       "breakpoints": true
     },
     {
-      "idx": 314,
+      "idx": 312,
       "version": "7",
       "when": 1795315046665,
       "tag": "0317_routine_hook_group_by",
       "breakpoints": true
     },
     {
-      "idx": 315,
+      "idx": 313,
       "version": "7",
       "when": 1795359714826,
       "tag": "0318_sweep_indexes",
       "breakpoints": true
     },
     {
-      "idx": 316,
+      "idx": 314,
       "version": "7",
       "when": 1795369719064,
       "tag": "0319_own_oauth_clients",
       "breakpoints": true
     },
     {
-      "idx": 317,
+      "idx": 315,
       "version": "7",
       "when": 1795376935126,
       "tag": "0320_brain_model_of_its_plan",
       "breakpoints": true
     },
     {
-      "idx": 318,
+      "idx": 316,
       "version": "7",
       "when": 1795379566183,
       "tag": "0321_code_sessions",
       "breakpoints": true
     },
     {
-      "idx": 319,
+      "idx": 317,
       "version": "7",
       "when": 1795383445167,
       "tag": "0322_run_cli",
       "breakpoints": true
     },
     {
-      "idx": 320,
+      "idx": 318,
       "version": "7",
       "when": 1795477389986,
       "tag": "0323_server_processes",
       "breakpoints": true
     },
     {
-      "idx": 321,
+      "idx": 319,
       "version": "7",
       "when": 1795495329302,
       "tag": "0324_account_permissions",
       "breakpoints": true
     },
     {
-      "idx": 322,
+      "idx": 320,
       "version": "7",
       "when": 1795495393705,
       "tag": "0325_channels_reply_in_threads_by_default",
       "breakpoints": true
     },
     {
-      "idx": 323,
+      "idx": 321,
       "version": "7",
       "when": 1795495438746,
       "tag": "0326_unused_agent_columns",
       "breakpoints": true
     },
     {
-      "idx": 324,
+      "idx": 322,
       "version": "7",
       "when": 1795511295066,
       "tag": "0327_open_wake_and_platform_spend_indexes",
       "breakpoints": true
     },
     {
-      "idx": 325,
+      "idx": 323,
       "version": "7",
       "when": 1795511330961,
       "tag": "0328_server_tasks",
       "breakpoints": true
     },
     {
-      "idx": 326,
+      "idx": 324,
       "version": "7",
       "when": 1795511351995,
       "tag": "0329_outbox_dedupe",
       "breakpoints": true
     },
     {
-      "idx": 327,
+      "idx": 325,
       "version": "7",
       "when": 1795511411972,
       "tag": "0330_sweep_storage",
       "breakpoints": true
     },
     {
-      "idx": 328,
+      "idx": 326,
       "version": "7",
       "when": 1795511434657,
       "tag": "0331_run_state",
       "breakpoints": true
     },
     {
-      "idx": 329,
+      "idx": 327,
       "version": "7",
       "when": 1795511446031,
       "tag": "0332_run_lookup_indexes",
       "breakpoints": true
     },
     {
-      "idx": 330,
+      "idx": 328,
       "version": "7",
       "when": 1795511477131,
       "tag": "0333_server_process_routes",
       "breakpoints": true
     },
     {
-      "idx": 331,
+      "idx": 329,
       "version": "7",
       "when": 1795511505366,
       "tag": "0334_shared_presence_limits",
       "breakpoints": true
     },
     {
-      "idx": 332,
+      "idx": 330,
       "version": "7",
       "when": 1795511527150,
       "tag": "0335_open_notification_kinds",
       "breakpoints": true
     },
     {
-      "idx": 333,
+      "idx": 331,
       "version": "7",
       "when": 1795511607122,
       "tag": "0336_client_vitals",
       "breakpoints": true
     },
     {
-      "idx": 334,
+      "idx": 332,
       "version": "7",
       "when": 1795521607122,
       "tag": "0337_proposal_review",
       "breakpoints": true
     },
     {
-      "idx": 335,
+      "idx": 333,
       "version": "7",
       "when": 1795521707122,
       "tag": "0338_right_hand_learns",
       "breakpoints": true
     },
     {
-      "idx": 336,
+      "idx": 334,
       "version": "7",
       "when": 1795521807122,
       "tag": "0339_audio_file_wave",
       "breakpoints": true
     },
     {
-      "idx": 337,
+      "idx": 335,
       "version": "7",
       "when": 1795550171282,
       "tag": "0340_channel_lead",
       "breakpoints": true
     },
     {
-      "idx": 338,
+      "idx": 336,
       "version": "7",
       "when": 1795555369214,
       "tag": "0341_surface_pin_pages",
       "breakpoints": true
     },
     {
-      "idx": 339,
+      "idx": 337,
       "version": "7",
       "when": 1795555379831,
       "tag": "0342_surface_pin_lockouts",
       "breakpoints": true
     },
     {
-      "idx": 340,
+      "idx": 338,
       "version": "7",
       "when": 1795558902756,
       "tag": "0343_client_vitals_day",
       "breakpoints": true
     },
     {
-      "idx": 341,
+      "idx": 339,
       "version": "7",
       "when": 1795568902756,
       "tag": "0344_live_asset_fonts",
       "breakpoints": true
     },
     {
-      "idx": 342,
+      "idx": 340,
       "version": "7",
       "when": 1795580284460,
       "tag": "0345_machine_moving",
       "breakpoints": true
     },
     {
-      "idx": 343,
+      "idx": 341,
       "version": "7",
       "when": 1795583938565,
       "tag": "0346_devices_help",
       "breakpoints": true
     },
     {
-      "idx": 344,
+      "idx": 342,
       "version": "7",
       "when": 1795620096284,
       "tag": "0347_approval_after_ids",
       "breakpoints": true
     },
     {
-      "idx": 345,
+      "idx": 343,
       "version": "7",
       "when": 1795620276098,
       "tag": "0348_server_instructions",
       "breakpoints": true
     },
     {
-      "idx": 346,
+      "idx": 344,
       "version": "7",
       "when": 1795620377850,
       "tag": "0349_devices_first",
       "breakpoints": true
     },
     {
-      "idx": 347,
+      "idx": 345,
       "version": "7",
       "when": 1795620378850,
       "tag": "0350_egress_share",
       "breakpoints": true
     },
     {
-      "idx": 348,
+      "idx": 346,
       "version": "7",
       "when": 1795620379850,
       "tag": "0351_egress_share_notice",
       "breakpoints": true
     },
     {
-      "idx": 349,
+      "idx": 347,
       "version": "7",
       "when": 1795620380850,
       "tag": "0352_channels_in_sectors",
       "breakpoints": true
     },
     {
-      "idx": 350,
+      "idx": 348,
       "version": "7",
       "when": 1795620554737,
       "tag": "0353_surface_nudge",
       "breakpoints": true
     },
     {
-      "idx": 351,
+      "idx": 349,
       "version": "7",
       "when": 1795632021378,
       "tag": "0354_skill_library",
       "breakpoints": true
     },
     {
-      "idx": 352,
+      "idx": 350,
       "version": "7",
       "when": 1795650395102,
       "tag": "0355_undelivered_emails",
       "breakpoints": true
     },
     {
-      "idx": 353,
+      "idx": 351,
       "version": "7",
       "when": 1795656752404,
       "tag": "0356_message_origin",
       "breakpoints": true
     },
     {
-      "idx": 354,
+      "idx": 352,
       "version": "7",
       "when": 1795664645136,
       "tag": "0357_integration_apps",
       "breakpoints": true
     },
     {
-      "idx": 355,
+      "idx": 353,
       "version": "7",
       "when": 1795664646136,
       "tag": "0358_message_app_author",
       "breakpoints": true
     },
     {
-      "idx": 356,
+      "idx": 354,
       "version": "7",
       "when": 1795712473504,
       "tag": "0359_ask_kinds",
       "breakpoints": true
     },
     {
-      "idx": 357,
+      "idx": 355,
       "version": "7",
       "when": 1795712474504,
       "tag": "0360_switched_wakes_due",
       "breakpoints": true
     },
     {
-      "idx": 358,
+      "idx": 356,
       "version": "7",
       "when": 1795732902830,
       "tag": "0361_agent_checkouts",
       "breakpoints": true
     },
     {
-      "idx": 359,
+      "idx": 357,
       "version": "7",
       "when": 1795738474115,
       "tag": "0362_device_code_model",
       "breakpoints": true
     },
     {
-      "idx": 360,
+      "idx": 358,
       "version": "7",
       "when": 1795743614220,
       "tag": "0363_machine_maintenance",
       "breakpoints": true
     },
     {
-      "idx": 361,
+      "idx": 359,
       "version": "7",
       "when": 1795743674220,
       "tag": "0364_outbox_wake",
       "breakpoints": true
     },
     {
-      "idx": 362,
+      "idx": 360,
       "version": "7",
       "when": 1795792167189,
       "tag": "0365_egress_lent_at",
       "breakpoints": true
     },
     {
-      "idx": 363,
+      "idx": 361,
       "version": "7",
       "when": 1795792227189,
       "tag": "0366_sidebar_sections",
       "breakpoints": true
     },
     {
-      "idx": 364,
+      "idx": 362,
       "version": "7",
       "when": 1795810742731,
       "tag": "0367_model_output_limits",
       "breakpoints": true
     },
     {
-      "idx": 365,
+      "idx": 363,
       "version": "7",
       "when": 1795815963197,
       "tag": "0368_tool_label_words",
       "breakpoints": true
     },
     {
-      "idx": 366,
+      "idx": 364,
       "version": "7",
       "when": 1795819522705,
       "tag": "0369_egress_only",
       "breakpoints": true
     },
     {
-      "idx": 367,
+      "idx": 365,
       "version": "7",
       "when": 1795829522705,
       "tag": "0370_onboarding_first_agents",
       "breakpoints": true
     },
     {
-      "idx": 368,
+      "idx": 366,
       "version": "7",
       "when": 1795909733125,
       "tag": "0371_agent_proxies",
       "breakpoints": true
     },
     {
-      "idx": 369,
+      "idx": 367,
       "version": "7",
       "when": 1795915922705,
       "tag": "0372_first_delivery_rest",
       "breakpoints": true
     },
     {
-      "idx": 370,
+      "idx": 368,
       "version": "7",
       "when": 1795916522705,
       "tag": "0373_no_gemini_usage",
       "breakpoints": true
     },
     {
-      "idx": 371,
+      "idx": 369,
       "version": "7",
       "when": 1795939733125,
       "tag": "0374_oauth_loopback_return",
       "breakpoints": true
     },
     {
+      "idx": 370,
+      "version": "7",
+      "when": 1796114151728,
+      "tag": "0375_connection_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797343747747,
+      "tag": "0376_outside_asks",
+      "breakpoints": true
+    },
+    {
       "idx": 372,
       "version": "7",
-      "when": 1795949733125,
+      "when": 1797343747748,
       "tag": "0375_live_activity_channels",
       "breakpoints": true
     },
     {
       "idx": 373,
       "version": "7",
-      "when": 1796158082254,
+      "when": 1797343747749,
       "tag": "0376_agent_own_mcp",
       "breakpoints": true
     },
     {
       "idx": 374,
       "version": "7",
-      "when": 1796176535799,
+      "when": 1797343747750,
       "tag": "0377_voice_live_ref",
       "breakpoints": true
     },
     {
       "idx": 375,
       "version": "7",
-      "when": 1796180410428,
+      "when": 1797343747751,
       "tag": "0378_keep_computer_shell",
       "breakpoints": true
     },
     {
       "idx": 376,
       "version": "7",
-      "when": 1796180439271,
+      "when": 1797343747752,
       "tag": "0379_github_poll_cursors",
       "breakpoints": true
     },
     {
       "idx": 377,
       "version": "7",
-      "when": 1796180463324,
+      "when": 1797343747753,
       "tag": "0380_agent_own_mcp_servers",
       "breakpoints": true
     },
     {
       "idx": 378,
       "version": "7",
-      "when": 1796214499866,
+      "when": 1797343747754,
       "tag": "0381_agent_talk_asks",
       "breakpoints": true
     },
     {
       "idx": 379,
       "version": "7",
-      "when": 1796214500866,
+      "when": 1797343747755,
       "tag": "0382_agents_setup_used",
       "breakpoints": true
     },
     {
       "idx": 380,
       "version": "7",
-      "when": 1796230467112,
+      "when": 1797343747756,
       "tag": "0383_agent_notebook",
       "breakpoints": true
     },
     {
       "idx": 381,
       "version": "7",
-      "when": 1796247079778,
+      "when": 1797343747757,
       "tag": "0384_right_hand_seat_computer",
       "breakpoints": true
     },
     {
       "idx": 382,
       "version": "7",
-      "when": 1796252036608,
+      "when": 1797343747758,
       "tag": "0385_machine_moved_to",
       "breakpoints": true
     },
     {
       "idx": 383,
       "version": "7",
-      "when": 1796259018939,
+      "when": 1797343747759,
       "tag": "0386_dm_agents",
       "breakpoints": true
     },
     {
       "idx": 384,
       "version": "7",
-      "when": 1796259262518,
+      "when": 1797343747760,
       "tag": "0387_channels_reply_in_channel_by_default",
       "breakpoints": true
     },
     {
       "idx": 385,
       "version": "7",
-      "when": 1796259300000,
+      "when": 1797343747761,
       "tag": "0388_code_session_plan",
       "breakpoints": true
     },
     {
       "idx": 386,
       "version": "7",
-      "when": 1796269300000,
+      "when": 1797343747762,
       "tag": "0389_proposal_review_locale",
       "breakpoints": true
     },
     {
       "idx": 387,
       "version": "7",
-      "when": 1796325001288,
+      "when": 1797343747763,
       "tag": "0390_consultation_close_reason",
       "breakpoints": true
     },
     {
       "idx": 388,
       "version": "7",
-      "when": 1796326878405,
+      "when": 1797343747764,
       "tag": "0391_routine_event_filter",
       "breakpoints": true
     },
     {
       "idx": 389,
       "version": "7",
-      "when": 1796393619115,
+      "when": 1797343747765,
       "tag": "0392_right_hand_agent_folder",
       "breakpoints": true
     },
     {
       "idx": 390,
       "version": "7",
-      "when": 1796409343351,
+      "when": 1797343747766,
       "tag": "0393_account_signed_in_at",
       "breakpoints": true
     },
     {
       "idx": 391,
       "version": "7",
-      "when": 1796412410827,
+      "when": 1797343747767,
       "tag": "0394_account_signed_out_reason",
       "breakpoints": true
     },
     {
       "idx": 392,
       "version": "7",
-      "when": 1796412510827,
+      "when": 1797343747768,
       "tag": "0395_provisioning_reason_capacity",
       "breakpoints": true
     },
     {
       "idx": 393,
       "version": "7",
-      "when": 1796412610827,
+      "when": 1797343747769,
       "tag": "0396_task_after",
       "breakpoints": true
     },
     {
       "idx": 394,
       "version": "7",
-      "when": 1796473106837,
+      "when": 1797343747770,
       "tag": "0397_account_provider_hold",
       "breakpoints": true
     },
     {
       "idx": 395,
       "version": "7",
-      "when": 1796473166837,
+      "when": 1797343747771,
       "tag": "0398_stop_weekly_checks",
       "breakpoints": true
     },
     {
       "idx": 396,
       "version": "7",
-      "when": 1796498284794,
+      "when": 1797343747772,
       "tag": "0399_workspace_kpis",
       "breakpoints": true
     },
     {
       "idx": 397,
       "version": "7",
-      "when": 1796513522803,
+      "when": 1797343747773,
       "tag": "0400_agent_quality_weeks",
       "breakpoints": true
     },
     {
       "idx": 398,
       "version": "7",
-      "when": 1796523522803,
+      "when": 1797343747774,
       "tag": "0401_product_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1797343747775,
+      "tag": "0402_outbox_open_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1797343747776,
+      "tag": "0403_ask_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1797343747777,
+      "tag": "0404_run_and_lane_indexes",
       "breakpoints": true
     },
     {
       "idx": 402,
       "version": "7",
-      "when": 1796595338929,
-      "tag": "0402_outbox_open_dedupe",
+      "when": 1797343747778,
+      "tag": "0405_lodi_brand_look",
       "breakpoints": true
     },
     {
       "idx": 403,
       "version": "7",
-      "when": 1796605338929,
-      "tag": "0403_ask_location",
+      "when": 1797343747779,
+      "tag": "0406_product_analytics_choice",
       "breakpoints": true
     },
     {
       "idx": 404,
       "version": "7",
-      "when": 1796605339929,
-      "tag": "0404_run_and_lane_indexes",
+      "when": 1797343747780,
+      "tag": "0407_site_icons",
       "breakpoints": true
     },
     {
       "idx": 405,
       "version": "7",
-      "when": 1796678194422,
-      "tag": "0405_lodi_brand_look",
+      "when": 1797343747781,
+      "tag": "0408_code_session_work",
       "breakpoints": true
     },
     {
       "idx": 406,
       "version": "7",
-      "when": 1796684027863,
-      "tag": "0406_product_analytics_choice",
+      "when": 1797343747782,
+      "tag": "0409_surface_accounts",
       "breakpoints": true
     },
     {
       "idx": 407,
       "version": "7",
-      "when": 1796697460353,
-      "tag": "0407_site_icons",
+      "when": 1797343747783,
+      "tag": "0410_surface_reactions",
       "breakpoints": true
     },
     {
       "idx": 408,
       "version": "7",
-      "when": 1796707460353,
-      "tag": "0408_code_session_work",
+      "when": 1797343747784,
+      "tag": "0411_agent_plugins",
       "breakpoints": true
     },
     {
       "idx": 409,
       "version": "7",
-      "when": 1796707461353,
-      "tag": "0409_surface_accounts",
+      "when": 1797343747785,
+      "tag": "0412_approval_decided_via_app",
       "breakpoints": true
     },
     {
       "idx": 410,
       "version": "7",
-      "when": 1796715897198,
-      "tag": "0410_surface_reactions",
+      "when": 1797343747786,
+      "tag": "0413_video_generation",
       "breakpoints": true
     },
     {
       "idx": 411,
       "version": "7",
-      "when": 1796717460353,
-      "tag": "0411_agent_plugins",
+      "when": 1797343747787,
+      "tag": "0414_codex_credits_switch",
       "breakpoints": true
     },
     {
       "idx": 412,
       "version": "7",
-      "when": 1796775366121,
-      "tag": "0412_approval_decided_via_app",
+      "when": 1797343747788,
+      "tag": "0415_custom_tools_level_on_arrival",
       "breakpoints": true
     },
     {
       "idx": 413,
       "version": "7",
-      "when": 1796785366121,
-      "tag": "0413_video_generation",
+      "when": 1797343747789,
+      "tag": "0416_secret_request_vault",
       "breakpoints": true
     },
     {
       "idx": 414,
       "version": "7",
-      "when": 1796833998299,
-      "tag": "0414_codex_credits_switch",
+      "when": 1797343747790,
+      "tag": "0417_agent_pictures",
       "breakpoints": true
     },
     {
       "idx": 415,
       "version": "7",
-      "when": 1796843998299,
-      "tag": "0415_custom_tools_level_on_arrival",
+      "when": 1797343747791,
+      "tag": "0418_widget_grid_sizes",
       "breakpoints": true
     },
     {
       "idx": 416,
       "version": "7",
-      "when": 1796853998299,
-      "tag": "0416_secret_request_vault",
+      "when": 1797343747792,
+      "tag": "0419_trusted_webhook_routines",
       "breakpoints": true
     },
     {
       "idx": 417,
       "version": "7",
-      "when": 1796863998299,
-      "tag": "0417_agent_pictures",
+      "when": 1797343747793,
+      "tag": "0420_egress_stalled_at",
       "breakpoints": true
     },
     {
       "idx": 418,
       "version": "7",
-      "when": 1796873998299,
-      "tag": "0418_widget_grid_sizes",
+      "when": 1797343747794,
+      "tag": "0421_search_fold",
       "breakpoints": true
     },
     {
       "idx": 419,
       "version": "7",
-      "when": 1796905002114,
-      "tag": "0419_trusted_webhook_routines",
+      "when": 1797343747795,
+      "tag": "0422_secret_request_items",
       "breakpoints": true
     },
     {
       "idx": 420,
       "version": "7",
-      "when": 1796914405746,
-      "tag": "0420_egress_stalled_at",
+      "when": 1797343747796,
+      "tag": "0423_widget_alerts_not_waiting",
       "breakpoints": true
     },
     {
       "idx": 421,
       "version": "7",
-      "when": 1796921927797,
-      "tag": "0421_search_fold",
+      "when": 1797343747797,
+      "tag": "0424_usage_cost_estimated",
       "breakpoints": true
     },
     {
       "idx": 422,
       "version": "7",
-      "when": 1796945656966,
-      "tag": "0422_secret_request_items",
+      "when": 1797343747798,
+      "tag": "0425_handed_thread_works",
       "breakpoints": true
     },
     {
       "idx": 423,
       "version": "7",
-      "when": 1797029769525,
-      "tag": "0423_widget_alerts_not_waiting",
+      "when": 1797343747799,
+      "tag": "0426_read_seen_at",
       "breakpoints": true
     },
     {
       "idx": 424,
       "version": "7",
-      "when": 1797058199431,
-      "tag": "0424_usage_cost_estimated",
+      "when": 1797343747800,
+      "tag": "0427_oauth_state_issuer",
       "breakpoints": true
     },
     {
       "idx": 425,
       "version": "7",
-      "when": 1797061779459,
-      "tag": "0425_handed_thread_works",
+      "when": 1797343747801,
+      "tag": "0428_oauth_state_issuer_required",
       "breakpoints": true
     },
     {
       "idx": 426,
       "version": "7",
-      "when": 1797061879459,
-      "tag": "0426_read_seen_at",
+      "when": 1797343747802,
+      "tag": "0429_calls",
       "breakpoints": true
     },
     {
       "idx": 427,
       "version": "7",
-      "when": 1797079526174,
-      "tag": "0427_oauth_state_issuer",
+      "when": 1797343747803,
+      "tag": "0430_usage_kind_voice",
       "breakpoints": true
     },
     {
       "idx": 428,
       "version": "7",
-      "when": 1797080539316,
-      "tag": "0428_oauth_state_issuer_required",
+      "when": 1797343747804,
+      "tag": "0431_leftovers_out_of_schema",
       "breakpoints": true
     },
     {
       "idx": 429,
       "version": "7",
-      "when": 1797092336073,
-      "tag": "0429_calls",
+      "when": 1797343747805,
+      "tag": "0432_push_devices_app_version",
       "breakpoints": true
     },
     {
       "idx": 430,
       "version": "7",
-      "when": 1797092340399,
-      "tag": "0430_usage_kind_voice",
+      "when": 1797343747806,
+      "tag": "0433_bigger_computer",
       "breakpoints": true
     },
     {
       "idx": 431,
       "version": "7",
-      "when": 1797114826771,
-      "tag": "0431_leftovers_out_of_schema",
+      "when": 1797343747807,
+      "tag": "0434_drive_public_links",
       "breakpoints": true
     },
     {
       "idx": 432,
       "version": "7",
-      "when": 1797120190500,
-      "tag": "0432_push_devices_app_version",
+      "when": 1797343747808,
+      "tag": "0435_mcp_initial_agents",
       "breakpoints": true
     },
     {
       "idx": 433,
       "version": "7",
-      "when": 1797128260531,
-      "tag": "0433_bigger_computer",
+      "when": 1797343747809,
+      "tag": "0436_drop_schema_leftovers",
       "breakpoints": true
     },
     {
       "idx": 434,
       "version": "7",
-      "when": 1797133531044,
-      "tag": "0434_drive_public_links",
+      "when": 1797343747810,
+      "tag": "0437_drive_links_until_revoked",
       "breakpoints": true
     },
     {
       "idx": 435,
       "version": "7",
-      "when": 1797133537127,
-      "tag": "0435_mcp_initial_agents",
+      "when": 1797343747811,
+      "tag": "0438_browser_devices",
       "breakpoints": true
     },
     {
       "idx": 436,
       "version": "7",
-      "when": 1797161658717,
-      "tag": "0436_drop_schema_leftovers",
+      "when": 1797343747812,
+      "tag": "0439_bigger_disk",
       "breakpoints": true
     },
     {
       "idx": 437,
       "version": "7",
-      "when": 1797164583353,
-      "tag": "0437_drive_links_until_revoked",
+      "when": 1797343747813,
+      "tag": "0440_add_conversation_hot_indexes",
       "breakpoints": true
     },
     {
       "idx": 438,
       "version": "7",
-      "when": 1797167768408,
-      "tag": "0438_browser_devices",
+      "when": 1797343747814,
+      "tag": "0441_memory_links",
       "breakpoints": true
     },
     {
       "idx": 439,
       "version": "7",
-      "when": 1797198422716,
-      "tag": "0439_bigger_disk",
+      "when": 1797343747815,
+      "tag": "0442_progress_notes",
       "breakpoints": true
     },
     {
       "idx": 440,
       "version": "7",
-      "when": 1797203491284,
-      "tag": "0440_add_conversation_hot_indexes",
+      "when": 1797343747816,
+      "tag": "0443_search_fold_tsv",
       "breakpoints": true
     },
     {
       "idx": 441,
       "version": "7",
-      "when": 1797214930959,
-      "tag": "0441_memory_links",
+      "when": 1797343747817,
+      "tag": "0444_server_process_external",
       "breakpoints": true
     },
     {
       "idx": 442,
       "version": "7",
-      "when": 1797218762818,
-      "tag": "0442_progress_notes",
+      "when": 1797343747818,
+      "tag": "0445_process_hellos_busy",
       "breakpoints": true
     },
     {
       "idx": 443,
       "version": "7",
-      "when": 1797252655400,
-      "tag": "0443_search_fold_tsv",
+      "when": 1797343747819,
+      "tag": "0448_revoke_public_drive_collections",
       "breakpoints": true
     },
     {
       "idx": 444,
       "version": "7",
-      "when": 1797273397373,
-      "tag": "0444_server_process_external",
+      "when": 1797343747820,
+      "tag": "0452_widget_read_recipes",
       "breakpoints": true
     },
     {
       "idx": 445,
       "version": "7",
-      "when": 1797281774113,
-      "tag": "0445_process_hellos_busy",
-      "breakpoints": true
-    },
-    {
-      "idx": 448,
-      "version": "7",
-      "when": 1797290353331,
-      "tag": "0448_revoke_public_drive_collections",
-      "breakpoints": true
-    },
-    {
-      "idx": 452,
-      "version": "7",
-      "when": 1797290975304,
-      "tag": "0452_widget_read_recipes",
-      "breakpoints": true
-    },
-    {
-      "idx": 453,
-      "version": "7",
-      "when": 1797308413856,
+      "when": 1797343747821,
       "tag": "0453_dashboard_workspace_default",
       "breakpoints": true
     },
     {
-      "idx": 454,
+      "idx": 446,
       "version": "7",
-      "when": 1797342407718,
+      "when": 1797343747822,
       "tag": "0454_agent_voice_source",
       "breakpoints": true
     },
     {
-      "idx": 455,
+      "idx": 447,
       "version": "7",
       "when": 1797374097904,
       "tag": "0455_brain_model_not_image",
       "breakpoints": true
     },
     {
-      "idx": 456,
+      "idx": 448,
       "version": "7",
       "when": 1797430847821,
       "tag": "0456_call_participant_media",
       "breakpoints": true
     },
     {
-      "idx": 462,
+      "idx": 449,
       "version": "7",
       "when": 1797437770135,
       "tag": "0462_oauth_client_retired",
       "breakpoints": true
     },
     {
-      "idx": 464,
+      "idx": 450,
       "version": "7",
       "when": 1797444504570,
       "tag": "0464_approvals_always_off",
       "breakpoints": true
     },
     {
-      "idx": 465,
+      "idx": 451,
       "version": "7",
       "when": 1797448455448,
       "tag": "0465_routing_dropped",
       "breakpoints": true
     },
     {
-      "idx": 466,
+      "idx": 452,
       "version": "7",
       "when": 1797455064378,
       "tag": "0466_call_stage",
       "breakpoints": true
     },
     {
-      "idx": 467,
+      "idx": 453,
       "version": "7",
       "when": 1797455259622,
       "tag": "0467_call_recordings",
       "breakpoints": true
     },
     {
-      "idx": 468,
+      "idx": 454,
       "version": "7",
       "when": 1797465831340,
       "tag": "0468_agent_camera_scene",
       "breakpoints": true
     },
     {
-      "idx": 469,
+      "idx": 455,
       "version": "7",
       "when": 1797476636520,
       "tag": "0469_agent_share_office",
       "breakpoints": true
     },
     {
-      "idx": 470,
+      "idx": 456,
       "version": "7",
       "when": 1797583508603,
       "tag": "0470_recording_started_by_agent",
       "breakpoints": true
     },
     {
-      "idx": 471,
+      "idx": 457,
       "version": "7",
       "when": 1797590122197,
       "tag": "0471_routine_scripts",
       "breakpoints": true
     },
     {
-      "idx": 476,
+      "idx": 458,
       "version": "7",
       "when": 1797608609735,
       "tag": "0476_wiki_git_sync",
       "breakpoints": true
     },
     {
-      "idx": 477,
+      "idx": 459,
       "version": "7",
       "when": 1797634764467,
       "tag": "0477_skill_scope_history",
       "breakpoints": true
     },
     {
-      "idx": 478,
+      "idx": 460,
       "version": "7",
       "when": 1797644951350,
       "tag": "0478_captcha_recovery",
       "breakpoints": true
     },
     {
-      "idx": 479,
+      "idx": 461,
       "version": "7",
       "when": 1797738788532,
       "tag": "0479_outbox_open_created",
       "breakpoints": true
     },
     {
-      "idx": 480,
+      "idx": 462,
       "version": "7",
       "when": 1797744398091,
       "tag": "0480_connected_coding",
       "breakpoints": true
     },
     {
-      "idx": 481,
+      "idx": 463,
       "version": "7",
       "when": 1797776362682,
       "tag": "0481_call_utterance_mark",
       "breakpoints": true
     },
     {
-      "idx": 484,
+      "idx": 464,
       "version": "7",
       "when": 1797790987155,
       "tag": "0484_surface_link_avatar",
       "breakpoints": true
     },
     {
-      "idx": 486,
+      "idx": 465,
       "version": "7",
       "when": 1797802326400,
       "tag": "0486_captcha_outcome_days",
       "breakpoints": true
     },
     {
-      "idx": 491,
+      "idx": 466,
       "version": "7",
       "when": 1797852644164,
       "tag": "0491_mcp_calls_limit",
       "breakpoints": true
     },
     {
-      "idx": 492,
+      "idx": 467,
       "version": "7",
       "when": 1797864458644,
       "tag": "0492_machine_connector_pairings",
       "breakpoints": true
     },
     {
-      "idx": 493,
+      "idx": 468,
       "version": "7",
       "when": 1797910179136,
       "tag": "0493_widget_looks",
       "breakpoints": true
     },
     {
-      "idx": 494,
+      "idx": 469,
       "version": "7",
       "when": 1797922111994,
       "tag": "0494_surface_call_routed",
       "breakpoints": true
     },
     {
-      "idx": 495,
+      "idx": 470,
       "version": "7",
       "when": 1797926371031,
       "tag": "0495_cli_releases",
       "breakpoints": true
     },
     {
-      "idx": 496,
+      "idx": 471,
       "version": "7",
       "when": 1797933517043,
       "tag": "0496_learned_models",
       "breakpoints": true
     },
     {
-      "idx": 497,
+      "idx": 472,
       "version": "7",
       "when": 1797951230361,
       "tag": "0497_cli_tool_steps_index",
       "breakpoints": true
     },
     {
-      "idx": 498,
+      "idx": 473,
       "version": "7",
       "when": 1797957476704,
       "tag": "0498_file_uploads",
       "breakpoints": true
     },
     {
-      "idx": 502,
+      "idx": 474,
       "version": "7",
       "when": 1797961369539,
       "tag": "0502_browser_desktop_app",
       "breakpoints": true
     },
     {
-      "idx": 503,
+      "idx": 475,
       "version": "7",
       "when": 1797975838969,
       "tag": "0503_call_screen_by",
       "breakpoints": true
     },
     {
-      "idx": 506,
+      "idx": 476,
       "version": "7",
       "when": 1797982992073,
       "tag": "0506_agent_run_browser_machine",
       "breakpoints": true
     },
     {
-      "idx": 512,
+      "idx": 477,
       "version": "7",
       "when": 1797985103716,
       "tag": "0512_browser_device_machine",
       "breakpoints": true
     },
     {
-      "idx": 513,
+      "idx": 478,
       "version": "7",
       "when": 1797994090461,
       "tag": "0513_handoff_call",
       "breakpoints": true
     },
     {
-      "idx": 514,
+      "idx": 479,
       "version": "7",
       "when": 1798003928010,
       "tag": "0514_call_meetings",
       "breakpoints": true
     },
     {
-      "idx": 515,
+      "idx": 480,
       "version": "7",
       "when": 1798008064134,
       "tag": "0515_meeting_invites",
       "breakpoints": true
     },
     {
-      "idx": 516,
+      "idx": 481,
       "version": "7",
       "when": 1798014405786,
       "tag": "0516_machine_account_missing_since",
       "breakpoints": true
     },
     {
-      "idx": 517,
+      "idx": 482,
       "version": "7",
       "when": 1798034764390,
       "tag": "0517_run_foreign_key_indexes",
       "breakpoints": true
     },
     {
-      "idx": 518,
+      "idx": 483,
       "version": "7",
       "when": 1798036254471,
       "tag": "0518_call_participant_ai",
       "breakpoints": true
     },
     {
-      "idx": 522,
+      "idx": 484,
       "version": "7",
       "when": 1798038843089,
       "tag": "0522_routine_model",
       "breakpoints": true
     },
     {
-      "idx": 523,
+      "idx": 485,
       "version": "7",
       "when": 1798041974040,
       "tag": "0523_search_and_usage_upkeep",
       "breakpoints": true
     },
     {
-      "idx": 525,
+      "idx": 486,
       "version": "7",
       "when": 1798047394144,
       "tag": "0525_push_devices_elsewhere",
       "breakpoints": true
     },
     {
-      "idx": 526,
+      "idx": 487,
       "version": "7",
       "when": 1798055407501,
       "tag": "0526_agent_mail",
       "breakpoints": true
     },
     {
-      "idx": 527,
+      "idx": 488,
       "version": "7",
       "when": 1798055841045,
       "tag": "0527_calendar_calls",
       "breakpoints": true
     },
     {
-      "idx": 528,
+      "idx": 489,
       "version": "7",
       "when": 1798063756303,
       "tag": "0528_call_guests_and_pace",
       "breakpoints": true
     },
     {
-      "idx": 529,
+      "idx": 490,
       "version": "7",
       "when": 1798097712116,
       "tag": "0529_new_workspaces_never_ask",
       "breakpoints": true
     },
     {
-      "idx": 530,
+      "idx": 491,
       "version": "7",
       "when": 1798100890944,
       "tag": "0530_agent_mail_domains",
       "breakpoints": true
     },
     {
-      "idx": 531,
+      "idx": 492,
       "version": "7",
       "when": 1798101230520,
       "tag": "0531_device_description",
       "breakpoints": true
     },
     {
-      "idx": 532,
+      "idx": 493,
       "version": "7",
       "when": 1798104928043,
       "tag": "0532_meeting_people",
       "breakpoints": true
     },
     {
-      "idx": 533,
+      "idx": 494,
       "version": "7",
       "when": 1798108438489,
       "tag": "0533_agent_mail_answers",
       "breakpoints": true
     },
     {
-      "idx": 534,
+      "idx": 495,
       "version": "7",
       "when": 1798114036509,
       "tag": "0534_coding_sessions",
       "breakpoints": true
     },
     {
-      "idx": 535,
+      "idx": 496,
       "version": "7",
       "when": 1798127232519,
       "tag": "0535_account_named",
       "breakpoints": true
     },
     {
-      "idx": 536,
+      "idx": 497,
       "version": "7",
       "when": 1798144875450,
       "tag": "0536_agent_mail_flags",
       "breakpoints": true
     },
     {
-      "idx": 537,
+      "idx": 498,
       "version": "7",
       "when": 1798154349277,
       "tag": "0537_agent_calls",
       "breakpoints": true
     },
     {
-      "idx": 538,
+      "idx": 499,
       "version": "7",
       "when": 1798167528216,
       "tag": "0538_agent_mailbox",
       "breakpoints": true
     },
     {
-      "idx": 539,
+      "idx": 500,
       "version": "7",
       "when": 1798189336950,
       "tag": "0539_connection_signed_in_by",
       "breakpoints": true
     },
     {
-      "idx": 540,
+      "idx": 501,
       "version": "7",
       "when": 1798194806470,
       "tag": "0540_machine_holds_restart",
       "breakpoints": true
     },
     {
-      "idx": 541,
+      "idx": 502,
       "version": "7",
       "when": 1798221369357,
       "tag": "0541_public_link_ended",
       "breakpoints": true
     },
     {
-      "idx": 542,
+      "idx": 503,
       "version": "7",
       "when": 1798231819576,
       "tag": "0542_message_versions",
       "breakpoints": true
     },
     {
-      "idx": 543,
+      "idx": 504,
       "version": "7",
       "when": 1798237075837,
       "tag": "0543_agents_paused",
       "breakpoints": true
     },
     {
-      "idx": 544,
+      "idx": 505,
       "version": "7",
       "when": 1798253690635,
       "tag": "0544_call_seat_dropped",
       "breakpoints": true
     },
     {
-      "idx": 545,
+      "idx": 506,
       "version": "7",
       "when": 1798262680617,
       "tag": "0545_connection_preset",
       "breakpoints": true
     },
     {
-      "idx": 546,
+      "idx": 507,
       "version": "7",
       "when": 1798265164923,
       "tag": "0546_approval_unasked_for",
       "breakpoints": true
     },
     {
-      "idx": 547,
+      "idx": 508,
       "version": "7",
       "when": 1798273380232,
       "tag": "0547_computer_wait_index",
       "breakpoints": true
     },
     {
-      "idx": 548,
+      "idx": 509,
       "version": "7",
       "when": 1798295583168,
       "tag": "0548_widget_words_by",

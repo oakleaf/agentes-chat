@@ -460,6 +460,7 @@ export async function setAgentScopes(
   // is refused (taking it off is anyone's who may change the agent).
   const ids = [...new Set(grants.flatMap((g) => g.connectionId ?? []))];
   if (ids.length > 0) {
+    await refuseOthersOwn(db, agentId, grants);
     const theirs = await db
       .select({ id: schema.connectorConnections.id })
       .from(schema.connectorConnections)
@@ -500,6 +501,26 @@ export async function setAgentScopes(
 }
 
 /** Adds grants without permission checks: for internal setup (new agents, tests). */
+/** Another agent's own connection (ADR 0270) is never given to this one, by any way of granting. */
+async function refuseOthersOwn(db: Executor, agentId: string, grants: ScopeGrant[]) {
+  const ids = [...new Set(grants.flatMap((g) => g.connectionId ?? []))];
+  if (ids.length === 0) return;
+  const othersOwn = await db
+    .select({ id: schema.connectorConnections.id })
+    .from(schema.connectorConnections)
+    .where(
+      and(
+        inArray(schema.connectorConnections.id, ids),
+        isNotNull(schema.connectorConnections.agentId),
+        ne(schema.connectorConnections.agentId, agentId),
+      ),
+    )
+    .limit(1);
+  if (othersOwn.length > 0) {
+    throw new ValidationError("This connection signs in as another agent", "connector.other_agent");
+  }
+}
+
 export async function grantScopes(
   db: Executor,
   orgId: string,
@@ -508,6 +529,7 @@ export async function grantScopes(
   grantedByUserId: string | null = null,
 ) {
   if (grants.length === 0) return;
+  await refuseOthersOwn(db, agentId, grants);
   caches.scopes.delete(`${orgId}:${agentId}`);
   await db
     .insert(agentScopes)

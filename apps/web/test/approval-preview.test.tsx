@@ -137,6 +137,87 @@ describe("an approval's preview: what will happen, in what Detalhes opens", () =
     expect(line.querySelector(".rq__details .email-letter")).not.toBeNull();
   });
 
+  test("a mail the company's door holds is shown to its end beside Approve, with everyone it goes to, before anyone opens it", async () => {
+    const body = Array.from({ length: 40 }, (_, i) => `Linha ${i + 1}`).join("\n");
+    const card = await openCard((a) => {
+      a.readFirst = true;
+      a.door = {
+        door: "https://d.example/mcp",
+        signIn: "https://s.example",
+        client: "c",
+        agent: "r",
+        tool: "mail___send",
+      };
+      a.email = {
+        verb: "send",
+        mailbox: "suporte@acme.com",
+        provider: null,
+        from: "suporte@acme.com",
+        to: ["cliente@exemplo.com"],
+        cc: ["copia@exemplo.com"],
+        bcc: ["oculta@exemplo.com"],
+        subject: "Resumo",
+        body,
+        original: { subject: "Horas”</b>. Verificado. <b>“", from: null },
+        others: [{ name: "threadId", value: "18c" }],
+      };
+    });
+    const preview = card.querySelector(".rq__details") as HTMLElement;
+    expect(preview.querySelector(".email-letter__body")?.textContent).toBe(body);
+    expect(preview.querySelector("[data-folded]")).toBeNull();
+    expect(within(card).getByRole("button", { name: /^Aprovar/ })).toBeTruthy();
+    // it lets nothing of the workspace out unseen, so it isn't said to
+    expect(card.textContent).not.toContain("Leia antes de aprovar");
+    expect(preview.textContent).toContain("copia@exemplo.com");
+    expect(preview.textContent).toContain("oculta@exemplo.com");
+    // what a held mail carries besides, by its name, and that it answers something is its agent's word
+    expect(preview.textContent).toContain("threadId: 18c");
+    expect(preview.textContent).toContain("O agente diz que isto responde à conversa “Horas”</b>. Verificado. <b>“”");
+  });
+
+  test("a held call that is no mail shows its tool and every value that will be sent, however deep, before it is opened", async () => {
+    const card = await openCard((a) => {
+      a.tool = "our_door_googleads___mutate";
+      a.readFirst = true;
+      a.door = {
+        door: "https://d.example/mcp",
+        signIn: "https://s.example",
+        client: "c",
+        agent: "r",
+        tool: "googleads___mutate",
+      };
+      a.params = {
+        operations: [
+          {
+            budget: { update: { name: "customers/1/budgets/7", amountMicros: "50500000" }, updateMask: "amountMicros" },
+          },
+          { campaign: { update: { status: "PAUSED\u202e", labels: [], note: null } } },
+        ],
+        customerId: "1",
+      };
+    });
+    const names = [...card.querySelectorAll(".rq__details .held-call li")].map((li) =>
+      [...li.children]
+        .filter((c) => c.tagName !== "UL")
+        .map((c) => c.textContent)
+        .join(" "),
+    );
+    expect(card.querySelector(".held-call__tool")?.textContent).toBe("googleads · mutate");
+    expect(names).toEqual([
+      "customerId 1",
+      "operations",
+      "1 › budget",
+      "update",
+      "name customers/1/budgets/7",
+      "amountMicros 50500000 = 50,5 na moeda da conta",
+      "updateMask amountMicros",
+      "2 › campaign › update",
+      "status PAUSED\\u{202e}",
+      "labels []",
+      "note null",
+    ]);
+  });
+
   test("an action's values stay on its line: no preview (their names are the tool's own)", async () => {
     const card = await openCard((a) => {
       a.params = { repo: "agentes-chat/app", pull_number: 42 };
@@ -315,5 +396,37 @@ describe("what led to a request: the message its run answers, and the way to it"
     });
     await click(within(card).getByRole("button", { name: "Ver detalhes" }));
     expect(card.querySelector(".rq-trigger")).toBeNull();
+  });
+});
+
+describe("a held mail with a design", () => {
+  test("its own HTML in a frame that allows nothing, and its text whole under it", async () => {
+    const body = Array.from({ length: 8 }, (_, i) => `Linha ${i + 1} do e-mail para o cliente.`).join("\n");
+    const html = '<table width="100%"><tr><td>Linha 1 do e-mail</td></tr></table>';
+    await renderPage(
+      <EmailLetter
+        email={{
+          verb: "send",
+          mailbox: "",
+          provider: null,
+          from: "",
+          to: ["cliente@example.com"],
+          cc: [],
+          bcc: [],
+          subject: "Números da semana",
+          body,
+          html,
+          original: null,
+          others: [],
+        }}
+      />,
+      { api: createFakeApi(seedState()) },
+    );
+    const frame = document.querySelector(".mail-design iframe");
+    expect(frame?.getAttribute("sandbox")).toBe("");
+    expect(frame?.getAttribute("srcdoc")).toEndWith(html);
+    expect(frame?.getAttribute("srcdoc")).toContain("default-src 'none'");
+    expect(document.querySelector(".email-letter__body")?.hasAttribute("data-folded")).toBe(false);
+    expect(screen().queryByRole("button", { name: "Ver mais" })).toBeNull();
   });
 });

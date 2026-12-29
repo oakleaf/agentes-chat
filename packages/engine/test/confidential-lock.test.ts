@@ -139,6 +139,7 @@ const KEPT = [
   "vault_change_record",
   "vault_list_records",
   "vault_read_record",
+  "vault_search_records",
 ];
 
 describe("the list", () => {

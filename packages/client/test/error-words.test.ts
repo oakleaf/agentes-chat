@@ -632,6 +632,12 @@ const PLAIN_LINE = new Set([
   "call.media_refused",
   "call.media_replaced",
   "call.media_full",
+  // A request its company's door holds, approved from an app that gives no yes there: this app always does.
+  "door.elsewhere",
+  // Another system's request (ADR 0273): its card offers only its two buttons, which are never refused with this.
+  "approval.outside",
+  // A brain page read from a run's map (ADR 0272): the app reads the brain's name off the run, never typed.
+  "page.brain",
   // A proxy card saved twice (ADR 0262): once saved, the card shows it and has no Save left.
   "proxy.card_saved",
   // A person's open on a computer whose Google Chrome is too old: the address bar words it (`openRefusalKey`), with

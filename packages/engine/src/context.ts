@@ -3963,10 +3963,11 @@ export function toTurns(
       continue;
     }
     // A resumed computer session only sees messages after its own last turn. A result returned from a thread
-    // is new to this session, even when the same agent wrote it.
+    // is new to this session, even when the same agent wrote it. Another system's words posted under its name
+    // (ADR 0273) are not its own: it reads them as everyone does.
     const elsewhere = options.otherThreadMessages?.has(m.id);
     const returned = Boolean(m.meta?.handOffResult);
-    const own = m.authorAgentId === agentId && !elsewhere && !returned;
+    const own = m.authorAgentId === agentId && !elsewhere && !returned && m.meta?.outsideAsk !== true;
     const role = own ? "assistant" : "user";
     const authorId = m.authorUserId ?? m.authorAgentId;
     // A routine's call: a person's message posted for its creator on a schedule, not typed by them (an

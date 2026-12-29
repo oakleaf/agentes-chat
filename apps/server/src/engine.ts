@@ -16,6 +16,7 @@ import {
   githubAppConfig,
   maxFileBytes,
   mcpCallerIdentity,
+  mcpFileLinks,
   supportChatOf,
 } from "@agenteschat/config";
 import type { Database } from "@agenteschat/db";
@@ -604,6 +605,7 @@ export function buildEngine(o: EngineOptions) {
     askedMeansApproved: config.ASKED_MEANS_APPROVED,
     githubApp: githubAppAccess,
     callerIdentity: mcpCallerIdentity(config),
+    fileLinks: mcpFileLinks(config),
   });
   const callVoice = adapters.voice;
   const tools = createToolGateway({

@@ -2960,6 +2960,8 @@ export interface Approval {
   connectorAccount?: string | null;
   /** The email itself, for mail drafts and sends; null for every other action. */
   email?: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too (`door-yes.ts`). */
+  door?: { door: string; signIn: string; client: string; agent: string; tool: string } | null;
   /** Why it asks (ADR 0053 §8): what the agent found and why this action. Shown above the action. */
   why?: string | null;
   /**
@@ -3067,6 +3069,10 @@ export interface ApprovalEmail {
   original: { subject: string; from: string | null } | null;
   /** The files that leave with it; absent from an older server. */
   files?: ApprovalEmailFile[];
+  /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
+  others?: { name: string; value: string }[];
+  /** A held mail's design, exactly as it is sent beside its text. */
+  html?: string;
 }
 
 export interface ApprovalEmailFile {
@@ -4056,7 +4062,8 @@ export interface CustomServer {
   label: string;
   /** The account as the provider names it ("Acme"), when it says. */
   accountLabel?: string | null;
-  authType: "oauth" | "api_key";
+  /** `client_credentials` (ADR 0270), `aws_role` (ADR 0271): one agent signs in as itself, on it alone (`agentIds`). */
+  authType: "oauth" | "api_key" | "client_credentials" | "aws_role";
   /**
    * The request headers typed for it, by name (their values are never returned); empty when it has none, and for
    * who doesn't manage connectors. Older servers leave it out.
@@ -4091,7 +4098,7 @@ export interface CustomServer {
    * Null (older servers leave it out): the team's.
    */
   ownerUserId?: string | null;
-  /** A personal connection's agents (a grant of their own on it), in the list only. */
+  /** A personal connection's agents (a grant of their own on it), in the list only; an agent's own connection's one. */
   agentIds?: string[];
 }
 

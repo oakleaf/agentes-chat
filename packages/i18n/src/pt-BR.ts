@@ -12,6 +12,24 @@ export const ptBR = {
     /** The browser tab's title on every screen that doesn't set its own. */
     tabTitle: "agentes.chat · Seu time e seus agentes, na mesma conversa",
   },
+  runMap: {
+    open: "Mapa",
+    openTitle: "Mostrar esta execução num mapa",
+    title: "Esta execução num mapa",
+    close: "Fechar o mapa",
+    waiting: "Esperando a primeira chamada",
+    noCalls: "Esta execução não chamou nenhuma ferramenta.",
+    skill: "Carregou a skill {{name}}",
+    pages_one: "{{count}} página voltou",
+    pages_other: "{{count}} páginas voltaram",
+    hollow_one: "{{count}} só na resposta inteira, depois dos 4000 caracteres do passo (vazada)",
+    hollow_other: "{{count}} só na resposta inteira, depois dos 4000 caracteres do passo (vazadas)",
+    span: "chamada {{span}} no trace {{trace}}",
+    pastCut: "depois dos primeiros 4000 caracteres do passo",
+    readWith: "Lida com o seu próprio login: {{connection}}",
+    noConnection: "Conecte este cérebro como você mesmo para ler as páginas: Conectores, sua própria conta.",
+    notReadable: "O seu próprio login não alcança esta página.",
+  },
   common: {
     close: "Fechar",
     more: "Mais opções",
@@ -6749,6 +6767,7 @@ export const ptBR = {
       },
     },
     valueLine: "{{label}}: {{value}}",
+    heldMoney: "= {{amount}} na moeda da conta",
     email: {
       from: "De",
       to: "Para",
@@ -6760,6 +6779,8 @@ export const ptBR = {
       toSender: "Para quem enviou a mensagem",
       toList: "Para {{to}}",
       answers: "Responde a <b>“{{subject}}”</b>",
+      saysAnswers: "O agente diz que isto responde à conversa <b>“{{subject}}”</b>. Ninguém verificou.",
+      asText: "A versão em texto simples que o agente escreveu.",
       answersFrom: "Responde a <b>“{{subject}}”</b>, de {{from}}",
       forwards: "Encaminha <b>“{{subject}}”</b>",
       forwardsFrom: "Encaminha <b>“{{subject}}”</b>, de {{from}}",
@@ -19533,6 +19554,23 @@ export const ptBR = {
 
       oauthOnly:
         "{{name}} só conecta fazendo login, não com uma chave. Apague a chave e conecte de novo para entrar pela página dele.",
+      clientRefused: "O servidor recusou este cliente. Confira o ID e o segredo, como o provedor mostra.",
+      clientSecret: "Digite o segredo do cliente, como o provedor mostra.",
+      clientScope: "O servidor recusou os escopos digitados. Confira-os, separados por espaços, ou deixe em branco.",
+      noClientCredentials:
+        "O login do servidor MCP não deixa um agente entrar como ele mesmo. Conecte como uma pessoa.",
+      clientAlone: "O login próprio de um agente é da equipe, sem chave de API nem cabeçalhos junto.",
+      otherAgent: "Esta conexão entra como outro agente, então é só daquele agente.",
+      roleArn: "Confira o ARN da função: o de uma função do IAM, como arn:aws:iam::123456789012:role/nome.",
+      roleAudience: "Digite o único público a que o token se destina, como o nome que o servidor lhe deu.",
+      awsRoleOff:
+        "Os agentes ainda não podem entrar por uma função da AWS aqui. Um administrador liga isso com `AWS_ROLE_STS_REGION`.",
+      roleRefused:
+        "A AWS recusou a função do agente. Confira se a função confia na identidade da AWS com que estes agentes rodam.",
+      roleUnavailable: "A AWS não conseguiu dar um token para a função do agente agora. Tente de novo em um minuto.",
+      roleAgain: "Digite de novo a função e o público do agente: os guardados não podem mais ser lidos.",
+      roleNotTaken: "O servidor neste endereço não aceitou o token da função. Confira o endereço e o público.",
+      addressChanged: "Esta conexão acabou de mudar de endereço. Tente de novo.",
     },
     /** Restricted wiki pages (ADR 0023). */
     wiki: {

@@ -6,6 +6,7 @@ import { recordAudit } from "./audit";
 import { notifyBrowser, revokeAgentBrowsers } from "./browser/devices";
 import { invalidateOrg } from "./cache";
 import { stopOrgWork } from "./cancel";
+import { dropAgentConnections, forgetConnectionCaches } from "./connectors/connections";
 import { NotFoundError } from "./errors";
 import { publishAgentsChanged, publishChannelsChanged, publishOrgEvent } from "./events";
 import { unassignGone } from "./issues";
@@ -214,10 +215,13 @@ export async function eraseAgent(deps: AgentDeletionDeps, actorId: string, orgId
       details: { name: agent.name, handle: agent.handle },
     });
     await recordOperatorEvent(tx, { type: "agent.deleted", orgId, userId: actorId, data: { agentId } });
+    // Its own sign-ins (ADR 0270) leave with it: the agents' row stays as a tombstone, so nothing cascades.
+    await dropAgentConnections(tx, orgId, agentId, actorId);
     const browsers = await revokeAgentBrowsers(tx, orgId, agentId);
     return { released, dms, browsers };
   });
   invalidateOrg(orgId);
+  forgetConnectionCaches(orgId);
   await Promise.all(browsers.map((browser) => notifyBrowser(deps, browser)));
   // What it waited on people for (approvals, questions, handoffs, secrets, cards) leaves their inboxes, as a closed source
   // does.

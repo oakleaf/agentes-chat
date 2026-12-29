@@ -1021,6 +1021,8 @@ export async function routeMessage(
           eq(connectorConnections.id, agentScopes.connectionId),
           isNull(connectorConnections.revokedAt),
           isNull(connectorConnections.ownerUserId),
+          // An agent's own connection (ADR 0270) is named for that agent alone.
+          or(isNull(connectorConnections.agentId), eq(connectorConnections.agentId, agentScopes.agentId)),
         ),
       )
       .where(
@@ -1040,6 +1042,8 @@ export async function routeMessage(
           eq(connectorConnections.orgId, message.orgId),
           isNull(connectorConnections.revokedAt),
           isNull(connectorConnections.ownerUserId),
+          // "All tools" never reaches another agent's own connection (ADR 0270).
+          isNull(connectorConnections.agentId),
         ),
       ),
   ]);

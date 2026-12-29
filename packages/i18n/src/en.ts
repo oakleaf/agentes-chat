@@ -12,6 +12,24 @@ export const en = {
     /** The browser tab's title on every screen that doesn't set its own. */
     tabTitle: "agentes.chat · Your team and your agents, in the same conversation",
   },
+  runMap: {
+    open: "Map",
+    openTitle: "Show this run on a map",
+    title: "This run on a map",
+    close: "Close the map",
+    waiting: "Waiting for its first call",
+    noCalls: "This run called no tools.",
+    skill: "Loaded the skill {{name}}",
+    pages_one: "{{count}} page came back",
+    pages_other: "{{count}} pages came back",
+    hollow_one: "{{count}} only in the whole answer, past the step's 4000 characters (hollow)",
+    hollow_other: "{{count}} only in the whole answer, past the step's 4000 characters (hollow)",
+    span: "call {{span}} in trace {{trace}}",
+    pastCut: "past the step's first 4000 characters",
+    readWith: "Read with your own sign-in: {{connection}}",
+    noConnection: "Connect this brain as yourself to read its pages: Connectors, your own account.",
+    notReadable: "Your own sign-in doesn't reach this page.",
+  },
   common: {
     close: "Close",
     /** A ⋯ button's name when nothing more specific fits. */
@@ -7153,6 +7171,8 @@ export const en = {
     },
     /** One value of a request where no card is drawn (a line on an outside chat): its label, then the value. */
     valueLine: "{{label}}: {{value}}",
+    /** An amount Google Ads writes in millionths; the call doesn't say in which currency. */
+    heldMoney: "= {{amount}} in the account's currency",
     email: {
       from: "From",
       to: "To",
@@ -7164,6 +7184,9 @@ export const en = {
       toSender: "To whoever sent the message",
       toList: "To {{to}}",
       answers: "Answers <b>“{{subject}}”</b>",
+      /** A mail its company's door holds: the agent's own claim, checked by nobody. */
+      saysAnswers: "The agent says this answers the conversation <b>“{{subject}}”</b>. Nobody has checked that.",
+      asText: "The plain-text version the agent wrote.",
       answersFrom: "Answers <b>“{{subject}}”</b>, from {{from}}",
       forwards: "Forwards <b>“{{subject}}”</b>",
       forwardsFrom: "Forwards <b>“{{subject}}”</b>, from {{from}}",
@@ -20094,6 +20117,24 @@ export const en = {
       /** A key or headers sent to a service that connects only by signing in (`connector.oauth_only`). */
       oauthOnly:
         "{{name}} connects only by signing in, not with a key. Clear the key and connect again to sign in on its page.",
+      /** An agent's own sign-in (ADR 0270): the server's token endpoint refused the client ID or secret typed. */
+      clientRefused: "The server refused this client. Check its ID and secret, as the provider shows them.",
+      clientSecret: "Type the client's secret, as the provider shows it.",
+      clientScope: "The server refused the scopes typed. Check them, separated by spaces, or leave them empty.",
+      noClientCredentials: "The MCP server's sign-in doesn't let an agent sign in as itself. Connect it as a person.",
+      clientAlone: "An agent's own sign-in is the team's, with no API key or headers beside it.",
+      /** Reconnecting or giving access across agents: a connection an agent signs in to as itself is that agent's. */
+      otherAgent: "This connection signs in as another agent, so it's that agent's alone.",
+      /** An agent's own sign-in by its AWS role (ADR 0271). */
+      roleArn: "Check the role's ARN: an IAM role's, as arn:aws:iam::123456789012:role/name.",
+      roleAudience: "Type the one audience the token is for, such as the name the server gave you.",
+      awsRoleOff:
+        "Agents can't sign in by an AWS role here yet. An administrator turns it on with `AWS_ROLE_STS_REGION`.",
+      roleRefused: "AWS refused the agent's role. Check that the role trusts the AWS identity these agents run as.",
+      roleUnavailable: "AWS couldn't give a token for the agent's role just now. Try again in a minute.",
+      roleAgain: "Type the agent's role and audience again: the ones kept can't be read any more.",
+      roleNotTaken: "The server at this address didn't take the role's token. Check the address and the audience.",
+      addressChanged: "This connection moved to another address just now. Try again.",
     },
     wiki: {
       githubNoNotes: "No Markdown notes in this link.",

@@ -48,7 +48,10 @@ export const connectorConnections = pgTable(
     serverUrl: text().notNull(),
     /**
      * `oauth`, `api_key` or `none`; `github_app`: GitHub through the workspace's installations of the GitHub App
-     * alone (ADR 0156), with no secret and the installations' accounts as `account_label`. `machine` uses the runner.
+     * alone (ADR 0156), with no secret and the installations' accounts as `account_label`; `client_credentials`: a
+     * server by address an agent signs in to as itself (ADR 0270), its client sealed in the secret; `aws_role`: the
+     * same by the agent's own AWS role (ADR 0271), the role and its audience sealed in the secret. `machine` uses the
+     * runner.
      */
     authType: text().notNull(),
     secretCiphertext: text(),
@@ -120,6 +123,11 @@ export const connectorConnections = pgTable(
      * give it to agents, and its tools serve only runs they are behind. Null: the team's. It leaves with them.
      */
     ownerUserId: text().references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * An agent's own connection (ADR 0270, 0271): it signs in as that agent (`client_credentials`, `aws_role`), only
+     * that agent is ever granted it or uses its tools, and it leaves with the agent. Null: whoever the grants say.
+     */
+    agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp({ withTimezone: true }),
@@ -144,6 +152,8 @@ export const connectorConnections = pgTable(
     uniqueIndex("connector_connections_tool_prefix").on(t.orgId, t.toolPrefix).where(sql`${t.revokedAt} is null`),
     index().on(t.orgId),
     index().on(t.composioAccountId),
+    // An agent deleted for good takes its own connections (ADR 0270): found without reading every workspace's.
+    index().on(t.agentId).where(sql`${t.agentId} is not null`),
   ],
 );
 

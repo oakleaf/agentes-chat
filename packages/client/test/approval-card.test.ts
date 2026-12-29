@@ -152,6 +152,17 @@ test("'Aprovar todos' per agent: each agent with two or more requests this perso
     ask("b1", { agentId: "agent-bia", canDecide: false }),
   ];
   expect(approveAllByAgent(list, NOW).map((g) => [g.agentId, g.ids])).toEqual([["agent-ada", ["a1", "a2"]]]);
+  // One its company's door holds is approved by itself, one press each.
+  const door = {
+    door: "https://door.example/mcp",
+    signIn: "https://sign-in.example",
+    client: "client",
+    agent: "role",
+    tool: "mail___send",
+  };
+  expect(
+    approveAllByAgent([ask("a1"), ask("a2"), ask("mail", { door, readFirst: true })], NOW).map((g) => g.ids),
+  ).toEqual([["a1", "a2"]]);
   // Past its deadline it is no longer waiting.
   expect(approveAllByAgent([ask("a1"), ask("a2", { expiresAt: new Date(NOW - 1).toISOString() })], NOW)).toEqual([]);
 });

@@ -30,7 +30,7 @@ export * from "./captcha-config";
 export * from "./captcha-http";
 export * from "./command-policy";
 export * from "./composio";
-export { parseAddressList } from "./composio-mail";
+export { decodeBase64, parseAddressList } from "./composio-mail";
 export * from "./database";
 export * from "./domain-dns";
 export * from "./email";

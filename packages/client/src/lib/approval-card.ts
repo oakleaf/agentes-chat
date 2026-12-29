@@ -1,5 +1,5 @@
 import type { Approval } from "../api/types";
-import { aheadPhase, approvalEndedAt, approveAlwaysOffered } from "./approval-kind";
+import { aheadPhase, approvalEndedAt, approveAlwaysOffered, isOutsideRequest } from "./approval-kind";
 import { approvalWords } from "./approval-origin";
 
 /** The longest reason a person gives with a decision. Mirror: `APPROVAL_REASON_MAX` in packages/engine approvals.ts. */
@@ -334,6 +334,8 @@ export function approvalPhase(a: Approval, now = Date.now(), place?: LinePlace):
     // Approved ahead: it waits for its time, when its routine's run does it.
     if (aheadPhase(a) === "scheduled") return "scheduled";
     if (place?.waitsOn || a.agentsPaused) return "queued";
+    // Another system says when it is done: time passing doesn't.
+    if (isOutsideRequest(a)) return "running";
     const since = place?.freeSince ?? a.decidedAt;
     return now - (since ? new Date(since).getTime() : 0) < RUNNING_FOR_MS ? "running" : "done";
   }

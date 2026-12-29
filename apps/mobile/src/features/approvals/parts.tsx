@@ -11,7 +11,7 @@ import {
   useRunApprovalNow,
 } from "@agenteschat/client";
 import { approveAllByAgent } from "@agenteschat/client/lib/approval-card";
-import { aheadPhase, approvalAction } from "@agenteschat/client/lib/approval-kind";
+import { aheadPhase, approvalAction, isOutsideRequest } from "@agenteschat/client/lib/approval-kind";
 import {
   type ApprovalChangeKind,
   type ApprovalWarning,
@@ -405,7 +405,7 @@ export function ApprovalWarningLine({ approval: a }: { approval: Approval }) {
 export function MayHoldInside({ approval: a }: { approval: Approval }) {
   const { t } = useTranslation();
   const { org } = useOrg();
-  if (!a.readFirst || a.status !== "pending" || !a.canDecide) return null;
+  if (!a.readFirst || a.door || isOutsideRequest(a) || a.status !== "pending" || !a.canDecide) return null;
   return (
     <View style={styles.warning}>
       <LineIcon variant="subhead" name="eye" size={16} />

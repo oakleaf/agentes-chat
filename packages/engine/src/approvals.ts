@@ -23,6 +23,7 @@ import { closeScheduled } from "./agent-actions";
 import { senderOf } from "./agent-mail/ingest";
 import { PLAN_ANSWER_TOOL } from "./ai-accounts/reply";
 import { type ActiveCover, activeCoversFrom, activeCoversTo } from "./approval-covers";
+import { type ApprovalDoor, doorOf } from "./approval-doors";
 import { resumeHeldRuns, wakeLine } from "./approval-order";
 import {
   type ApproveAlwaysOff,
@@ -82,6 +83,8 @@ import { canonicalJson } from "./tools/json-schema";
 import { REQUEST_PERMISSION_TOOL } from "./tools/permission";
 import { type ApprovalOrigin, type ApprovalsLevel, isOwnMail } from "./tools/run-policy";
 
+export { type ApprovalDoor, doorOf } from "./approval-doors";
+
 const {
   agentMailItems,
   approvalCovers,
@@ -110,6 +113,10 @@ export interface ApprovalEmail extends Omit<MailPreview, "files"> {
   provider: string | null;
   /** The files that leave with it. `id`: the Drive's; null: one the message it forwards came with. */
   files?: { id: string | null; version: number | null; name: string; size: number }[];
+  /** A held mail's values the mail above doesn't show, by the call's own names: the person's yes covers them too. */
+  others?: { name: string; value: string }[];
+  /** A held mail's design, exactly as it is sent beside its text. */
+  html?: string;
 }
 
 export interface ApprovalView {
@@ -160,6 +167,8 @@ export interface ApprovalView {
   connectorAccount: string | null;
   /** The email itself (From, To, Subject, text), for mail drafts and sends; null for every other action. */
   email: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
+  door: ApprovalDoor | null;
   /** The agent's required reason (ADR 0053): what it found and why this action, shown on the card. */
   why: string | null;
   /** Asked while nobody watched: by a routine (its name) or an unattended run; null when a person was behind it. */
@@ -226,6 +235,8 @@ interface ApprovalContext {
   connector: string | null;
   connectorAccount: string | null;
   email: ApprovalEmail | null;
+  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
+  door: ApprovalDoor | null;
   issue: { id: string; number: number; title: string } | null;
   trail: { text: string; at: string }[];
   /** A person's own connection: its whole name and account, for that person's eyes alone (`viewsOf`). */
@@ -248,9 +259,11 @@ export function approvalOriginOf(value: Approval["origin"]): ApprovalOrigin | nu
 
 /**
  * What this request would let out to somebody outside may hold something from inside the workspace (`holdsInside`): a
- * yes counts only from a place that showed all of it.
+ * yes counts only from a place that showed all of it. So does a yes to what the company's door holds (`doorOf`) and to
+ * another system's request (ADR 0273).
  */
-export const readFirst = (a: Pick<Approval, "origin">) => a.origin?.inside === true;
+export const readFirst = (a: Pick<Approval, "origin" | "tool" | "agentId" | "outside">) =>
+  a.origin?.inside === true || a.outside || doorOf(a) !== null;
 
 /** An email with files of the Drive: approving it takes a place that names them (`files`), which an older app doesn't. */
 export const carriesFiles = (a: Pick<Approval, "tool" | "params">) =>
@@ -449,6 +462,7 @@ async function approvalContexts(db: Database, rows: Approval[], trail = false): 
   for (const row of rows) {
     const connection = row.connectionId ? connectionOf.get(row.connectionId) : undefined;
     const mailbox = row.connectionId ? mailboxOf.get(row.connectionId) : ownMailboxOf(row);
+    const door = doorOf(row);
     // A person's own connection: its tools named the card as others read it (`auditLabel`), and so does the card.
     const others = connection?.ownerUserId
       ? { ...connection, label: auditLabel({ ...connection, accountLabel: connection.account }), account: null }
@@ -466,7 +480,8 @@ async function approvalContexts(db: Database, rows: Approval[], trail = false): 
             },
           }
         : {}),
-      email: mailbox ? approvalEmail(row, mailbox) : null,
+      email: mailbox ? approvalEmail(row, mailbox) : door && heldMail(row, door),
+      door,
       issue: row.runId ? (issueOfRun.get(row.runId) ?? null) : null,
       trail: trails.get(row.id) ?? [],
     });
@@ -524,6 +539,27 @@ export function approvalEmail(
   }));
   const letter = { ...preview, verb, mailbox: mailbox.address, provider: mailProviderName(mailbox) };
   return { ...letter, files };
+}
+
+/**
+ * The email a held call sends, from the call's own values: a value it has no place for is given by its name. Null for a
+ * call that is no mail, by its tool's name: an agent may add a mail's values to any other call.
+ */
+export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<ApprovalDoor, "tool">): ApprovalEmail | null {
+  if (!/(^|___)(send|reply|forward)/i.test(tool) || !("subject" in row.params)) return null;
+  const preview = previewFromParams(row.params, "", "send");
+  if (!preview) return null;
+  const { to, cc, bcc, subject, body } = preview;
+  const { html } = row.params;
+  const design = typeof html === "string" && html ? { html } : {};
+  const shown: Record<string, unknown> = { to, cc, bcc, subject, body, ...design };
+  const others = Object.entries(row.params)
+    .filter(
+      ([name, value]) =>
+        !Object.hasOwn(shown, name) || (value !== "" && canonicalJson(value) !== canonicalJson(shown[name])),
+    )
+    .map(([name, value]) => ({ name, value: typeof value === "string" && value ? value : JSON.stringify(value) }));
+  return { ...preview, ...design, verb: "send", mailbox: preview.from, provider: null, others };
 }
 
 function previewFromParams(params: Record<string, unknown>, address: string, verb: ApprovalEmail["verb"]) {
@@ -591,6 +627,7 @@ export async function openApprovalCard(
         eq(approvals.orgId, at.orgId),
         eq(approvals.agentId, at.agentId),
         eq(approvals.status, "pending"),
+        eq(approvals.outside, false),
         gt(approvals.expiresAt, now),
         ne(approvals.id, at.exceptId),
         ne(approvals.tool, PLAN_ANSWER_TOOL),
@@ -678,6 +715,7 @@ async function viewsOf(
     heldByPause(db, waiting).catch(() => new Set<string>()),
   ]);
   return rows.map((r) => {
+    const held = doorOf(r);
     const {
       trail: steps,
       own,
@@ -685,7 +723,9 @@ async function viewsOf(
     } = contexts.get(r.id) ?? {
       connector: null,
       connectorAccount: null,
-      email: null,
+      // a person can still say yes to a held mail here, so it is shown even when the rest can't be read
+      email: held && heldMail(r, held),
+      door: held,
       issue: null,
       trail: [],
     };
@@ -695,10 +735,13 @@ async function viewsOf(
       context.connectorAccount = own.account;
       if (view.title.startsWith(`${own.stored}: `)) view.title = own.label + view.title.slice(own.stored.length);
     }
+    // a held call takes a person's yes each time, so none is offered for good
+    const each = context.door ? { approveAlways: null } : {};
     return {
       ...view,
       threadId,
       ...context,
+      ...each,
       ...(r.runId && paused.has(r.runId) && toRun(r) ? { agentsPaused: true as const } : {}),
       ...(trail ? { trail: steps } : {}),
     };
@@ -765,6 +808,7 @@ export const approvalView = (a: Approval, canDecide = false, routine = false): A
   connector: null,
   connectorAccount: null,
   email: null,
+  door: null,
   why: a.why.trim() || null,
   origin: approvalOriginOf(a.origin),
   readFirst: readFirst(a),
@@ -1222,7 +1266,20 @@ export async function cancelMailboxApprovals(tx: Executor, orgId: string, userId
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
     .where(and(eq(connectorConnections.orgId, orgId), eq(connectorConnections.ownerUserId, userId)));
-  const theirs = [...mailboxes, ...connections].map((r) => r.id);
+  return cancelApprovalsOn(
+    tx,
+    orgId,
+    [...mailboxes, ...connections].map((r) => r.id),
+    actorId,
+  );
+}
+
+/**
+ * The actions on these mailboxes or connections that may still run (waiting for a person, or approved and not run)
+ * never run, and a run waiting on one hears it: in the caller's transaction; then `publishApproval` each row returned.
+ * Also for a connection that moved to another server (ADR 0271 §5): a card asked about the old one.
+ */
+export async function cancelApprovalsOn(tx: Executor, orgId: string, theirs: string[], actorId: string) {
   if (theirs.length === 0) return [];
   const rows = await tx
     .update(approvals)
@@ -1401,7 +1458,6 @@ export async function publishApproval(
   type: "approval.created" | "approval.decided",
 ) {
   const [view = approvalView(approval)] = await viewsOf(deps.db, [approval], () => false);
-  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: view });
   const [deciders, now] = await Promise.all([
     askedOf(deps.db, approval, false),
     agentsNow(deps.db, approval.orgId, [approval]),
@@ -1424,6 +1480,8 @@ export async function publishApproval(
       },
     });
   }
+  // After the deciders' own: an app keeps the `canDecide` it heard first, and the conversation's event says no one's.
+  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: view });
   // The inbox: waiting for whoever is told (`notifiedIds`); out of it once decided or expired.
   if (type === "approval.created" && approval.status === "pending") {
     const told = await notifiedIds(deps.db, approval);
@@ -1455,6 +1513,17 @@ async function enqueueResume(tx: Executor, row: Pick<Approval, "id" | "orgId" | 
   }
 }
 
+/** Why another system's request (ADR 0273) is not decided where it was tried. */
+export const ELSEWHERE = "This request is another system's: decide it with its own card's buttons, or on its page";
+
+/** One approval as whoever just decided it sees it. */
+export async function approvalOf(db: Database, actorId: string, approvalId: string): Promise<ApprovalView> {
+  const [row] = await db.select().from(approvals).where(eq(approvals.id, approvalId));
+  if (!row) throw new NotFoundError("Approval not found");
+  const [view = approvalView(row, true)] = await viewsOf(db, [row], () => true, false, actorId);
+  return view;
+}
+
 /**
  * Approves or refuses a pending approval. Only the agent's owner and org
  * admins may (a `request_permission` one: admins only, `adminsDecide`). The decision and the job that resumes the run commit together;
@@ -1467,14 +1536,25 @@ async function enqueueResume(tx: Executor, row: Pick<Approval, "id" | "orgId" | 
  */
 export async function decideApproval(
   /** `memory`: how the lesson from a refusal is judged (context/items.ts `MemoryJudging`). */
-  deps: { db: Database; pubsub: PubSub; now?: () => Date; memory?: MemoryJudging },
+  deps: {
+    db: Database;
+    pubsub: PubSub;
+    now?: () => Date;
+    memory?: MemoryJudging;
+    /**
+     * Decides another system's request (`outside`, ADR 0273) there, and answers its card after. Only the route behind a
+     * card's own buttons, a signed-in person's press, gives it: without it such a card is refused.
+     */
+    outside?: (approval: Approval, decision: "approve" | "refuse") => Promise<ApprovalView>;
+  },
   actorId: string,
   orgId: string,
   approvalId: string,
   /**
    * `via`: the card message it was decided from (the audit's "via", `approvalCardVia`). `surface`: the outside chat
    * surface it was decided on (ADR 0226), kept in the audit beside the decision. `app`: the AI app it was decided
-   * through (`/mcp`), kept on the row for its card.
+   * through (`/mcp`), kept on the row for its card. `door`: the caller also gives the person's yes at the company's
+   * door, which a held one needs (`approval-doors.ts`).
    */
   input: {
     decision: "approve" | "refuse";
@@ -1489,6 +1569,7 @@ export async function decideApproval(
     read?: boolean;
     /** The files an email carries are named where they decided, which approving one with files takes (`carriesFiles`). */
     files?: boolean;
+    door?: boolean;
   },
 ): Promise<ApprovalView> {
   const { db } = deps;
@@ -1504,16 +1585,27 @@ export async function decideApproval(
   const forUserId = direct ? null : coveredFor(current, actorId, await activeCoversTo(db, orgId, actorId, at));
   if (!direct && !forUserId) {
     throw new ForbiddenError(
-      current.approvers?.required
-        ? `Only ${current.approvers.label} can decide this: it's their mailbox`
-        : current.approvers?.requestedBy === actorId
-          ? "You asked for this: someone else approves it"
-          : adminsDecide(current)
-            ? "Only an admin who manages agents can give an agent new access"
-            : current.approvers?.userIds.length
-              ? `Only ${current.approvers.label} or an admin can decide this`
-              : "Only the agent's owner or an admin can decide this",
+      current.outside
+        ? `Only ${current.approvers?.label} can decide this`
+        : current.approvers?.required
+          ? `Only ${current.approvers.label} can decide this: it's their mailbox`
+          : current.approvers?.requestedBy === actorId
+            ? "You asked for this: someone else approves it"
+            : adminsDecide(current)
+              ? "Only an admin who manages agents can give an agent new access"
+              : current.approvers?.userIds.length
+                ? `Only ${current.approvers.label} or an admin can decide this`
+                : "Only the agent's owner or an admin can decide this",
     );
+  }
+  if (current.outside) {
+    // Nothing of it is decided for good: the other system has no such thing.
+    if (!deps.outside || input.always) throw new ConflictError(ELSEWHERE, "approval.outside");
+    return deps.outside(current, input.decision);
+  }
+  // Approved without the yes, the door turns the call away and the request is spent: it waits for an app that gives it.
+  if (input.decision === "approve" && !input.door && doorOf(current)) {
+    throw new ConflictError("Approve this one in the web app", "door.elsewhere");
   }
   // Checked here, so no place that decides can forget it: an older app, an outside chat's page, an AI app.
   if (
@@ -1542,7 +1634,7 @@ export async function decideApproval(
     return decideApproval(deps, actorId, orgId, approvalId, { ...input, always: false, everyone: false });
   }
   const via = await approvalCardVia(db, orgId, input.via, approvalId);
-  const kind = input.always ? alwaysKindOf(current) : null;
+  const kind = input.always && !doorOf(current) ? alwaysKindOf(current) : null;
   // Approving for good outlives the cover and changes the agent for everyone: never in someone else's name. A card
   // that names who decides (someone's own mailbox) is kept for good by them alone: an admin's rule would take their
   // say away on every later call.
@@ -1726,7 +1818,15 @@ export async function decideApprovals(
       ? await tx
           .select()
           .from(approvals)
-          .where(and(eq(approvals.orgId, orgId), inArray(approvals.id, ids), eq(approvals.status, "pending")))
+          .where(
+            and(
+              eq(approvals.orgId, orgId),
+              inArray(approvals.id, ids),
+              eq(approvals.status, "pending"),
+              // Another system's (ADR 0273) is decided there, one press each: it comes back in `skipped`.
+              eq(approvals.outside, false),
+            ),
+          )
           .orderBy(asc(approvals.createdAt))
           .for("update")
       : [];
@@ -2001,7 +2101,7 @@ export async function withdrawApproval(
  * person's own connection names it as others do (`auditLabel`), its current name when it was renamed since; anyone
  * else reads only that name and the agent (`listAudit`).
  */
-async function auditDecision(
+export async function auditDecision(
   tx: Executor,
   row: Approval,
   personId: string | null,
@@ -2044,6 +2144,9 @@ async function auditDecision(
   });
 }
 
+/** How long past its deadline another system's request waits for that system's own word of its end. */
+const OUTSIDE_SILENT_MS = 3600_000;
+
 /**
  * Marks pending approvals past their deadline as expired and resumes their runs (worker, every minute), and actions
  * approved ahead that didn't run by their time and grace (a routine paused or moved, a run too late): from then on
@@ -2054,7 +2157,17 @@ export async function expireApprovals(deps: { db: Database; pubsub: PubSub }, no
     const rows = await tx
       .update(approvals)
       .set({ status: "expired" })
-      .where(and(eq(approvals.status, "pending"), lt(approvals.expiresAt, now)))
+      // Another system's (ADR 0273) ends when that system says so (`readDueOutsideAsks`): here only once it was long
+      // silent, as when its channel was taken off this server.
+      .where(
+        and(
+          eq(approvals.status, "pending"),
+          or(
+            and(eq(approvals.outside, false), lt(approvals.expiresAt, now)),
+            lt(approvals.expiresAt, new Date(now.getTime() - OUTSIDE_SILENT_MS)),
+          ),
+        ),
+      )
       .returning();
     for (const row of rows) {
       await enqueueResume(tx, row);

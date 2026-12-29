@@ -83,3 +83,12 @@ test("journal dates only grow (the migrator skips a migration dated before the l
     expect({ tag: cur.tag, after: cur.when > prev.when }).toEqual({ tag: cur.tag, after: true });
   }
 });
+
+test("the two migrations this copy adds stay where a database it already serves has them", () => {
+  // Taking in a newer upstream must leave them right after 0374 as applied, with upstream's own dated after them.
+  const own = knownMigrations(migrationsFolder).slice(370, 372);
+  expect(own.map(({ tag, when }) => [tag, when])).toEqual([
+    ["0375_connection_agent", 1796114151728],
+    ["0376_outside_asks", 1797343747747],
+  ]);
+});

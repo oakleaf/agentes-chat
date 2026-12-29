@@ -538,6 +538,7 @@ import {
 } from "@/components/RequestCard";
 import { createRequestDock, type RequestDock, RequestDockHost, RequestDockProvider } from "@/components/RequestDock";
 import { ReturnLine } from "@/components/ReturnLine";
+import { RunMapButton } from "@/components/RunMap";
 import { SecretItemsCard } from "@/components/SecretItemsCard";
 import { SectorSelect } from "@/components/SectorSelect";
 import { SideSheet } from "@/components/SideColumn";
@@ -6453,6 +6454,8 @@ export const TimelineMessage = memo(function TimelineMessage({
             <RunBrowserCard run={live} name={name} />
             {/* In a code session, the phone it works on (ADR 0215 §18). */}
             <RunPhoneLine run={live} />
+            {/* Not before the run has its id: a provisional row only stands for it. */}
+            {shows && !live.provisional && <RunMapButton runId={live.runId} />}
             <span className="ac-visually-hidden">{t("channel.writing")}</span>
           </Parts>
         ) : live ? (
@@ -6644,6 +6647,9 @@ export const TimelineMessage = memo(function TimelineMessage({
               {m.author.type === "agent" && !m.local && <ReplyWidgets meta={m.meta} />}
               {!captioned && attachments}
               {timeUnder && <MessageTimeUnder />}
+              {bodyShown && lastOfRun && m.author.type === "agent" && replyRun && !m.local && (
+                <RunMapButton runId={replyRun} />
+              )}
               {/* What waits for a person's click comes last, after the words. */}
               {approvalId && (
                 <MessageApproval messageId={m.id} approvalId={approvalId} agent={agent} members={dir.memberById} />

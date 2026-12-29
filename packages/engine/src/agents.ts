@@ -502,7 +502,14 @@ export async function createAgent(
         const apps = await tx
           .select({ id: connectorConnections.id })
           .from(connectorConnections)
-          .where(and(activeService(orgId), isNull(connectorConnections.ownerUserId)));
+          .where(
+            and(
+              activeService(orgId),
+              isNull(connectorConnections.ownerUserId),
+              // Another agent's own connection (ADR 0270) is that agent's alone.
+              isNull(connectorConnections.agentId),
+            ),
+          );
         await grantScopes(
           tx,
           orgId,

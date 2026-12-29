@@ -349,6 +349,8 @@ async function offerOf(db: Database, at: DraftPlace): Promise<Offer> {
           eq(connectorConnections.orgId, at.orgId),
           isNull(connectorConnections.revokedAt),
           isNull(connectorConnections.ownerUserId),
+          // An agent's own connection (ADR 0270) is never offered to another agent.
+          isNull(connectorConnections.agentId),
         ),
       )
       .orderBy(asc(connectorConnections.createdAt)),
@@ -1131,7 +1133,7 @@ export async function giveApps(
   lines: AgentDraft["access"],
 ) {
   const [catalog, own] = await Promise.all([
-    orgToolCatalog(db, orgId),
+    orgToolCatalog(db, orgId, { agentId }),
     db
       .select({ scope: agentScopes.scope })
       .from(agentScopes)

@@ -49,6 +49,7 @@ import { updateChannel } from "./management";
 import { insertMessage, messageView, parseMentionHandles } from "./messages";
 import { adminsOf, cardAskGroup, notifyCardWaits } from "./notification-producers";
 import { can, getMembership } from "./organizations";
+import { OUTSIDE_REQUEST } from "./outside-approvals";
 import type { RolePermission } from "./permissions";
 import { place } from "./places";
 import { offerProxyTool } from "./proxy-card";
@@ -1599,7 +1600,8 @@ function rightHandCards(deps: { pubsub?: PubSub; context?: ContextDeps }): ToolD
           if (named.missing.length > 0) return noAgents(ctx, named.missing);
           const only = new Set(named.rows.map((a) => a.id));
           const waiting = (await listApprovals(ctx.db, forUserId, ctx.orgId, { status: "pending", limit: 200 }))
-            .filter((a) => a.canDecide && (only.size === 0 || only.has(a.agentId)))
+            // Another system's (ADR 0273) is decided on its own card alone, which shows all of it.
+            .filter((a) => a.canDecide && a.tool !== OUTSIDE_REQUEST && (only.size === 0 || only.has(a.agentId)))
             .slice(0, MAX_ROWS_PER_CARD);
           if (waiting.length === 0) return { content: "Nothing waits for their decision: no card was posted." };
           const at = await cardPlace(ctx);

@@ -495,6 +495,10 @@ export interface OpenedWorkspace {
   me?: Me;
 }
 
+export type BrainPageRead =
+  | { found: true; title: string; text: string; revision: string | null; connection: { id: string; label: string } }
+  | { found: false; reason: "no_connection" | "not_readable" };
+
 export interface ApiClient {
   system: {
     health(): Promise<Health>;
@@ -1466,6 +1470,8 @@ export interface ApiClient {
       via?: string,
       /** The person was shown the whole of it: a request that is `readFirst` takes it (else 409 `approval.read_first`). */
       read?: boolean,
+      /** This app gives the person's yes at the request's `door` too (`door-yes.ts`). */
+      door?: boolean,
     ): Promise<Approval>;
     refuse(orgId: string, approvalId: string, reason?: string, via?: string): Promise<Approval>;
     /** Withdraws an action approved ahead before its time: its routine's run won't do it. */
@@ -1974,6 +1980,15 @@ export interface ApiClient {
     undo(orgId: string, proposalId: string): Promise<Proposal>;
   };
   customConnectors: {
+    /**
+     * A brain page a run's search returned, read with the caller's own sign-in (a personal connection that lists
+     * `<brain>__get_page`, on the search's server or on another holding its passage `chunkId`): `found: false` with
+     * `no_connection` (none of theirs reaches the brain) or `not_readable` (theirs doesn't reach the page) otherwise.
+     */
+    readBrainPage(
+      orgId: string,
+      input: { serverId: string; brain: string; sourceId: string; slug: string; chunkId: number | null },
+    ): Promise<BrainPageRead>;
     /** The team's servers and the person's own. `others`: also everyone else's personal ones (who manages connectors gets them, as read-only rows). */
     list(orgId: string, options?: { others?: boolean }): Promise<CustomServer[]>;
     /**

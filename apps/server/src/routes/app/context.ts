@@ -15,6 +15,7 @@ import {
   hostOrigin,
   MisconfiguredError,
   OrgDeletingError,
+  type OutsideChannel,
   orgStanding,
   phoneJoinsCalls,
   type RoutineDeps,
@@ -40,6 +41,8 @@ export interface AppDeps {
   wakeWorkers?: () => void;
   /** Backend services (see `extras.ts`). */
   extras?: AppExtras;
+  /** Other systems' approval channels (`APPROVAL_CHANNELS`, ADR 0273). */
+  outsideChannels?: OutsideChannel[];
   log?: Logger;
 }
 

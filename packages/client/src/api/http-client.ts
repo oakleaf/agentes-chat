@@ -39,7 +39,7 @@ import type {
   VaultKeysImportResult,
   VaultOverview,
 } from "../vault/types";
-import type { HttpApi, OpenedWorkspace } from "./client";
+import type { BrainPageRead, HttpApi, OpenedWorkspace } from "./client";
 import { ApiError, createFileRequester, createRequester, enc, type TransportOptions } from "./http";
 import type {
   AccountDeletionPlan,
@@ -1580,13 +1580,14 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       list: async (orgId, filter = {}) =>
         (await request<{ approvals: Approval[] }>(`${org(orgId)}/approvals`, { query: filter })).approvals,
       get: (orgId, id) => request<Approval>(`${org(orgId)}/approvals/${enc(id)}`),
-      approve: (orgId, id, reason, always, via, read) =>
+      approve: (orgId, id, reason, always, via, read, door) =>
         request<Approval>(`${org(orgId)}/approvals/${enc(id)}/approve`, {
           json: {
             ...(reason ? { reason } : {}),
             ...(always === "everyone" ? { everyone: true } : always ? { always: true } : {}),
             ...(via ? { via } : {}),
             ...(read ? { read: true } : {}),
+            ...(door ? { door: true } : {}),
             // A request's title names the files its email carries (`approvalTitle`).
             files: true,
           },
@@ -2561,6 +2562,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
     },
     customConnectors: {
+      readBrainPage: (orgId, input) => request<BrainPageRead>(`${org(orgId)}/brain-pages/read`, { json: input }),
       list: async (orgId, options) =>
         (await request<{ servers: CustomServer[] }>(`${org(orgId)}/connectors/custom${othersQuery(options)}`)).servers,
       connect: (orgId, input) => request<CustomConnectStart>(`${org(orgId)}/connectors/custom`, { json: input }),

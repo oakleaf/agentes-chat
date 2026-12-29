@@ -101,7 +101,7 @@ const Connection = z
     serverUrl: z.string(),
     authType: z.string().openapi({
       description:
-        "`oauth`, `api_key`, `none`, or `github_app`: GitHub through the workspace's GitHub App installations alone (ADR 0156), whose accounts are `accountLabel`; it has no Reconectar.",
+        "`oauth`, `api_key`, `none`, `github_app`: GitHub through the workspace's GitHub App installations alone (ADR 0156), whose accounts are `accountLabel`; it has no Reconectar. `client_credentials`: a server by address one agent signs in to as itself (ADR 0270), on that agent alone (`agentIds`); `aws_role`: the same, by the agent's own AWS role (ADR 0271).",
     }),
     accountLabel: z.string().nullable(),
     tokenExpiresAt: z.string().nullable(),
@@ -120,7 +120,8 @@ const Connection = z
         "A personal connection's person (ADR 0099 addendum): only they see its details and give it to agents, and its tools serve runs that person is behind. Someone else's comes with its service, name and person only (no address, account or sign-in), to who manages connectors. Null: the team's.",
     }),
     agentIds: z.array(z.uuid()).optional().openapi({
-      description: "A personal connection's agents (a grant of their own on it), in the list only.",
+      description:
+        "A personal connection's agents (a grant of their own on it), in the list only; an agent's own connection's one agent (ADR 0270).",
     }),
   })
   .openapi("ConnectorConnection");

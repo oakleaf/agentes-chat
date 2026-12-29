@@ -23,7 +23,13 @@ import {
   decidedRuns,
   type LinePlace,
 } from "@agenteschat/client/lib/approval-card";
-import { aheadPhase, approvalEndedAt, type PlanAsk, planAskOf } from "@agenteschat/client/lib/approval-kind";
+import {
+  aheadPhase,
+  approvalEndedAt,
+  isOutsideRequest,
+  type PlanAsk,
+  planAskOf,
+} from "@agenteschat/client/lib/approval-kind";
 import { approvalOriginShort, approvalWhy, approvalWords } from "@agenteschat/client/lib/approval-origin";
 import {
   type ApprovalWarning,
@@ -166,7 +172,15 @@ export function ApprovalWarningLine({
 export function MayHoldInside({ approval, className }: { approval: Approval; className?: string }) {
   const { t } = useTranslation();
   const { org } = useOrg();
-  if (!approval.readFirst || approval.status !== "pending" || !approval.canDecide) return null;
+  // What a company's door or another system holds is read first for its own sake, not for what it lets out.
+  if (
+    !approval.readFirst ||
+    approval.door ||
+    isOutsideRequest(approval) ||
+    approval.status !== "pending" ||
+    !approval.canDecide
+  )
+    return null;
   return (
     <p className={cx("rq__warning rq__warning--read ac-iconline", className)}>
       <Icon name="eye" size={14} />

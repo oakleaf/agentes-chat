@@ -48,6 +48,18 @@ export function mcpCallerIdentity(config: Pick<Config, "MCP_CALLER_IDENTITY">): 
   );
 }
 
+/** `MCP_FILE_LINKS` by tool: the hosts its files come from, and the answer's fields for a link and its headers. */
+export function mcpFileLinks(config: Pick<Config, "MCP_FILE_LINKS">) {
+  const entries = (config.MCP_FILE_LINKS ?? "").split(",").filter(Boolean);
+  return new Map(
+    entries.map((entry) => {
+      const [tool = "", rest = ""] = entry.split("=");
+      const [hosts = "", link, headers] = rest.split(";");
+      return [tool, { hosts: hosts.split("|"), ...(link ? { link } : {}), ...(headers ? { headers } : {}) }];
+    }),
+  );
+}
+
 /** Our GitHub App (git and PRs; ADR 0033), or null when `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` aren't set. */
 export function githubAppConfig(config: Config) {
   if (!config.GITHUB_APP_ID || !config.GITHUB_APP_PRIVATE_KEY) return null;

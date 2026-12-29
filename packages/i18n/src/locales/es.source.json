@@ -5,6 +5,42 @@
   "app.tabTitle": {
     "value": "agentes.chat · Your team and your agents, in the same conversation"
   },
+  "runMap.open": {
+    "value": "Map"
+  },
+  "runMap.openTitle": {
+    "value": "Show this run on a map"
+  },
+  "runMap.title": {
+    "value": "This run on a map"
+  },
+  "runMap.close": {
+    "value": "Close the map"
+  },
+  "runMap.waiting": {
+    "value": "Waiting for its first call"
+  },
+  "runMap.noCalls": {
+    "value": "This run called no tools."
+  },
+  "runMap.skill": {
+    "value": "Loaded the skill {{name}}"
+  },
+  "runMap.span": {
+    "value": "call {{span}} in trace {{trace}}"
+  },
+  "runMap.pastCut": {
+    "value": "past the step's first 4000 characters"
+  },
+  "runMap.readWith": {
+    "value": "Read with your own sign-in: {{connection}}"
+  },
+  "runMap.noConnection": {
+    "value": "Connect this brain as yourself to read its pages: Connectors, your own account."
+  },
+  "runMap.notReadable": {
+    "value": "Your own sign-in doesn't reach this page."
+  },
   "common.close": {
     "value": "Close"
   },
@@ -15182,6 +15218,9 @@
   "approval.always.undoRoutine": {
     "value": "To undo it, go to the routine's settings."
   },
+  "approval.heldMoney": {
+    "value": "= {{amount}} in the account's currency"
+  },
   "approval.always.several": {
     "value": {
       "one": "Approves this one and the next ones, with any values.",
@@ -15241,6 +15280,12 @@
   },
   "approval.email.answers": {
     "value": "Answers <b>“{{subject}}”</b>"
+  },
+  "approval.email.saysAnswers": {
+    "value": "The agent says this answers the conversation <b>“{{subject}}”</b>. Nobody has checked that."
+  },
+  "approval.email.asText": {
+    "value": "The plain-text version the agent wrote."
   },
   "approval.email.answersFrom": {
     "value": "Answers <b>“{{subject}}”</b>, from {{from}}"
@@ -45425,6 +45470,48 @@
   },
   "errors.connector.ownClientId": {
     "value": "Check the client ID: one word, as the provider shows it."
+  },
+  "errors.connector.clientRefused": {
+    "value": "The server refused this client. Check its ID and secret, as the provider shows them."
+  },
+  "errors.connector.clientSecret": {
+    "value": "Type the client's secret, as the provider shows it."
+  },
+  "errors.connector.clientScope": {
+    "value": "The server refused the scopes typed. Check them, separated by spaces, or leave them empty."
+  },
+  "errors.connector.noClientCredentials": {
+    "value": "The MCP server's sign-in doesn't let an agent sign in as itself. Connect it as a person."
+  },
+  "errors.connector.clientAlone": {
+    "value": "An agent's own sign-in is the team's, with no API key or headers beside it."
+  },
+  "errors.connector.otherAgent": {
+    "value": "This connection signs in as another agent, so it's that agent's alone."
+  },
+  "errors.connector.roleArn": {
+    "value": "Check the role's ARN: an IAM role's, as arn:aws:iam::123456789012:role/name."
+  },
+  "errors.connector.roleAudience": {
+    "value": "Type the one audience the token is for, such as the name the server gave you."
+  },
+  "errors.connector.awsRoleOff": {
+    "value": "Agents can't sign in by an AWS role here yet. An administrator turns it on with `AWS_ROLE_STS_REGION`."
+  },
+  "errors.connector.roleRefused": {
+    "value": "AWS refused the agent's role. Check that the role trusts the AWS identity these agents run as."
+  },
+  "errors.connector.roleUnavailable": {
+    "value": "AWS couldn't give a token for the agent's role just now. Try again in a minute."
+  },
+  "errors.connector.roleAgain": {
+    "value": "Type the agent's role and audience again: the ones kept can't be read any more."
+  },
+  "errors.connector.roleNotTaken": {
+    "value": "The server at this address didn't take the role's token. Check the address and the audience."
+  },
+  "errors.connector.addressChanged": {
+    "value": "This connection moved to another address just now. Try again."
   },
   "errors.connector.closedToGateways": {
     "value": "{{name}} doesn't let services like agentes.chat sign in yet, so it can't be connected here."

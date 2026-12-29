@@ -56,6 +56,7 @@ import {
   offerReloadCuts,
 } from "./lib/desktop";
 import { dropKeylessKeyEvents, tolerateForeignDomEdits } from "./lib/dom-guard";
+import { doorReturn } from "./lib/door-sign-in";
 import { announceConfirmation, emailConfirmedToast } from "./lib/email-confirmation";
 import { catchEarlyErrors, reportError, setErrorScope, startErrorReports } from "./lib/error-reports";
 import { askStylesAgain } from "./lib/missed-styles";
@@ -354,6 +355,8 @@ askStylesAgain();
 void arrived
   .then(() => Promise.race([restored, new Promise((resolve) => setTimeout(resolve, SNAPSHOT_WAIT_MS))]))
   .then(() => {
+    // A sign-in at a company's door comes back here in a window of its own, which only hands its answer over.
+    if (doorReturn()) return;
     createRoot(root, { onCaughtError: renderError, onUncaughtError: renderError }).render(
       <StrictMode>
         {/* Above the router's own boundary: a provider that throws (theme, toasts, sign-in) gets the crash screen. */}

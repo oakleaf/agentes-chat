@@ -445,6 +445,22 @@ const KNOWN = {
   "connector.relay_url": "errors.connector.relayUrl",
 
   "connector.oauth_only": "errors.connector.oauthOnly",
+  // An agent's own sign-in (ADR 0270).
+  "connector.client_refused": "errors.connector.clientRefused",
+  "connector.client_secret": "errors.connector.clientSecret",
+  "connector.client_scope": "errors.connector.clientScope",
+  "connector.no_client_credentials": "errors.connector.noClientCredentials",
+  "connector.client_alone": "errors.connector.clientAlone",
+  "connector.other_agent": "errors.connector.otherAgent",
+  // An agent's own sign-in by its AWS role (ADR 0271).
+  "connector.role_arn": "errors.connector.roleArn",
+  "connector.role_audience": "errors.connector.roleAudience",
+  "connector.aws_role_off": "errors.connector.awsRoleOff",
+  "connector.role_refused": "errors.connector.roleRefused",
+  "connector.role_unavailable": "errors.connector.roleUnavailable",
+  "connector.address_changed": "errors.connector.addressChanged",
+  "connector.role_again": "errors.connector.roleAgain",
+  "connector.role_not_taken": "errors.connector.roleNotTaken",
   // Facts only (the phone shows this one): the web's onboarding says `standing.createUnpaid` beside the way to pay.
   "org.create_unpaid": "standing.createInactive",
   "credentials.plan_hold": "connectAi.key.closed",

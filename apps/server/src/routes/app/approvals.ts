@@ -18,6 +18,7 @@ import {
   runApprovalNow,
   setMyCover,
   setRightHandApprovals,
+  settleOutside,
   undoRightHandDecision,
 } from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -70,6 +71,13 @@ export const ApprovalEmail = z
       )
       .optional()
       .openapi({ description: "The files that leave with it." }),
+    others: z
+      .array(z.object({ name: z.string(), value: z.string() }))
+      .optional()
+      .openapi({ description: "A held mail's values the fields above don't show, by the call's own names." }),
+    html: z.string().optional().openapi({
+      description: "A held mail's design, exactly as it is sent beside `body`. Show it sealed, and the text with it.",
+    }),
   })
   .openapi("ApprovalEmail");
 
@@ -292,6 +300,10 @@ const Approve = Decision.extend({
   read: z.boolean().optional().openapi({
     description: "The person was shown the whole request: `readFirst` takes it (else 409 `approval.read_first`).",
   }),
+  door: z.boolean().optional().openapi({
+    description:
+      "The caller gives the person's yes at `door` too; without it one with a `door` is 409 `door.elsewhere`.",
+  }),
 });
 
 /**
@@ -417,6 +429,15 @@ export function approvalRoutes(deps: AppDeps) {
             db,
             pubsub: adapters.pubsub,
             memory: deps.extras?.context ? memoryJudging(deps.extras.context) : undefined,
+            // This route alone decides another system's request (ADR 0273): a session's own press on that one card.
+            outside: (approval, pressed) =>
+              settleOutside(
+                { db, pubsub: adapters.pubsub },
+                deps.outsideChannels ?? [],
+                c.get("user").id,
+                approval,
+                pressed,
+              ),
           },
           c.get("user").id,
           orgId,
@@ -429,6 +450,7 @@ export function approvalRoutes(deps: AppDeps) {
             via: input.via,
             read: input.read,
             files: input.files,
+            door: input.door,
           },
         );
         deps.wakeWorkers?.();

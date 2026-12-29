@@ -46,6 +46,8 @@ import {
   postgresJsNotifier,
   type WebPushSender,
 } from "@agenteschat/adapters";
+import { createAwsApprovalChannel } from "@agenteschat/adapters/approval-channel";
+import { createStsRoleTokens } from "@agenteschat/adapters/aws-role";
 import {
   agentMailOf,
   type Config,
@@ -98,6 +100,7 @@ import {
   meterComposio,
   moveIssueComments,
   noticeLendingComputers,
+  type OutsideChannel,
   poolNeededFor,
   publicHostAddress,
   publicHttpsFetch,
@@ -112,6 +115,7 @@ import {
   serverLending,
   setAgentMailServer,
   setApprovalWording,
+  setAwsRoleTokens,
   setFontsDir,
   setMessageLinkBase,
   setPlacesUrl,
@@ -511,6 +515,8 @@ async function boot(
   if (!isAgentesCloud(config.PUBLIC_URL)) allowOutbound(outboundLists);
   else if (outboundLists.hosts.length || outboundLists.cidrs.length)
     log.warn("OUTBOUND_ALLOW_HOSTS and OUTBOUND_ALLOW_CIDRS are ignored on agentes.chat Cloud");
+  // Agents sign in by their own AWS role through this server's AWS identity (ADR 0271), only where the region is set.
+  setAwsRoleTokens(config.AWS_ROLE_STS_REGION ? createStsRoleTokens(config.AWS_ROLE_STS_REGION) : null);
   // Per-process caches for agent/org/channel config, scopes, connections, credential rows (30 s TTL).
   enableCaches();
   setServerStartedAt();
@@ -764,10 +770,22 @@ async function boot(
   if (config.FONTS_DIR && !hasFontFiles()) log.warn("fonts", { dir: config.FONTS_DIR, found: false });
   // SVG pictures drawn as PNGs for exports and models (ADR 0196 §8); without it they are left out of those.
   if (!(await enableSvgRasterizer())) log.warn("svg pictures", { drawn: false, because: "resvg didn't load" });
+  // Other systems' approval channels (ADR 0273).
+  const outsideChannels: OutsideChannel[] = (config.APPROVAL_CHANNELS ?? []).map(
+    ({ name, org, channel, agent, people, ...aws }) => ({
+      name,
+      orgId: org,
+      channelId: channel,
+      agentId: agent,
+      people,
+      client: createAwsApprovalChannel(aws),
+    }),
+  );
   const workers = startWorkers({
     db: database.db,
     // By the signal a deploy sends: the same way out, with its drain and its hand-back.
     ...(worker && { startOver: () => void process.kill(process.pid, "SIGTERM") }),
+    outsideChannels,
     handlers: engine.handlers,
     pubsub: adapters.pubsub,
     context: engine.context,
@@ -849,6 +867,7 @@ async function boot(
     config,
     adapters,
     wakeWorkers: workers.wakeAll,
+    outsideChannels,
     extras: {
       siteIcons,
       embed: engine.gateway.embed,

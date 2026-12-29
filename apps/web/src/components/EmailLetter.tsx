@@ -3,9 +3,38 @@ import { Icon } from "@agenteschat/ui";
 import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmailFiles } from "@/components/EmailFiles";
+import { MailDesign } from "@/components/MailDesign";
 import { useReveal } from "@/hooks/useReveal";
+import { TYPED_VALUES } from "@/i18n";
 import { Trans } from "@/i18n/Trans";
 import "./email-letter.css";
+
+/**
+ * Of a mail its company's door holds: that it answers a conversation, which only its agent says, and each value the
+ * mail itself doesn't show.
+ */
+export function HeldMailOthers({ email }: { email: ApprovalEmail }) {
+  if (!email.others?.length) return null;
+  return (
+    <div className="email-letter__others">
+      {email.original && (
+        <p>
+          <Trans
+            i18nKey="approval.email.saysAnswers"
+            values={{ subject: email.original.subject }}
+            components={{ b: <b /> }}
+            {...TYPED_VALUES}
+          />
+        </p>
+      )}
+      {email.others.map(({ name, value }) => (
+        <p key={name}>
+          {name}: {value}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The email an approval writes, as it will be: De (the mailbox and its provider), Para, Assunto, the
@@ -18,7 +47,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
   const words = useRef<HTMLDivElement>(null);
   const reveal = useReveal(words, open);
   const long = email.body.length > 220 || email.body.split("\n").length > 4;
-  const folded = !full && !open && long;
+  const folded = !full && !open && long && !email.html;
   const people: [string, string[]][] = [
     [t("approval.email.to"), email.to],
     [t("approval.email.cc"), email.cc],
@@ -60,6 +89,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
           <dd className="email-letter__subject">{email.subject || t("approval.email.noSubject")}</dd>
         </div>
       </dl>
+      <MailDesign email={email} />
       {email.body && (
         <div ref={words} className="email-letter__body" data-folded={folded ? "" : undefined}>
           {email.body}
@@ -78,7 +108,8 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
         </button>
       )}
       <EmailFiles files={email.files} />
-      {email.original && (
+      <HeldMailOthers email={email} />
+      {email.original && !email.others && (
         <p className="email-letter__original ac-iconline">
           <Icon name="reply" size={14} />
           <span>
@@ -94,6 +125,7 @@ export function EmailLetter({ email, full }: { email: ApprovalEmail; full?: bool
               }
               values={{ subject: email.original.subject, from: email.original.from ?? "" }}
               components={{ b: <b /> }}
+              {...TYPED_VALUES}
             />
           </span>
         </p>

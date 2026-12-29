@@ -211,6 +211,7 @@ async function approvalsOf(db: Database, items: LiveActivityItem[]): Promise<Map
       detail: approvals.detail,
       expiresAt: approvals.expiresAt,
       origin: approvals.origin,
+      outside: approvals.outside,
       tool: approvals.tool,
       params: approvals.params,
     })

@@ -21,7 +21,7 @@ import {
   type LinePlace,
   PHASE_STATUS,
 } from "@agenteschat/client/lib/approval-card";
-import { aheadPhase, approvalEndedAt } from "@agenteschat/client/lib/approval-kind";
+import { aheadPhase, approvalEndedAt, isOutsideRequest } from "@agenteschat/client/lib/approval-kind";
 import { approvalWords } from "@agenteschat/client/lib/approval-origin";
 import {
   type ApprovalEffect,
@@ -103,6 +103,7 @@ import {
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { DetailsLink } from "@/components/details-link";
 import { EmailLetter } from "@/components/EmailLetter";
+import { HeldCall } from "@/components/HeldCall";
 import { useOrg } from "@/components/org-context";
 import { colorOf, prepareBurst } from "@/components/Sky";
 import { TaskStepsBlock, useCallLogo } from "@/components/ToolCalls";
@@ -282,6 +283,7 @@ export function ExactAction({
     const said = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
     return words && said(words) !== said(why) ? <p className="ap-exact__words">{words}</p> : null;
   }
+  if (approval.door) return <HeldCall tool={approval.door.tool} params={approval.params} />;
   const full = max === undefined;
   // A command reads as one block of code in the details; a list keeps its values short.
   const command = full ? approvalCommand(approval) : null;
@@ -307,6 +309,7 @@ export function ExactAction({
           <pre>{sentText(command.code)}</pre>
         </div>
       )}
+      {isOutsideRequest(approval) && <p className="ap-exact__said">{approval.detail}</p>}
       {values.length > 0 &&
         (full ? (
           <dl className="ap-exact__rows">
@@ -581,7 +584,8 @@ export function HeldLine({ approval: a, waitsOn }: { approval: Approval; waitsOn
       </span>
       {(decidable || freeable) && (
         <span className="ac-acts ap-held__acts">
-          {decidable && <ApproveButton approval={waitsOn} />}
+          {/* What its company's door holds is approved only where it is shown: behind the link. */}
+          {decidable && !waitsOn.door && <ApproveButton approval={waitsOn} />}
           {decidable && (
             <Button
               size="sm"
@@ -897,7 +901,7 @@ function ReviewBody({ approval: a, channel }: { approval: Approval; channel: str
   const whyCut = useOverflows(whyBox, foldWhy);
   const { effect } = approvalEffects(a);
   const target = approvalTarget(a);
-  const text = approvalText(a);
+  const text = a.door ? null : approvalText(a);
   const why = approvalWords(a);
   const pr = prLink(a);
   const owner = approvalOwnerOf(a, agent);
@@ -1439,7 +1443,7 @@ function Outcome({ approval: a, agent }: { approval: Approval; agent: Agent | un
   const action =
     p === "scheduled" && a.canCancel ? (
       <CancelAhead id={a.id} />
-    ) : p === "expired" && aheadPhase(a) !== "lapsed" ? (
+    ) : p === "expired" && aheadPhase(a) !== "lapsed" && !isOutsideRequest(a) ? (
       <AskAgain approval={a} agent={agent} />
     ) : undefined;
   return (

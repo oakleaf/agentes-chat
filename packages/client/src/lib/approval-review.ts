@@ -2,7 +2,7 @@ import { codingToolBaseName } from "@agenteschat/providers/coding";
 import { DRIVE_LINK_DEFAULT_MINUTES } from "@agenteschat/tokens/files";
 import type { TFunction } from "i18next";
 import type { Approval, RunStep } from "../api/types";
-import { approvalAction, approvalTraits } from "./approval-kind";
+import { approvalAction, approvalTraits, isOutsideRequest } from "./approval-kind";
 import { approvalLetter, approvalReadsOnly, postOf } from "./approval-words";
 import { sentLine } from "./text";
 import { toolKey } from "./tool-labels";
@@ -159,6 +159,7 @@ export function approvalDetail(
   approval: Pick<Approval, "detail" | "tool" | "params" | "connector" | "email">,
   { title = "", service = "", t }: { title?: string; service?: string; t?: TFunction } = {},
 ): string {
+  if (isOutsideRequest(approval)) return approval.detail;
   if (t && approval.tool === "request_permission") {
     const permission = approval.params?.permission;
     if (typeof permission === "string" && permission.startsWith("personal-browser:"))

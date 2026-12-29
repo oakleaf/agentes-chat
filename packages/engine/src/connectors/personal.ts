@@ -4,7 +4,7 @@ import { managesAgent, ownsAgent } from "../audience";
 import { recordAudit } from "../audit";
 import { runAuthorityById } from "../authority";
 import { caches } from "../cache";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { can, type Membership, requirePermission } from "../organizations";
 import { ownerApprovers, personalUseCheck } from "../personal-use";
 import { ALL_TOOLS, grantedScopeKeys, grantKey, isAllowed, listAgentScopes, toolAccess } from "../tools/scopes";
@@ -37,6 +37,14 @@ export function mayConnection(
   }
   return act === "read" || (act !== "move" && manages);
 }
+
+/** Whether an agent may use a connection at all: any agent the grants say, but an agent's own only by it (ADR 0270). */
+export const usesConnection = (c: Pick<ConnectorConnection, "agentId">, agentId: string) =>
+  !c.agentId || c.agentId === agentId;
+
+/** A grant on another agent's own connection (ADR 0270): refused, as that connection signs in as that agent. */
+export const otherAgentsConnection = () =>
+  new ValidationError("This connection signs in as another agent", "connector.other_agent");
 
 /** The connections of one owner: the team's (`null`), or one person's. */
 export const connectionsOf = (owner: string | null): SQL =>
@@ -117,9 +125,11 @@ export async function connectionFor(db: Database, actorId: string, orgId: string
  * Of a workspace's connections, those a run may use (ADR 0099 addendum): the team's, and a personal one only on an
  * agent with a grant of its own on it ("all tools" never covers someone's personal connection) and only when its
  * person is behind the run (`personalUseCheck` with `ownerOnly`): anyone else, or nobody, gets nothing of it. The
- * person and grants are read only when a personal connection is among them, so the usual run pays nothing.
+ * person and grants are read only when a personal connection is among them, so the usual run pays nothing. An
+ * agent's own connection (ADR 0270) is that agent's alone: any other agent's run never sees it, whatever its grants.
  */
 export async function usableConnections(ctx: ToolContext, connections: ConnectorConnection[], run?: ListedFor) {
+  if (connections.some((c) => c.agentId)) connections = connections.filter((c) => usesConnection(c, ctx.agentId));
   if (!connections.some((c) => c.ownerUserId)) return { connections, ownGrants: null };
   const authority = await (run?.authority ?? (ctx.runId ? runAuthorityById(ctx.db, ctx.orgId, ctx.runId) : null));
   const [check, keys] = await Promise.all([
@@ -145,11 +155,13 @@ export async function usableConnections(ctx: ToolContext, connections: Connector
  */
 export function personalTool(
   tool: ToolDefinition,
-  connection: Pick<ConnectorConnection, "ownerUserId">,
+  connection: Pick<ConnectorConnection, "ownerUserId" | "agentId">,
   run: { ownGrants: Set<string> | null },
   reads: boolean,
 ): ToolDefinition | null {
   const owner = connection.ownerUserId;
+  // An agent's own connection's tool says whose it is: the gateway refuses it to any other agent's run (ADR 0270).
+  if (connection.agentId) tool = { ...tool, agentId: connection.agentId };
   if (!owner) return tool;
   if (!run.ownGrants || !isAllowed(toolAccess(run.ownGrants, tool))) return null;
   return {

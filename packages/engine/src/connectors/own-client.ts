@@ -65,7 +65,7 @@ export async function ownOAuthClient(deps: McpOAuthDeps, actorId: string, orgId:
 }
 
 /** Printable ASCII without spaces: what a client id is everywhere we know of. */
-const CLIENT_ID = /^[\x21-\x7e]{1,500}$/;
+export const CLIENT_ID = /^[\x21-\x7e]{1,500}$/;
 
 /**
  * Saves an admin's own client for the server's issuer (admins). The same client id again keeps its secret unless a

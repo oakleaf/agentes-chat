@@ -69,6 +69,8 @@ async function mcpConnections(db: Database, orgId: string) {
       and(
         activeService(orgId),
         isNull(connectorConnections.ownerUserId),
+        // An agent's own connection (ADR 0270) signs in as that agent alone.
+        isNull(connectorConnections.agentId),
         eq(connectorConnections.status, "active"),
         inArray(
           customTools.name,
@@ -137,6 +139,8 @@ export async function codingTargetLabel(db: Database, actorId: string, task: Cod
           eq(connectorConnections.id, targetId),
           eq(connectorConnections.status, "active"),
           isNull(connectorConnections.ownerUserId),
+          // An agent's own connection (ADR 0270) signs in as that agent alone.
+          isNull(connectorConnections.agentId),
         ),
       );
     label = connection?.label ?? undefined;
@@ -250,6 +254,8 @@ export async function resolveCoding(deps: CodingDeps, dest: Destination, userId:
         activeService(orgId),
         eq(connectorConnections.id, targetId),
         isNull(connectorConnections.ownerUserId),
+        // An agent's own connection (ADR 0270) signs in as that agent alone.
+        isNull(connectorConnections.agentId),
         eq(connectorConnections.status, "active"),
       ),
     );

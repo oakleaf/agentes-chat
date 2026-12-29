@@ -92,6 +92,8 @@ export async function digestWaitingOn(db: Database, orgId: string, userId: strin
       and(
         eq(approvals.orgId, orgId),
         eq(approvals.status, "pending"),
+        // Another system's (ADR 0273) is decided on its own card alone.
+        eq(approvals.outside, false),
         gt(approvals.expiresAt, now),
         decidableBySql(userId),
         covers ? undefined : sql`not ${toldSomeoneElse(userId)}`,

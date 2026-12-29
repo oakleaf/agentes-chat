@@ -1,0 +1,3 @@
+ALTER TABLE "connector_connections" ADD COLUMN "agent_id" uuid;--> statement-breakpoint
+ALTER TABLE "connector_connections" ADD CONSTRAINT "connector_connections_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "connector_connections_agent_id_index" ON "connector_connections" USING btree ("agent_id") WHERE "connector_connections"."agent_id" is not null;
