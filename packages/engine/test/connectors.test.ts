@@ -1944,8 +1944,9 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       expect(sts.seen.metas[0]).toMatchObject({
         "chat.agentes/approval": approved.id,
         "chat.agentes/decision": approved.decidedAt?.toISOString(),
-        "chat.agentes/approver": { id: f.owner.id, email: f.owner.email },
       });
+      // the id alone: a door knows its people by it, and an address says who they are
+      expect(sts.seen.metas[0]?.["chat.agentes/approver"]).toEqual({ id: f.owner.id });
       // a call no door held goes on to whoever runs the tool, so it names nobody
       await approve("not held", null);
       expect(sts.seen.metas).toHaveLength(2);
