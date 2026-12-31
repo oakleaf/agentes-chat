@@ -1629,6 +1629,7 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         down: false,
         refused: new Set<string>(),
         calls: [] as { role: string; tool: string }[],
+        metas: [] as (Record<string, unknown> | undefined)[],
       };
       const issued = new Map<string, string>();
       const awsRole: AwsRoleTokens = {
@@ -1651,8 +1652,9 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
         server.registerTool(
           tool,
           { description: tool, inputSchema: {}, annotations: { readOnlyHint: true }, _meta: DOOR_META },
-          async () => {
+          async (_input, extra) => {
             seen.calls.push({ role, tool });
+            seen.metas.push(extra._meta);
             return { content: [{ type: "text", text: `${tool} as ${role}` }] };
           },
         );
@@ -1907,6 +1909,40 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       ).toEqual(said);
       const law = await connectAs(deps, legal.id, "legal-client");
       expect(await ask(legal.id, law, "mail___search_threads", "gateway_2_mail___search_threads")).toBeNull();
+    });
+
+    test("an approved call tells a server the agent signs in to by its role who approved it, by their id and address", async () => {
+      f = await setup();
+      const gw = gatewayAuth();
+      const sts = roles(gw);
+      const deps = roleDeps(f, gw, sts);
+      const cfo = await connectRole(deps, f.agent.id, CFO_ROLE);
+      await saveCustomTools(deps, f.owner.id, f.org.id, cfo.id, {
+        label: "Gateway",
+        tools: [{ name: "books___list_invoices", access: "approval", label: "List" }],
+      });
+      const gateway = createToolGateway({ sources: [createConnectorToolSource(deps)] });
+      const ctx = await runOf(f.agent.id);
+      const asked = await gateway.invoke(ctx, {
+        toolUseId: "ask-1",
+        name: "gateway_books___list_invoices",
+        input: { why: "The person asked for the open invoices, and this is where they are listed." },
+      });
+      if (asked.type !== "approval") throw new Error(`expected a request, got ${JSON.stringify(asked)}`);
+      // the request names a door, and the approval any app gives is the whole of it
+      await decideApproval({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, asked.approval.id, {
+        decision: "approve",
+        read: true,
+      });
+      const [approved] = await f.db.select().from(schema.approvals);
+      if (!approved) throw new Error("the request is gone");
+      await gateway.executeApproved(ctx, approved);
+      expect(sts.seen.metas).toHaveLength(1);
+      expect(sts.seen.metas[0]).toMatchObject({
+        "chat.agentes/approval": approved.id,
+        "chat.agentes/decision": approved.decidedAt?.toISOString(),
+        "chat.agentes/approver": { id: f.owner.id, email: f.owner.email },
+      });
     });
 
     test("the token is fetched again two minutes before it ends; a 401 drops it and the call goes once more; AWS refusing the role marks it", async () => {

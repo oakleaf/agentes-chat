@@ -1030,7 +1030,12 @@ export function createConnectorToolSource(
         ? { "chat.agentes/approval": ctx.approval.id, "chat.agentes/decision": ctx.approval.decided }
         : {}),
       ...(ctx.approval && connection.authType === AWS_ROLE
-        ? { "chat.agentes/approver": await addressOf(ctx.db, ctx.approval.approver) }
+        ? {
+            "chat.agentes/approver": {
+              id: ctx.approval.approver,
+              email: await addressOf(ctx.db, ctx.approval.approver),
+            },
+          }
         : {}),
       ...statement,
       ...(statement && ctx.approval ? { baggage: approvalBaggage(ctx.approval) } : {}),
