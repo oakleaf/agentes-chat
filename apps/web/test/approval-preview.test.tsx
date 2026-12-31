@@ -143,8 +143,6 @@ describe("an approval's preview: what will happen, in what Detalhes opens", () =
       a.readFirst = true;
       a.door = {
         door: "https://d.example/mcp",
-        signIn: "https://s.example",
-        client: "c",
         agent: "r",
         tool: "mail___send",
       };
@@ -181,8 +179,6 @@ describe("an approval's preview: what will happen, in what Detalhes opens", () =
       a.readFirst = true;
       a.door = {
         door: "https://d.example/mcp",
-        signIn: "https://s.example",
-        client: "c",
         agent: "r",
         tool: "googleads___mutate",
       };

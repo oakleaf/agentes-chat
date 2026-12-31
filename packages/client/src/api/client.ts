@@ -1470,8 +1470,6 @@ export interface ApiClient {
       via?: string,
       /** The person was shown the whole of it: a request that is `readFirst` takes it (else 409 `approval.read_first`). */
       read?: boolean,
-      /** This app gives the person's yes at the request's `door` too (`door-yes.ts`). */
-      door?: boolean,
     ): Promise<Approval>;
     refuse(orgId: string, approvalId: string, reason?: string, via?: string): Promise<Approval>;
     /** Withdraws an action approved ahead before its time: its routine's run won't do it. */

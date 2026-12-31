@@ -632,8 +632,6 @@ const PLAIN_LINE = new Set([
   "call.media_refused",
   "call.media_replaced",
   "call.media_full",
-  // A request its company's door holds, approved from an app that gives no yes there: this app always does.
-  "door.elsewhere",
   // Another system's request (ADR 0273): its card offers only its two buttons, which are never refused with this.
   "approval.outside",
   // A brain page read from a run's map (ADR 0272): the app reads the brain's name off the run, never typed.

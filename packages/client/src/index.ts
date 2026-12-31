@@ -21,7 +21,6 @@ export * from "./api/apps";
 export * from "./api/client";
 export * from "./api/context";
 export * from "./api/databases";
-export type { ApprovalDoor, DoorSignIn } from "./api/door-yes";
 export * from "./api/email-domain";
 export * from "./api/http";
 export * from "./api/http-client";

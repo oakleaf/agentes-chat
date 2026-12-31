@@ -2,18 +2,14 @@ import { expect, test } from "bun:test";
 import { doorOf, heldMail } from "../src";
 import { DOOR_META_KEY, saidDoor } from "../src/approval-doors";
 
-const signIn = { signIn: "https://sign-in.example", client: "client" };
 const said = { door: "https://one.example/mcp", agent: "role/ada" };
 
-test("a request's door is what the door said when the agent asked, and its sign-in this server's own setting alone", () => {
-  const door = saidDoor("mail___send", {
-    [DOOR_META_KEY]: { ...said, signIn: "https://elsewhere.example", client: "x" },
-  });
+test("a request's door is what the door said when the agent asked", () => {
+  const door = saidDoor("mail___send", { [DOOR_META_KEY]: { ...said, more: "x" } });
   expect(door).toEqual({ ...said, tool: "mail___send" });
-  expect(doorOf({ origin: { door } }, signIn)).toEqual({ ...said, tool: "mail___send", ...signIn });
-  expect(doorOf({ origin: { door } }, null)).toMatchObject(said);
-  expect(doorOf({ origin: { kind: "unattended" } }, signIn)).toBeNull();
-  expect(doorOf({ origin: null }, signIn)).toBeNull();
+  expect(doorOf({ origin: { door } })).toEqual({ ...said, tool: "mail___send" });
+  expect(doorOf({ origin: { kind: "unattended" } })).toBeNull();
+  expect(doorOf({ origin: null })).toBeNull();
   for (const meta of [undefined, {}, { [DOOR_META_KEY]: "https://one.example/mcp" }])
     expect(saidDoor("mail___send", meta)).toBeUndefined();
   expect(saidDoor("mail___send", { [DOOR_META_KEY]: { ...said, door: "http://one.example/mcp" } })).toBeUndefined();

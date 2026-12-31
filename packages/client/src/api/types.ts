@@ -2960,8 +2960,8 @@ export interface Approval {
   connectorAccount?: string | null;
   /** The email itself, for mail drafts and sends; null for every other action. */
   email?: ApprovalEmail | null;
-  /** Its company's door holds this tool until the person who approves says yes there too (`door-yes.ts`). */
-  door?: { door: string; signIn: string; client: string; agent: string; tool: string } | null;
+  /** Its company's door holds this tool until the person who approves approves it here. */
+  door?: { door: string; agent: string; tool: string } | null;
   /** Why it asks (ADR 0053 §8): what the agent found and why this action. Shown above the action. */
   why?: string | null;
   /**

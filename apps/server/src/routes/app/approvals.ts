@@ -300,10 +300,6 @@ const Approve = Decision.extend({
   read: z.boolean().optional().openapi({
     description: "The person was shown the whole request: `readFirst` takes it (else 409 `approval.read_first`).",
   }),
-  door: z.boolean().optional().openapi({
-    description:
-      "The caller gives the person's yes at `door` too; without it one with a `door` is 409 `door.elsewhere`.",
-  }),
 });
 
 /**
@@ -450,7 +446,6 @@ export function approvalRoutes(deps: AppDeps) {
             via: input.via,
             read: input.read,
             files: input.files,
-            door: input.door,
           },
         );
         deps.wakeWorkers?.();

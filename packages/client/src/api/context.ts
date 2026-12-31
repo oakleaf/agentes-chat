@@ -1,6 +1,5 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo } from "react";
 import type { ApiClient } from "./client";
-import type { DoorSignIn } from "./door-yes";
 
 /** A person's 👍/👎 on an agent's message: the platform plays the agent's face (web: `playAgentReaction`). */
 export type AgentReactionEffect = (messageId: string, kind: "up" | "down") => void;
@@ -9,8 +8,6 @@ export type AgentReactionEffect = (messageId: string, kind: "up" | "down") => vo
 export interface ApiContextValue {
   client: ApiClient;
   onAgentReaction?: AgentReactionEffect;
-  /** A person's sign-in at their company's door, to approve what it holds; absent: such a request is approved on the web. */
-  signInAtDoor?: DoorSignIn;
 }
 
 const ApiContext = createContext<ApiContextValue | null>(null);
@@ -19,15 +16,13 @@ const ApiContext = createContext<ApiContextValue | null>(null);
 export function ApiProvider({
   client,
   onAgentReaction,
-  signInAtDoor,
   children,
 }: {
   client: ApiClient;
   onAgentReaction?: AgentReactionEffect;
-  signInAtDoor?: DoorSignIn;
   children?: ReactNode;
 }) {
-  const value = useMemo(() => ({ client, onAgentReaction, signInAtDoor }), [client, onAgentReaction, signInAtDoor]);
+  const value = useMemo(() => ({ client, onAgentReaction }), [client, onAgentReaction]);
   return createElement(ApiContext.Provider, { value }, children);
 }
 
@@ -45,8 +40,6 @@ export function useApi(): ApiClient {
 export function useAgentReaction(): AgentReactionEffect | undefined {
   return useApiContext().onAgentReaction;
 }
-
-export const useDoorSignIn = () => useApiContext().signInAtDoor;
 
 const CardViaContext = createContext<string | undefined>(undefined);
 

@@ -103,8 +103,7 @@ import { type RealtimeConnection, realtimeOpen } from "../realtime/connection";
 import { readList, readUnknownMembers, setOrgDeletion } from "../realtime/machines";
 import { withContinued } from "../realtime/steer";
 import type { ApiClient } from "./client";
-import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia, useDoorSignIn } from "./context";
-import { doorYes } from "./door-yes";
+import { type AgentReactionEffect, useAgentReaction, useApi, useCardVia } from "./context";
 import { ApiError, type UploadOptions } from "./http";
 import { aiLists, keys, ME_HASH } from "./keys";
 import { keepSending, outbox } from "./outbox";
@@ -4164,17 +4163,12 @@ export function useDecideApproval(orgId: string) {
   const shown = optimistic(qc, ({ id, decision, reason }: ApprovalDecision) =>
     approvalEdits(orgId, [id], decidedBy(qc, decision, reason)),
   );
-  const signIn = useDoorSignIn();
   return useMutation({
     mutationKey: decidingKey(orgId),
-    mutationFn: async ({ id, decision, reason, always, read }: ApprovalDecision) => {
-      if (decision !== "approve") return api.approvals.refuse(orgId, id, reason, via);
-      const asked = await api.approvals.get(orgId, id);
-      const yes = await doorYes(asked, signIn);
-      const approved = await api.approvals.approve(orgId, id, reason, always, via, read, !!asked.door);
-      await yes(approved.decidedAt);
-      return approved;
-    },
+    mutationFn: ({ id, decision, reason, always, read }: ApprovalDecision) =>
+      decision === "approve"
+        ? api.approvals.approve(orgId, id, reason, always, via, read)
+        : api.approvals.refuse(orgId, id, reason, via),
     onMutate: shown.onMutate,
     onError: (error, vars, context) => {
       shown.onError(error, vars, context);

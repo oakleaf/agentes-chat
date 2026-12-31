@@ -23,7 +23,7 @@ import { closeScheduled } from "./agent-actions";
 import { senderOf } from "./agent-mail/ingest";
 import { PLAN_ANSWER_TOOL } from "./ai-accounts/reply";
 import { type ActiveCover, activeCoversFrom, activeCoversTo } from "./approval-covers";
-import { type ApprovalDoor, doorOf } from "./approval-doors";
+import { doorOf, type SaidDoor } from "./approval-doors";
 import { resumeHeldRuns, wakeLine } from "./approval-order";
 import {
   type ApproveAlwaysOff,
@@ -83,7 +83,7 @@ import { canonicalJson } from "./tools/json-schema";
 import { REQUEST_PERMISSION_TOOL } from "./tools/permission";
 import { type ApprovalOrigin, type ApprovalsLevel, isOwnMail } from "./tools/run-policy";
 
-export { type ApprovalDoor, doorOf } from "./approval-doors";
+export { doorOf, type SaidDoor } from "./approval-doors";
 
 const {
   agentMailItems,
@@ -167,8 +167,8 @@ export interface ApprovalView {
   connectorAccount: string | null;
   /** The email itself (From, To, Subject, text), for mail drafts and sends; null for every other action. */
   email: ApprovalEmail | null;
-  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
-  door: ApprovalDoor | null;
+  /** Its company's door holds this tool until a person approves it here; null: no door does. */
+  door: SaidDoor | null;
   /** The agent's required reason (ADR 0053): what it found and why this action, shown on the card. */
   why: string | null;
   /** Asked while nobody watched: by a routine (its name) or an unattended run; null when a person was behind it. */
@@ -235,8 +235,8 @@ interface ApprovalContext {
   connector: string | null;
   connectorAccount: string | null;
   email: ApprovalEmail | null;
-  /** Its company's door holds this tool until the person who approves says yes there too; null: no door does. */
-  door: ApprovalDoor | null;
+  /** Its company's door holds this tool until a person approves it here; null: no door does. */
+  door: SaidDoor | null;
   issue: { id: string; number: number; title: string } | null;
   trail: { text: string; at: string }[];
   /** A person's own connection: its whole name and account, for that person's eyes alone (`viewsOf`). */
@@ -545,7 +545,7 @@ export function approvalEmail(
  * The email a held call sends, from the call's own values: a value it has no place for is given by its name. Null for a
  * call that is no mail, by its tool's name: an agent may add a mail's values to any other call.
  */
-export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<ApprovalDoor, "tool">): ApprovalEmail | null {
+export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<SaidDoor, "tool">): ApprovalEmail | null {
   if (!/(^|___)(send|reply|forward)/i.test(tool) || !("subject" in row.params)) return null;
   const preview = previewFromParams(row.params, "", "send");
   if (!preview) return null;
@@ -1553,8 +1553,7 @@ export async function decideApproval(
   /**
    * `via`: the card message it was decided from (the audit's "via", `approvalCardVia`). `surface`: the outside chat
    * surface it was decided on (ADR 0226), kept in the audit beside the decision. `app`: the AI app it was decided
-   * through (`/mcp`), kept on the row for its card. `door`: the caller also gives the person's yes at the company's
-   * door, which a held one needs (`approval-doors.ts`).
+   * through (`/mcp`), kept on the row for its card.
    */
   input: {
     decision: "approve" | "refuse";
@@ -1569,7 +1568,6 @@ export async function decideApproval(
     read?: boolean;
     /** The files an email carries are named where they decided, which approving one with files takes (`carriesFiles`). */
     files?: boolean;
-    door?: boolean;
   },
 ): Promise<ApprovalView> {
   const { db } = deps;
@@ -1602,10 +1600,6 @@ export async function decideApproval(
     // Nothing of it is decided for good: the other system has no such thing.
     if (!deps.outside || input.always) throw new ConflictError(ELSEWHERE, "approval.outside");
     return deps.outside(current, input.decision);
-  }
-  // Approved without the yes, the door turns the call away and the request is spent: it waits for an app that gives it.
-  if (input.decision === "approve" && !input.door && doorOf(current)) {
-    throw new ConflictError("Approve this one in the web app", "door.elsewhere");
   }
   // Checked here, so no place that decides can forget it: an older app, an outside chat's page, an AI app.
   if (

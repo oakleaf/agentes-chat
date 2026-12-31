@@ -83,6 +83,9 @@ import { type ComposioWay, composioAction, presetOf } from "./presets";
 import type { McpServerInfo } from "./server-icon";
 import { approvalBaggage, runTraceId, traceparent } from "./trace-context";
 
+const addressOf = async (db: ToolContext["db"], userId: string) =>
+  (await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId)))[0]?.email;
+
 /** `connectorMediaLinks`: a link to one version of a Drive file, or null when the internet can't reach this server. */
 type ConnectorMedia = (orgId: string, artifactId: string, version?: number) => Promise<string | null>;
 
@@ -1021,10 +1024,13 @@ export function createConnectorToolSource(
     const statement = await callerStatement(connection, ctx);
     const meta = {
       ...(traceId && ctx.span ? { traceparent: traceparent(traceId, ctx.span) } : {}),
-      // The approval this call runs under and which decision of it, by name alone: a server that lets a call through
-      // only on a person's yes given to it directly finds that yes by these, and trusts nothing else of them.
+      // The approval this call runs under and which decision of it. Who gave it goes only to a server the agent signs in
+      // to by its AWS role, which nothing but this server can become: its door lets a held call through on these.
       ...(ctx.approval
         ? { "chat.agentes/approval": ctx.approval.id, "chat.agentes/decision": ctx.approval.decided }
+        : {}),
+      ...(ctx.approval && connection.authType === AWS_ROLE
+        ? { "chat.agentes/approver": await addressOf(ctx.db, ctx.approval.approver) }
         : {}),
       ...statement,
       ...(statement && ctx.approval ? { baggage: approvalBaggage(ctx.approval) } : {}),
