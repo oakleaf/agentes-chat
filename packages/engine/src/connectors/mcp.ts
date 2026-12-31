@@ -1024,12 +1024,12 @@ export function createConnectorToolSource(
     const statement = await callerStatement(connection, ctx);
     const meta = {
       ...(traceId && ctx.span ? { traceparent: traceparent(traceId, ctx.span) } : {}),
-      // The approval this call runs under and which decision of it. Who gave it goes only to a server the agent signs in
-      // to by its AWS role, which nothing but this server can become: its door lets a held call through on these.
+      // The approval this call runs under and which decision of it. Who gave it goes only to a door that holds the
+      // call, at a server the agent signs in to by its AWS role: it lets the call through on these and passes none on.
       ...(ctx.approval
         ? { "chat.agentes/approval": ctx.approval.id, "chat.agentes/decision": ctx.approval.decided }
         : {}),
-      ...(ctx.approval && connection.authType === AWS_ROLE
+      ...(ctx.approval?.door && connection.authType === AWS_ROLE
         ? {
             "chat.agentes/approver": {
               id: ctx.approval.approver,

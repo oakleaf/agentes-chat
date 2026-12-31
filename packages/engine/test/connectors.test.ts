@@ -1923,26 +1923,33 @@ describe("an agent's own sign-in (OAuth client credentials, ADR 0270)", () => {
       });
       const gateway = createToolGateway({ sources: [createConnectorToolSource(deps)] });
       const ctx = await runOf(f.agent.id);
-      const asked = await gateway.invoke(ctx, {
-        toolUseId: "ask-1",
-        name: "gateway_books___list_invoices",
-        input: { why: "The person asked for the open invoices, and this is where they are listed." },
-      });
-      if (asked.type !== "approval") throw new Error(`expected a request, got ${JSON.stringify(asked)}`);
-      // the request names a door, and the approval any app gives is the whole of it
-      await decideApproval({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, asked.approval.id, {
-        decision: "approve",
-        read: true,
-      });
-      const [approved] = await f.db.select().from(schema.approvals);
-      if (!approved) throw new Error("the request is gone");
-      await gateway.executeApproved(ctx, approved);
+      const approve = async (toolUseId: string, origin?: null) => {
+        const asked = await gateway.invoke(ctx, {
+          toolUseId,
+          name: "gateway_books___list_invoices",
+          input: { why: `The person asked for the open invoices (${toolUseId}), and this is where they are listed.` },
+        });
+        if (asked.type !== "approval") throw new Error(`expected a request, got ${JSON.stringify(asked)}`);
+        await decideApproval({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, asked.approval.id, {
+          decision: "approve",
+          read: true,
+        });
+        const [approved] = await f.db.select().from(schema.approvals).where(eq(schema.approvals.id, asked.approval.id));
+        if (!approved) throw new Error("the request is gone");
+        await gateway.executeApproved(ctx, origin === null ? { ...approved, origin } : approved);
+        return approved;
+      };
+      const approved = await approve("held");
       expect(sts.seen.metas).toHaveLength(1);
       expect(sts.seen.metas[0]).toMatchObject({
         "chat.agentes/approval": approved.id,
         "chat.agentes/decision": approved.decidedAt?.toISOString(),
         "chat.agentes/approver": { id: f.owner.id, email: f.owner.email },
       });
+      // a call no door held goes on to whoever runs the tool, so it names nobody
+      await approve("not held", null);
+      expect(sts.seen.metas).toHaveLength(2);
+      expect(sts.seen.metas[1]).not.toHaveProperty("chat.agentes/approver");
     });
 
     test("the token is fetched again two minutes before it ends; a 401 drops it and the call goes once more; AWS refusing the role marks it", async () => {

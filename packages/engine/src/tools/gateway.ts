@@ -21,6 +21,7 @@ import { CUT_REFUSAL, isCut } from "../agent-mail/cut";
 import { holdsInside } from "../agent-mail/inside";
 import { lockWorkspaceMail } from "../agent-mail/limits";
 import { getAgentCached } from "../agents";
+import { doorOf } from "../approval-doors";
 import {
   type AlwaysOffAtAsk,
   COMMAND_RULE_TOOL,
@@ -1955,7 +1956,12 @@ export function createToolGateway(deps: {
       }
       span = tool.connectionId ? newSpanId() : undefined;
       const decided = approval.decidedByUserId
-        ? { id: approval.id, approver: approval.decidedByUserId, decided: approval.decidedAt?.toISOString() }
+        ? {
+            id: approval.id,
+            approver: approval.decidedByUserId,
+            decided: approval.decidedAt?.toISOString(),
+            door: doorOf(approval) !== null,
+          }
         : undefined;
       output = await run(
         tool,

@@ -149,9 +149,9 @@ export interface ToolContext {
   /**
    * The approval a person gave this call (`executeApproved`): its id and who decided it. A connected server the
    * operator listed (`MCP_CALLER_IDENTITY`) is told both as W3C Baggage (`connectors/trace-context.ts`). Never set
-   * from a call's input.
+   * from a call's input. `door`: a company's door held the call for it (`approval-doors.ts`).
    */
-  approval?: { id: string; approver: string; decided?: string };
+  approval?: { id: string; approver: string; decided?: string; door?: boolean };
   /**
    * Set by the gateway and the executor, never from a call's input: the span of this one call in its run's trace
    * (`connectors/trace-context.ts`), sent to a connected server as W3C `traceparent` and kept on the call's audit row.
