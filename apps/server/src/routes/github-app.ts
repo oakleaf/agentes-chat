@@ -58,6 +58,7 @@ import { mintBrowserSignIn, sessionOf, sessionUser } from "../auth";
 import { requestLimitIp } from "../http/client-ip";
 import { apiError, errorResponse, isExpectedError } from "../http/errors";
 import { trustedLoopbackOrigin } from "../http/native-hosts";
+import { InitialAgentIds } from "./app/connectors-custom";
 import {
   type AppDeps,
   body,
@@ -309,6 +310,7 @@ export function githubAppRoutes(deps: AppDeps) {
               description:
                 'Path to land on afterwards; "app:connectors" from the phone app (the callback hands the return back to the app, which finishes with `…/github-app/complete`); `"desktop:"` + the path from the desktop app\'s window (the callback finishes in the browser, then hands how it went to the app).',
             }),
+            initialAgentIds: InitialAgentIds,
           }),
         ),
       },
@@ -344,7 +346,17 @@ export function githubAppRoutes(deps: AppDeps) {
           }),
         ),
       },
-      responses: { 200: json(z.object({ installation: Installation })), ...errors },
+      responses: {
+        200: json(
+          z.object({
+            installation: Installation,
+            connectionId: z.uuid().nullable().openapi({
+              description: "The GitHub connection this installation made; null when the workspace had one.",
+            }),
+          }),
+        ),
+        ...errors,
+      },
     }),
     async (c) => {
       const { orgId } = c.req.valid("param");
@@ -354,8 +366,8 @@ export function githubAppRoutes(deps: AppDeps) {
       if (!started || started.orgId !== orgId || !isAppReturn(started.returnTo)) {
         throw new NotFoundError("This install link is invalid or expired", "oauth.link_expired");
       }
-      const { installation } = await completeGitHubAppInstall(install, c.get("user"), input);
-      return c.json({ installation: githubAppInstallationView(installation) }, 200);
+      const { installation, connectionId } = await completeGitHubAppInstall(install, c.get("user"), input);
+      return c.json({ installation: githubAppInstallationView(installation), connectionId }, 200);
     },
   );
 
@@ -459,7 +471,7 @@ export function githubAppRoutes(deps: AppDeps) {
       security,
       summary: "GitHub's redirect after installing (browser navigation)",
       description:
-        "Also the return of linking a person's GitHub account (`POST /github-app/link`): back to its page with `github_link=linked`, or `github_link_error=` `cancelled`, `callback` (GitHub refused the callback URL: `redirect_uri_mismatch`), `other_account`, `other_user` (that GitHub account is another person's here), `misconfigured` or `failed`. Otherwise checks the state and that the person's GitHub account can see the installation, binds it to the organization (its GitHub when it had none), then redirects to the web app with `github_app=installed`, or `github_app_error=` `requested`, `cancelled`, `expired`, `used`, `other_account`, `not_visible`, `other_workspace`, `installed_outside`, `owner_required`, `owner_unknown`, `not_allowed`, `misconfigured` (GitHub refused this server's app: its client id or secret is wrong, which is logged as an error) or `failed`. A new binding needs an installation GitHub made after the state was issued (`installed_outside` otherwise, also for `setup_action=update` of one not bound here, and for `setup_action=install` without a state: installed from GitHub's own page). `setup_action=update` without a state (repositories changed on GitHub's own page) lands on the web app with nothing to finish. Started by the phone app: no session needed, it redirects to `agenteschat://connectors/oauth` with `state`, `code` and `installation_id` (or `error`). Started in the desktop app's window (`returnTo: \"desktop:\"` + a path): finished here the same way, then to the browser page `/desktop/back`, whose fragment carries the app's link `agenteschat://desktop/connectors/oauth` with `org`, `state=github_app` and `code=installed` (or `error=` the reason above).",
+        "Also the return of linking a person's GitHub account (`POST /github-app/link`): back to its page with `github_link=linked`, or `github_link_error=` `cancelled`, `callback` (GitHub refused the callback URL: `redirect_uri_mismatch`), `other_account`, `other_user` (that GitHub account is another person's here), `misconfigured` or `failed`. Otherwise checks the state and that the person's GitHub account can see the installation, binds it to the organization (its GitHub when it had none), then redirects to the web app with `github_app=installed` (`connected` when it became the workspace's GitHub, whose agents are still to be picked), or `github_app_error=` `requested`, `cancelled`, `expired`, `used`, `other_account`, `not_visible`, `other_workspace`, `installed_outside`, `owner_required`, `owner_unknown`, `not_allowed`, `misconfigured` (GitHub refused this server's app: its client id or secret is wrong, which is logged as an error) or `failed`. A new binding needs an installation GitHub made after the state was issued (`installed_outside` otherwise, also for `setup_action=update` of one not bound here, and for `setup_action=install` without a state: installed from GitHub's own page). `setup_action=update` without a state (repositories changed on GitHub's own page) lands on the web app with nothing to finish. Started by the phone app: no session needed, it redirects to `agenteschat://connectors/oauth` with `state`, `code` and `installation_id` (or `error`). Started in the desktop app's window (`returnTo: \"desktop:\"` + a path): finished here the same way, then to the browser page `/desktop/back`, whose fragment carries the app's link `agenteschat://desktop/connectors/oauth` with `org`, `state=github_app` and `code=installed` (or `error=` the reason above).",
       request: {
         query: z.object({
           state: z.string().optional(),
@@ -500,13 +512,16 @@ export function githubAppRoutes(deps: AppDeps) {
       const user = c.get("user") ?? (await sessionUser(deps.auth, c.req.raw.headers));
       if (!user) return c.redirect(signInPage(c.req.url), 302);
       try {
-        const { returnTo } = await completeGitHubAppInstall(install, user, {
+        const { returnTo, connectionId } = await completeGitHubAppInstall(install, user, {
           state: q.state,
           code: q.code,
           installationId: q.installation_id,
           setupAction: q.setup_action,
         });
-        return c.redirect(backFromGitHub(returnTo, "github_app", "installed", started?.orgId), 302);
+        return c.redirect(
+          backFromGitHub(returnTo, "github_app", connectionId ? "connected" : "installed", started?.orgId),
+          302,
+        );
       } catch (error) {
         const reason = oauthFailure(error);
         if (reason === "failed" || reason === "misconfigured") {

@@ -21989,6 +21989,7 @@
       "surfacePlanNoAiApp": "앱에서 {{org}}에 AI를 연결하면 여기서 답할게요: {{url}}",
       "surfaceAnswerAgain": "이전 메시지에 답하지 못했어요. 다시 보내 주시면 여기서 답할게요.",
       "surfaceSecretSaved": "{{title}}을(를) Vault에 저장했어요. 값은 이 대화를 거치지 않았어요.",
+      "surfaceAppConnected": "{{name}}이(가) 연결됐어요. 아직 사용할 수 있는 에이전트가 없어요. 거기서 입력한 내용은 이 채팅을 거치지 않았어요.",
       "surfaceConnected": "{{name}}이(가) 연결됐어요. 거기서 입력한 내용은 이 채팅을 거치지 않았어요.",
       "surfaceMeeting": "{{line}}",
       "done": "완료했어요.",

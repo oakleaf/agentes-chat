@@ -21997,6 +21997,7 @@
       "surfacePlanNoAiApp": "アプリで{{org}}にAIを接続すると、ここで返信します: {{url}}",
       "surfaceAnswerAgain": "前のメッセージに返信できませんでした。もう一度送ってくれれば、ここで返信します。",
       "surfaceSecretSaved": "{{title}}をVaultに保存しました。値はこのチャットを通っていません。",
+      "surfaceAppConnected": "{{name}}を接続しました。まだ使えるエージェントはいません。そこで入力した内容はこのチャットを通っていません。",
       "surfaceConnected": "{{name}}を接続しました。そこで入力した内容はこのチャットを通っていません。",
       "surfaceMeeting": "{{line}}",
       "done": "完了しました。",

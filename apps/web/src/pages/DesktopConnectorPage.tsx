@@ -68,7 +68,7 @@ export function DesktopConnectorPage({
       showNoticesIn(t, toast.show, said);
       if (!org) return go("/");
       void githubAppChanged(qc, org);
-      return go(`/org/${encodeURIComponent(org)}/settings/connectors`);
+      return go(`/org/${encodeURIComponent(org)}/settings/connectors${said.search}`);
     }
     // The provider's own refusal (its `error`): cancelled. No code and no reason: it failed.
     // A connector's own refusal (Composio's unfinished sign-in) comes as its full code.

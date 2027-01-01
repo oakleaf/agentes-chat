@@ -66,8 +66,7 @@ import type { JsonSchema } from "./tools/json-schema";
 import type { ToolContext, ToolDefinition, ToolOutput } from "./tools/types";
 import { isPersonalWorkspace } from "./workspace-mode";
 
-const { agentRuns, agentSkills, agents, channelMembers, channels, connectorConnections, messages, skills, users } =
-  schema;
+const { agentRuns, agentSkills, agents, channelMembers, channels, messages, skills, users } = schema;
 
 /**
  * The right hand's team card (ADR 0137 §10): one card proposing several agents at once, each with its channel, its
@@ -137,8 +136,6 @@ export interface TeamParams {
   weekly: ProposedRoutine | null;
   /** What waits for the person's approval, one line. */
   approvals: string;
-  /** The connected apps each agent gets as it is made (`createAgent`), their names when proposed; absent on older cards. */
-  apps?: string[];
   /** People named as working there, for "Convidar …" after it is created. */
   invite: string[];
   /** Who talks to each of its agents, when the card says so; else only whoever creates them, until they choose. */
@@ -360,8 +357,6 @@ export async function checkTeam(
     weekly: null,
     approvals: str(input.approvals).slice(0, 300),
     invite: [...new Set(list(input.invite).map(str).filter(Boolean))].slice(0, 10),
-    // A new agent starts with no connection (`createAgent`): only a card from before lists any.
-    apps: [],
     ...(input.everyone === true ? { audience: { mode: "everyone" as const, userIds: [], roleIds: [] } } : {}),
     ...(str(input.template) ? { template: str(input.template) } : {}),
   };
@@ -1153,7 +1148,7 @@ export function teamTools(deps: {
     {
       name: PROPOSE_TEAM_TOOL,
       description:
-        "Propose a whole team with ONE card in this conversation: each agent with its face, name, role, a line on what it does, the channel it lives in (a new channel is created with the team), 1 to 3 routines, plus 1 or 2 skills and a line on what waits for the person's approval. Whoever may create agents creates it all in one click ('Criar o time'), adjusts an agent first or dismisses it. Use it to start or rebuild a team (2 to 4 agents usually), never one propose_agent card per agent then. Nothing exists until they click: never say it does. A newer team card here replaces the open one.",
+        "Propose a whole team with ONE card in this conversation: each agent with its face, name, role, a line on what it does, the channel it lives in (a new channel is created with the team), 1 to 3 routines, plus 1 or 2 skills and a line on what waits for the person's approval. Whoever may create agents creates it all in one click ('Criar o time'), adjusts an agent first or dismisses it. Use it to start or rebuild a team (2 to 4 agents usually), never one propose_agent card per agent then. Nothing exists until they click: never say it does. Its agents start with no connected app: say which each one needs, for the person to give it on the agent's page once made. A newer team card here replaces the open one.",
       scope: "setup:write",
       inputSchema: teamSchema(false),
       async execute(input, ctx) {

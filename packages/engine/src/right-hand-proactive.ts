@@ -129,6 +129,9 @@ const AUTO_POSTS: Record<string, string> = {
   // `tellSurfaceConnected`'s line, after a connect page sent on the outside chat connected an AI, an app or a database.
   surfaceConnected:
     "an automatic notice that they connected it on the private page you sent. Go on with what needed it, and never ask for what they typed there",
+  // Its line for an app, which starts on no agent.
+  surfaceAppConnected:
+    "an automatic notice that they connected the app on the private page you sent, and that no agent can use it yet, you included. Ask which agents should use it before going on with what needed it, and never ask for what they typed there",
   // `tellSurfaceMeeting`'s lines, one for each thing that changed in the meeting.
   surfaceMeeting: "an automatic notice of how the outside meeting they sent you to goes",
   meeting_invite:

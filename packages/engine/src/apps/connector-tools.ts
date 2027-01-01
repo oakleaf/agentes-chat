@@ -9,6 +9,7 @@ import {
   setBrowserProfileAgents,
 } from "../browser/profiles";
 import { composioUsageOf } from "../connectors/composio";
+import { wakeConnectCards } from "../connectors/connect-cards";
 import {
   connectionViewFor,
   createApiKeyConnection,
@@ -239,7 +240,7 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
       scope: "manage",
       title: "Connect apps and MCP servers",
       description:
-        "Connections as Settings makes them. api_key: connector, api_key; custom_mcp: url; preset: preset; oauth_start: connector; mailbox_start: provider (these three give open_url for the person; with via: computer, open it on a computer where the agentes.chat desktop app runs); refresh: server_id; rename, move_to_team, disconnect: connection_id; oauth_client_set: url, client_id; oauth_client_remove: issuer; mailbox_imap: preset, address, password; mailbox_*: account_id; profile_create: machine_id, name; profile_*: profile_id; profile_request: agent; integration_create: name; integration_*: app_id. agents gives a new personal connection to them too. Secrets sent are write-only; a token made here is shown once. disconnect, mailbox_disconnect, integration_token, integration_secret, integration_revoke_token and *_delete need confirm: true.",
+        "Connections as Settings makes them. api_key: connector, api_key; custom_mcp: url; preset: preset; oauth_start: connector; mailbox_start: provider (these three give open_url for the person; with via: computer, open it on a computer where the agentes.chat desktop app runs); refresh: server_id; rename, move_to_team, disconnect: connection_id; oauth_client_set: url, client_id; oauth_client_remove: issuer; mailbox_imap: preset, address, password; mailbox_*: account_id; profile_create: machine_id, name; profile_*: profile_id; profile_request: agent; integration_create: name; integration_*: app_id. agents: who gets a new connection, else nobody. Secrets sent are write-only; a token made here is shown once. disconnect, mailbox_disconnect, integration_token, integration_secret, integration_revoke_token and *_delete need confirm: true.",
       input: z
         .object({
           action: z.enum(CONNECT),
@@ -306,24 +307,26 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
       const agentIds = async () => Promise.all((args.agents ?? []).map(async (r) => (await w.agentByRef(r)).id));
       /** The connect dialog's last step: the new connection for the agents named. */
       const grant = async (connectionId: string, ids: string[]) => {
-        for (const id of ids) await giveConnection(deps.db, p.userId, p.orgId, id, connectionId);
+        for (const id of ids) {
+          await giveConnection(deps.db, p.userId, p.orgId, id, connectionId);
+          await wakeConnectCards(deps, p.orgId, id);
+        }
         return ids;
       };
       /** How many agents have it, whoever was named. */
       const withAccess = async (id: string) => (await connectionAgents(deps.db, p.orgId, [id])).get(id)?.length ?? 0;
-      /** A sign-in ends later, in the browser: the agents named aren't carried there, and the answer says so. */
-      const signInFirst = (r: { authorizeUrl: string; via?: "computer" }) => ({
+      /** A sign-in ends later, in the browser: a new connection goes to the agents named then. */
+      const signInFirst = (r: { authorizeUrl: string; via?: "computer" }, ids: string[]) => ({
         open_url: r.authorizeUrl,
         ...(r.via ? { via: r.via } : {}),
-        ...(args.agents?.length
-          ? { agents: [], note: "agents was not applied: once signed in, use agent_access for who should have it." }
-          : {}),
+        agents: ids,
+        ...(ids.length ? {} : { note: "No agent can use it once signed in, until agent_access gives it." }),
       });
       /** A custom server's start: connected (then the agents get it), or a sign-in to open. */
       const started = async (s: Awaited<ReturnType<typeof connectCustomServer>>, ids: string[]) => {
         // `via: "computer"` (ADR 0299): open it on a computer where the agentes.chat desktop app runs, which catches it.
         if (s.status === "oauth") {
-          return { id: null, out: { status: "oauth", ...signInFirst(s) } };
+          return { id: null, out: { status: "oauth", ...signInFirst(s, ids) } };
         }
         if (s.status !== "connected")
           return { id: null, out: { status: s.status, reason: s.reason ? hidden(s.reason) : null } };
@@ -382,6 +385,7 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
               label: args.name,
               headers: args.headers,
               personal: args.personal,
+              initialAgentIds: ids,
             });
             return started(s, ids);
           }
@@ -396,14 +400,17 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
               serverUrl: way?.serverUrl ?? preset.serverUrl,
               label: preset.label,
               personal: args.personal,
+              initialAgentIds: ids,
             });
             return started(s, ids);
           }
           case "oauth_start": {
+            const ids = await agentIds();
             const r = await startOAuth(custom, p.userId, p.orgId, need(a, "connector", args.connector), {
               personal: args.personal,
+              initialAgentIds: ids,
             });
-            return { id: null, out: signInFirst(r) };
+            return { id: null, out: signInFirst(r, ids) };
           }
           case "refresh": {
             const s = await refreshCustomServer(custom, p.userId, p.orgId, need(a, "server_id", args.server_id));

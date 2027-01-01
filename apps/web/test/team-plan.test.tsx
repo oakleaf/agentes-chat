@@ -80,7 +80,6 @@ const CARD: TeamProposalCard = {
     weekly: routine("A semana do time"),
     approvals: "As respostas da Iara esperam a sua aprovação.",
     invite: ["Bruno"],
-    apps: ["GitHub", "Linear"],
   },
   state: "pending",
   decidedByUserId: null,
@@ -163,8 +162,6 @@ describe("the team card", () => {
     await click(within(card).getByRole("button", { name: "Ver detalhes" }), 2);
     expect(card.textContent).toContain("Tom de voz · como a Acme fala");
     expect(card.textContent).toContain("As respostas da Iara esperam a sua aprovação.");
-    // The connected apps each agent gets as it is made.
-    expect(card.textContent).toContain("GitHub, Linear · consulta e muda");
     expect(card.textContent).toContain("eu conto aqui como foi a semana do time");
     for (const name of ["Criar o time", "Ver como mapa", "Mais opções", "Ajustar Iara", "Ajustar Ada"])
       expect(within(card).getByRole("button", { name })).toBeTruthy();

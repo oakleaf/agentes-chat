@@ -23971,6 +23971,8 @@ export const ptBR = {
       surfaceAnswerAgain: "Não consegui responder sua mensagem anterior. Mande de novo e eu respondo aqui.",
       surfaceSecretSaved: "Salvei {{title}} no Cofre. O valor não passou por esta conversa.",
       surfaceConnected: "{{name}} está conectado. Nada do que você digitou lá passou por esta conversa.",
+      surfaceAppConnected:
+        "{{name}} está conectado. Nenhum agente pode usar ainda. Nada do que você digitou lá passou por esta conversa.",
       surfaceMeeting: "{{line}}",
       done: "Pronto.",
       no_reply:

@@ -85,13 +85,14 @@ const notConfigured = () =>
  * Starts installing the GitHub App for an organization (admins). Returns GitHub's install URL; its `state` is random,
  * single use, 10 minutes, bound to this person and organization (only its hash is stored). `returnTo`: a path on our
  * site, the phone app's `app:connectors` (the callback then hands the return to the app), or the desktop app's
- * `desktop:` + a path (the callback finishes in the browser, then hands how it went to the app).
+ * `desktop:` + a path (the callback finishes in the browser, then hands how it went to the app). `initialAgentIds`: the
+ * agents a first GitHub connection is for, none when absent.
  */
 export async function startGitHubAppInstall(
   deps: GitHubAppInstallDeps,
   actorId: string,
   orgId: string,
-  options: { returnTo?: string } = {},
+  options: { returnTo?: string; initialAgentIds?: string[] } = {},
 ): Promise<{ installUrl: string; state: string }> {
   await requirePermission(deps.db, actorId, orgId, "manage_connectors");
   const app = deps.app;
@@ -114,6 +115,7 @@ export async function startGitHubAppInstall(
     wrappedDataKey: sealed.wrappedDataKey,
     kekId: sealed.kekId,
     returnTo,
+    initialAgentIds: options.initialAgentIds,
     createdAt: at,
     expiresAt: new Date(at.getTime() + OAUTH_STATE_TTL_MS),
   });
@@ -219,13 +221,13 @@ const CLOCK_SKEW_MS = 2 * 60_000;
  * made on GitHub itself, or kept there when its uninstall was refused, shows to every member of its account who reads
  * one of its repositories, so seeing it gives no right to link it (`github_app.installed_outside`). `setupAction` is
  * GitHub's `setup_action`: an `update` (an existing installation whose repositories changed) only refreshes one
- * already bound here.
+ * already bound here. `connectionId`: the GitHub connection this installation made, null when the workspace had one.
  */
 export async function completeGitHubAppInstall(
   deps: GitHubAppInstallDeps,
   user: { id: string },
   input: { state: string; code: string; installationId: number; setupAction?: string },
-): Promise<{ installation: GitHubAppInstallation; returnTo: string }> {
+): Promise<{ installation: GitHubAppInstallation; returnTo: string; connectionId: string | null }> {
   const app = deps.app;
   if (!githubAppInstallable(app)) throw notConfigured();
   const at = deps.now?.() ?? new Date();
@@ -292,7 +294,7 @@ export async function completeGitHubAppInstall(
     updatedAt: at,
   };
   const actor = { type: "person" as const, id: user.id };
-  const installation = await deps.db.transaction(async (tx) => {
+  const { installation, connectionId } = await deps.db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(githubAppInstallations)
@@ -328,8 +330,8 @@ export async function completeGitHubAppInstall(
       target: { type: "github_app_installation", id: saved.id },
       details: { installationId: input.installationId, account: values.accountLogin },
     });
-    await syncGitHubAppConnection(tx, row.orgId, actor, deps.oauthApps);
-    return saved;
+    const made = await syncGitHubAppConnection(tx, row.orgId, actor, deps.oauthApps, row.initialAgentIds);
+    return { installation: saved, connectionId: made?.id ?? null };
   });
   forgetInstallationTokens(input.installationId);
   forgetOrgRepositories(row.orgId);
@@ -347,7 +349,7 @@ export async function completeGitHubAppInstall(
       );
     if (github) deps.onConnected(github);
   }
-  return { installation, returnTo: row.returnTo };
+  return { installation, returnTo: row.returnTo, connectionId };
 }
 
 export async function listGitHubAppInstallations(db: Database, actorId: string, orgId: string) {

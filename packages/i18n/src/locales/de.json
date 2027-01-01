@@ -22750,6 +22750,7 @@
       "surfacePlanNoAiApp": "Verbinde in der App eine KI mit {{org}}, dann antworte ich hier: {{url}}",
       "surfaceAnswerAgain": "Ich konnte deine frühere Nachricht nicht beantworten. Schick sie noch einmal, dann antworte ich hier.",
       "surfaceSecretSaved": "{{title}} ist im Vault gespeichert. Der Wert ging nie durch diesen Chat.",
+      "surfaceAppConnected": "{{name}} ist verbunden. Noch kann ihn kein Agent nutzen. Nichts, was du dort eingegeben hast, ging durch diesen Chat.",
       "surfaceConnected": "{{name}} ist verbunden. Nichts, was du dort eingegeben hast, ging durch diesen Chat.",
       "surfaceMeeting": "{{line}}",
       "done": "Fertig.",

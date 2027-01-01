@@ -4,6 +4,7 @@ import { AUTO_MODEL, customModelId, isAutoModel, parseCustomModel } from "@agent
 import { editAgent } from "../agents";
 import { decideApproval } from "../approvals";
 import { type AgentBrainView, type AiComputer, getAgentBrain, listAiAccounts, setAgentBrain } from "../brain-settings";
+import { connectionAgents } from "../connectors/personal";
 import type { MemoryJudging } from "../context/items";
 import {
   type CredentialSummary,
@@ -47,6 +48,7 @@ const notAllowed = () => new ForbiddenError("This page takes no such answer", "v
  * the page was that card's (`answers`). `view.gone` when it had ended already: a page connects once. `settle` puts the
  * agents on what was connected, in the page's ending transaction (`db`): two pages of one link never both do, a
  * refused step leaves the page open to say why, and the card's answer runs on what the agent thinks with now.
+ * `connectionId`: the app connected, whose line says when no agent can use it yet.
  */
 export async function finishConnectView(
   deps: { db: Database; pubsub?: PubSub },
@@ -54,6 +56,7 @@ export async function finishConnectView(
   session: SurfaceViewSession,
   name: string,
   settle?: (db: Database) => Promise<unknown>,
+  connectionId?: string,
 ): Promise<void> {
   await deps.db.transaction(async (tx) => {
     if (!(await endSurfaceView(tx, secret))) throw viewGone();
@@ -61,7 +64,10 @@ export async function finishConnectView(
   });
   // Published once committed: a client told sooner could read the agents as they were.
   if (settle) await agentsChanged(deps.pubsub, session.orgId);
-  await tellSurfaceConnected(deps, session.orgId, { id: session.linkId, userId: session.userId }, name);
+  const link = { id: session.linkId, userId: session.userId };
+  const nobody =
+    !!connectionId && !(await connectionAgents(deps.db, session.orgId, [connectionId])).get(connectionId)?.length;
+  await tellSurfaceConnected(deps, session.orgId, link, name, nobody);
   if (session.kind === "connect_ai" && session.answers)
     await enqueue(deps.db, {
       orgId: session.orgId,

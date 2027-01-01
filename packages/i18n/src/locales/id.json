@@ -22052,6 +22052,7 @@
       "surfacePlanNoAiApp": "Hubungkan AI ke {{org}} di aplikasi dan aku jawab di sini: {{url}}",
       "surfaceAnswerAgain": "Aku tidak bisa menjawab pesanmu sebelumnya. Kirim lagi dan aku jawab di sini.",
       "surfaceSecretSaved": "{{title}} tersimpan di Vault. Nilainya tidak pernah lewat obrolan ini.",
+      "surfaceAppConnected": "{{name}} sudah terhubung. Belum ada agen yang bisa memakainya. Tidak ada yang kamu ketik di sana yang lewat chat ini.",
       "surfaceConnected": "{{name}} sudah terhubung. Tidak ada yang kamu ketik di sana yang lewat chat ini.",
       "surfaceMeeting": "{{line}}",
       "done": "Selesai.",

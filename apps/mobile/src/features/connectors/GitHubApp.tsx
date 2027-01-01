@@ -32,17 +32,20 @@ import * as WebBrowser from "expo-web-browser";
 import { useTranslation } from "react-i18next";
 import { useOrg } from "@/providers/org";
 import { GroupedFooter, GroupedHeader, GroupedList, GroupedRow, useToast } from "@/ui";
+import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
 import { type ActionChoice, chooseAction, confirmAction } from "../settings/parts";
 import { useOrgId } from "../shared/hooks";
 import { copyText, errorHaptic, successHaptic } from "../shared/parts";
 import { ConnectorIcon } from "./ConnectorIcon";
 import { APP_RETURN_URL, authAnswerOf, doneFinishing, markFinishing, stateOf } from "./logic";
+import { connectorsHref } from "./nav";
 
 /**
  * Installing the agentes.chat GitHub app from the phone (ADR 0156): GitHub's page in the browser, back to the app with
  * what GitHub sent, finished with the app's own session. `run` says whether it installed, and why not when that was a
  * failure (`error` null: the page was closed, or the account's owner was asked to install, which a toast says).
+ * `connectionId`: the workspace's first GitHub, whose agents are still to be picked.
  */
 export function useInstallGitHubAppHere() {
   const { t } = useTranslation();
@@ -50,10 +53,12 @@ export function useInstallGitHubAppHere() {
   const toast = useToast();
   const install = useInstallGitHubApp(orgId);
   const complete = useCompleteGitHubApp(orgId);
-  const run = async (): Promise<{ installed: boolean; error: string | null }> => {
+  const run = async (
+    initialAgentIds?: string[],
+  ): Promise<{ installed: boolean; error: string | null; connectionId?: string | null }> => {
     let state: string | null = null;
     try {
-      const url = await install.mutateAsync(APP_OAUTH_RETURN);
+      const url = await install.mutateAsync({ returnTo: APP_OAUTH_RETURN, initialAgentIds });
       state = stateOf(url);
       if (state) markFinishing(state);
       const result = await WebBrowser.openAuthSessionAsync(url, APP_RETURN_URL);
@@ -67,10 +72,14 @@ export function useInstallGitHubAppHere() {
         return { installed: false, error: null };
       }
       if (!answer?.installationId) return { installed: false, error: t("oauthReturn.failed") };
-      await complete.mutateAsync({ state: answer.state, code: answer.code, installationId: answer.installationId });
+      const done = await complete.mutateAsync({
+        state: answer.state,
+        code: answer.code,
+        installationId: answer.installationId,
+      });
       successHaptic();
       toast({ title: t("githubApp.installed") });
-      return { installed: true, error: null };
+      return { installed: true, error: null, connectionId: done.connectionId };
     } catch (error) {
       return { installed: false, error: knownErrorText(t, error) ?? t("oauthReturn.failed") };
     } finally {
@@ -200,7 +209,8 @@ export function ServerAppStep({ def }: { def: ConnectorDef | null }) {
   const need = serverAppNeedText(t, info.data);
 
   const install = async () => {
-    const { error } = await installer.run();
+    const { error, connectionId } = await installer.run();
+    if (connectionId) router.push(connectorsHref("/who-pick", { id: connectionId, fresh: "1" }) as never);
     if (!error) return;
     errorHaptic();
     toast({ title: error, icon: "x" });
@@ -300,7 +310,8 @@ export function GitHubAppGroup({ onConnectAccount }: { onConnectAccount: () => v
   const canLink = Boolean(meText && me?.linked === false && info.data?.installable);
 
   const install = async () => {
-    const { error } = await installer.run();
+    const { error, connectionId } = await installer.run();
+    if (connectionId) router.push(connectorsHref("/who-pick", { id: connectionId, fresh: "1" }) as never);
     if (!error) return;
     errorHaptic();
     toast({ title: error, icon: "x" });

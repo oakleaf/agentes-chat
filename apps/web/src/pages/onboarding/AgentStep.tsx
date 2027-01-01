@@ -1,10 +1,21 @@
 import type { ConnectorDef, FirstAgentOption, MailAccount, Routine } from "@agenteschat/client";
-import { useCatalog, useConnections, useCustomServers, useMailAccounts, useRoutines } from "@agenteschat/client";
+import {
+  useAgentAccess,
+  useCatalog,
+  useConnections,
+  useCustomServers,
+  useMailAccounts,
+  useMe,
+  useQuickLevels,
+  useRoutines,
+} from "@agenteschat/client";
+import { levelIn } from "@agenteschat/client/lib/access-levels";
 import { connectRoutineName, connectRoutineOf } from "@agenteschat/client/lib/connect-routines";
-import { connectedIds, connectedItems } from "@agenteschat/client/lib/connected";
+import { connectedIds, connectedItems, connectionActs } from "@agenteschat/client/lib/connected";
 import { CUSTOM_LOOK, FIRST_AREAS, type FirstArea, MAILBOX_APP } from "@agenteschat/client/lib/first-areas";
 import { toYmd } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
+import { can } from "@agenteschat/client/lib/permissions";
 import { connectorName } from "@agenteschat/client/lib/scopes";
 import { Button, Field, Icon, Input, Locked, normalizeAppearance, Textarea } from "@agenteschat/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -108,6 +119,9 @@ export function AgentStep({
   const connections = useConnections(orgId);
   const servers = useCustomServers(orgId);
   const mail = useMailAccounts(orgId);
+  const access = useAgentAccess(orgId, agent?.id ?? "", agent !== null);
+  const levels = useQuickLevels(orgId, agent?.id ?? "");
+  const me = useMe().data;
   const routines = useRoutines(orgId);
   const def = area && area !== "custom" ? FIRST_AREAS[area] : null;
   const custom = area === "custom";
@@ -155,14 +169,29 @@ export function AgentStep({
     connections.data && servers.data && catalog.data
       ? connectedItems(connections.data, servers.data, catalog.data.connectors)
       : [];
-  // What is connected here, by app: its newest connection, or the person's Gmail.
+  // The workspace's connection of an app that isn't on this agent yet, when the person may give it: Connect gives it.
+  const org_ = me?.organizations.find((o) => o.id === orgId);
+  const toGive = (app: AreaApp) => {
+    const item = items.filter((i) => i.def?.id === app.id).at(-1);
+    return item && access.data && levelIn(access.data, `connector:${item.id}`) === "none" && org_ && me
+      ? connectionActs(item, me.user.id, can(org_, "manage_connectors")).giveToAgents
+        ? item
+        : null
+      : null;
+  };
+  const give = (app: AreaApp) => {
+    const held = toGive(app);
+    if (held) levels.set.mutate({ [`connector:${held.id}`]: "write" });
+    return held !== null;
+  };
+  // What this agent can use, by app: its newest connection, or the person's Gmail.
   const connectedOf = (app: AreaApp): { account: string } | null => {
     if (app.mailbox) {
       const box = (mail.data ?? []).find((m: MailAccount) => m.provider === "gmail");
       return box ? { account: box.address } : null;
     }
     const item = items.filter((i) => i.def?.id === app.id).at(-1);
-    if (!item) return null;
+    if (!item || toGive(app)) return null;
     const c = item.custom ? null : (connections.data ?? []).find((x) => x.id === item.id);
     return { account: c ? c.accountLabel || c.label : item.server?.accountLabel || item.label };
   };
@@ -193,7 +222,7 @@ export function AgentStep({
     if (!(await ensureAgent())) return;
     analytics.track("onboarding_app_connect", { app: app.mailbox ? "gmail" : app.id });
     if (app.mailbox) setMailFlow({ step: 0, choice: "gmail" });
-    else if (app.catalog) setFlow({ step: 0, def: app.catalog });
+    else if (!give(app) && app.catalog) setFlow({ step: 0, def: app.catalog });
   };
 
   // Back from an app's sign-in (OAuth leaves the page): the flow reopens on its confirmation, which makes the routine.
@@ -374,8 +403,12 @@ export function AgentStep({
             onCard={new Set(rows.map((r) => r.id))}
             inList
             canConnect={() => true}
-            // Connected here already: on the list at once, as connected.
-            onUse={(d) => add(asApp(d))}
+            // Connected here already: given to this agent and on the list at once, as connected.
+            onUse={(d) => {
+              const app = asApp(d);
+              add(app);
+              give(app);
+            }}
             // Not yet: on the list, and its connect flow over the step (which brings its routine).
             onConnect={(d) => {
               const app = asApp(d);
@@ -389,7 +422,10 @@ export function AgentStep({
         <ConnectFlow
           flow={flow}
           onChange={setFlow}
-          onClose={() => setFlow(null)}
+          onClose={() => {
+            setFlow(null);
+            void access.refetch();
+          }}
           returnTo={mailBackPath(mailBack, orgId)}
         />
         <MailConnectFlow flow={mailFlow} onChange={setMailFlow} onClose={() => setMailFlow(null)} />

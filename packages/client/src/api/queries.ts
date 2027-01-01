@@ -4549,12 +4549,15 @@ export const useGitHubApp = (orgId: string, enabled = true) => {
 
 export function useInstallGitHubApp(orgId: string) {
   const api = useApi();
-  return useMutation({ mutationFn: (returnTo: string) => api.githubApp.install(orgId, returnTo) });
+  return useMutation({
+    mutationFn: ({ returnTo, initialAgentIds }: { returnTo: string; initialAgentIds?: string[] }) =>
+      api.githubApp.install(orgId, returnTo, initialAgentIds),
+  });
 }
 
 /**
  * What changes with the organization's installations: the app's list, its GitHub connection (the app alone is one),
- * the repositories it reaches, and every agent's grants (a first installation gives them, the last one takes them).
+ * the repositories it reaches, and every agent's grants (the last installation takes them).
  */
 export const githubAppChanged = (qc: QueryClient, orgId: string) =>
   Promise.all([

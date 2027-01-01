@@ -159,6 +159,8 @@ describe("back from a provider's sign-in that didn't connect", () => {
       shown: [["GitHub app created. Workspaces here can install it now.", undefined]],
       left: `/org/${ORG_ID}/settings/skills`,
     });
+    // The workspace's first GitHub reads as any sign-in's return: the page asks who uses it.
+    expect(open(`${CONNECTORS}?github_app=connected`, "en").left).toBe(`${CONNECTORS}?connected=github`);
     // Anything else is left as it came.
     expect(open(`${CONNECTORS}?github_app=nonsense`).shown).toEqual([]);
   });

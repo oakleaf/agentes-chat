@@ -961,7 +961,8 @@ export function viewRoutes(deps: AppDeps) {
       }
       if (started.status === "needs_key")
         return apiError(c, 422, "view.needs_key", "It connects with a key, in the app");
-      await finishConnectView({ db, pubsub: adapters.pubsub }, page.secret, page.view, app_.label);
+      const made = started.status === "connected" ? started.server.id : undefined;
+      await finishConnectView({ db, pubsub: adapters.pubsub }, page.secret, page.view, app_.label, undefined, made);
       return c.json({ url: null, connected: true }, 200);
     },
   );
@@ -995,7 +996,8 @@ export function viewRoutes(deps: AppDeps) {
       if (!page || !app_) return notThis(c);
       const { userId, orgId } = page.view;
       const input = c.req.valid("json");
-      const done = () => finishConnectView({ db, pubsub: adapters.pubsub }, page.secret, page.view, app_.label);
+      const done = (connectionId?: string) =>
+        finishConnectView({ db, pubsub: adapters.pubsub }, page.secret, page.view, app_.label, undefined, connectionId);
       if ("mail" in input) {
         const accountId = page.view.mailAccountId;
         const [mailbox] = accountId
@@ -1020,7 +1022,7 @@ export function viewRoutes(deps: AppDeps) {
       const custom = customDepsOf(deps);
       const { connection } = await completeOAuth(custom, { id: userId }, { state: input.state, code: input.code });
       await afterOAuthConnected(custom, connection, userId);
-      await done();
+      await done(connection.id);
       return c.json({ connected: true }, 200);
     },
   );

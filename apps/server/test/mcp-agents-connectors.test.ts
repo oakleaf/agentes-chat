@@ -441,8 +441,8 @@ describe("connectors", () => {
           access: { connectors: { connection_id: string; level: string }[] };
         }
       ).access.connectors.find((c) => c.connection_id === serverId)?.level;
-    // A personal connection is on for its person's own agents.
-    expect(await dev()).toBe("write");
+    // A new personal connection is on only for the agents named as it was made.
+    expect(await dev()).toBe("none");
     expect((await level("read")).isError).toBeFalsy();
     expect(await dev()).toBe("read");
     const devId = (await t.db.select().from(schema.agents).where(eq(schema.agents.handle, "dev")))[0]?.id ?? "";
@@ -459,11 +459,9 @@ describe("connectors", () => {
     expect(await dev()).toBe("none");
   });
 
-  test("agents named on a team connection don't narrow it: the answer counts who has it, a sign-in says they wait", async () => {
+  test("a team connection goes to the agents named and nobody else, also once a sign-in ends; the answer says when nobody has it", async () => {
     const { call } = await setup();
     await call("create_agent", { name: "Helper", idempotency_key: "helper" });
-    const everyone = (await t.db.select().from(schema.agents)).filter((a) => !a.deletedAt && !a.archivedAt).length;
-    expect(everyone).toBeGreaterThan(1);
     const byAddress = data(
       await call("connect", {
         action: "custom_mcp",
@@ -474,7 +472,7 @@ describe("connectors", () => {
       }),
     ) as { agents: string[]; agents_with_access: number };
     expect(byAddress.agents).toHaveLength(1);
-    expect(byAddress.agents_with_access).toBe(everyone);
+    expect(byAddress.agents_with_access).toBe(1);
     const byKey = await call("connect", {
       action: "api_key",
       connector: "sentry",
@@ -482,11 +480,13 @@ describe("connectors", () => {
       agents: ["@helper"],
       idempotency_key: "team-2",
     });
-    expect(data(byKey)).toMatchObject({ agents_with_access: everyone });
+    expect(data(byKey)).toMatchObject({ agents_with_access: 1 });
     const signIn = (agents?: string[]) =>
       call("connect", { action: "oauth_start", connector: "github", ...(agents ? { agents } : {}) });
-    expect(data(await signIn(["@helper"]))).toMatchObject({ agents: [], note: expect.stringContaining("not applied") });
-    expect(data(await signIn())).not.toHaveProperty("note");
+    expect(data(await signIn(["@helper"]))).toMatchObject({ agents: byAddress.agents });
+    const [started] = (await t.db.select().from(schema.oauthStates)).filter((s) => s.connector === "github");
+    expect(started?.initialAgentIds).toEqual(byAddress.agents);
+    expect(data(await signIn())).toMatchObject({ agents: [], note: expect.stringContaining("No agent can use it") });
   });
 
   test("a create without its idempotency key is refused; disconnect needs confirm", async () => {

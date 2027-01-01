@@ -6,8 +6,15 @@ import type { ToastStore } from "./toast";
 /** The server's callbacks say why a provider's return didn't connect in these parameters (a code, never words). */
 const OAUTH_ERRORS = ["connector_error", "github_app_error", "github_link_error", "signin_link_error"];
 
-/** What GitHub's return did (`?github_app=`): the agentes.chat app installed, or the server's own app made. */
-const GITHUB_APP_DONE = { installed: "githubApp.installed", created: "githubApp.server.created" } as const;
+/**
+ * What GitHub's return did (`?github_app=`): the agentes.chat app installed (`connected`: the workspace's first GitHub),
+ * or the server's own app made.
+ */
+const GITHUB_APP_DONE = {
+  installed: "githubApp.installed",
+  connected: "githubApp.installed",
+  created: "githubApp.server.created",
+} as const;
 
 /**
  * The Google account Lodi knows the person by in meetings, among the connectors' returns: no app of theirs. Mirror:
@@ -78,6 +85,8 @@ export function showNoticesIn(t: TFunction, show: ToastStore["show"], url: URL) 
   if (done !== null && Object.hasOwn(GITHUB_APP_DONE, done)) {
     show(t(GITHUB_APP_DONE[done as keyof typeof GITHUB_APP_DONE]));
     url.searchParams.delete("github_app");
+    // A new connection, as any sign-in's return says one: the page asks who uses it (`useConnectorReturn`).
+    if (done === "connected") url.searchParams.set("connected", "github");
   }
   if (url.pathname === "/" && url.searchParams.get("mail") === "failed") {
     show(t("mail.failed"), "error");

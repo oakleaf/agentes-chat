@@ -22669,6 +22669,7 @@
       "surfacePlanNoAiApp": "Uygulamada {{org}} için bir yapay zekâ bağla, burada yanıtlayayım: {{url}}",
       "surfaceAnswerAgain": "Önceki mesajını yanıtlayamadım. Tekrar gönder, buradan yanıtlayayım.",
       "surfaceSecretSaved": "{{title}} Vault'a kaydedildi. Değer bu sohbetten hiç geçmedi.",
+      "surfaceAppConnected": "{{name}} bağlandı. Henüz hiçbir ajan kullanamıyor. Orada yazdıklarının hiçbiri bu sohbetten geçmedi.",
       "surfaceConnected": "{{name}} bağlandı. Orada yazdıklarının hiçbiri bu sohbetten geçmedi.",
       "surfaceMeeting": "{{line}}",
       "done": "Bitti.",

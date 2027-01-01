@@ -1579,13 +1579,19 @@ export interface ApiClient {
   githubApp: {
     /** Whether this server can install the GitHub App, the organization's installations, and the server's app. */
     info(orgId: string): Promise<GitHubAppInfo>;
-    /** Returns GitHub's install URL; GitHub sends the person back to `returnTo` (`APP_OAUTH_RETURN` from the phone). */
-    install(orgId: string, returnTo: string): Promise<string>;
-    /** Finishes an install the phone started, with what GitHub handed back to the app. */
+    /**
+     * Returns GitHub's install URL; GitHub sends the person back to `returnTo` (`APP_OAUTH_RETURN` from the phone).
+     * `initialAgentIds`: as in `connectWithKey`.
+     */
+    install(orgId: string, returnTo: string, initialAgentIds?: string[]): Promise<string>;
+    /**
+     * Finishes an install the phone started, with what GitHub handed back to the app. `connectionId`: the GitHub
+     * connection it made, whose agents are still to be picked; null (or absent, an older server) when it made none.
+     */
     complete(
       orgId: string,
       input: { state: string; code: string; installationId: number },
-    ): Promise<{ installation: GitHubAppInstallation }>;
+    ): Promise<{ installation: GitHubAppInstallation; connectionId?: string | null }>;
     /** Unbinds an installation and uninstalls the app from that GitHub account; `uninstalled` false: GitHub didn't. */
     remove(orgId: string, id: string): Promise<{ uninstalled: boolean }>;
     /**

@@ -1653,10 +1653,17 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     },
     githubApp: {
       info: (orgId) => request<GitHubAppInfo>(`${org(orgId)}/github-app`),
-      install: async (orgId, returnTo) =>
-        (await request<{ installUrl: string }>(`${org(orgId)}/github-app/install`, { json: { returnTo } })).installUrl,
+      install: async (orgId, returnTo, initialAgentIds) =>
+        (
+          await request<{ installUrl: string }>(`${org(orgId)}/github-app/install`, {
+            json: { returnTo, initialAgentIds },
+          })
+        ).installUrl,
       complete: (orgId, input) =>
-        request<{ installation: GitHubAppInstallation }>(`${org(orgId)}/github-app/complete`, { json: input }),
+        request<{ installation: GitHubAppInstallation; connectionId?: string | null }>(
+          `${org(orgId)}/github-app/complete`,
+          { json: input },
+        ),
       remove: (orgId, id) =>
         request<{ uninstalled: boolean }>(`${org(orgId)}/github-app/installations/${enc(id)}`, { method: "DELETE" }),
       startManifest: async (returnTo, handover, owner) =>

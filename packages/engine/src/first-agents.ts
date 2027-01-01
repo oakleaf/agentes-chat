@@ -560,8 +560,8 @@ interface FirstAgentPlan {
 
 /**
  * One first agent, made through the team card a template makes (`checkTeam`, then `createTeamNow`): its id, or the
- * card's failure. Its own channel in a team's workspace (a personal one's lives in its DM), the apps every agent has
- * for an admin's, the AI suggested for the person and a checklist row for each app still to connect.
+ * card's failure. Its own channel in a team's workspace (a personal one's lives in its DM), no
+ * connected app (the onboarding's next step gives it those), the AI suggested for the person and a checklist row for each app still to connect.
  */
 async function makeFirstAgent(deps: FirstAgentsPickDeps, orgId: string, userId: string, plan: FirstAgentPlan) {
   const { db } = deps;
@@ -674,7 +674,7 @@ async function keepMade(
 /**
  * "Criar o <agente>": the option picked becomes one agent, as the person (`create_agents`; without it,
  * `create_agents_required`), through the team card a template makes, in their DM with the right hand: its routine,
- * its instructions, the apps the workspace has (an admin's agent) and a checklist row for each app to connect, the AI
+ * its instructions, no connected app and a checklist row for each one still to connect, the AI
  * suggested for them, its own channel in a team's workspace (a personal one's agent lives in its DM). Picking again
  * answers with the same agent. With no context yet, the workspace's becomes what the AI said of it, from someone who
  * may configure it. One first agent (`replaceable`): `replace` names the one this one takes the place of, taken back

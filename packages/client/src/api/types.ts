@@ -1639,8 +1639,6 @@ export interface TeamPlan {
   approvals: string;
   /** People named as working there, invited after. */
   invite: string[];
-  /** The connected apps each agent gets as it is made, by name; absent on older cards. */
-  apps?: string[];
   /** Who talks to its agents; absent: only whoever creates them. */
   audience?: AgentAudience;
   template?: string;

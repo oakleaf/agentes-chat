@@ -463,9 +463,11 @@ export function RepoDialog({
                   icon="plus"
                   loading={install.isPending}
                   onClick={() =>
-                    install.mutate(`/org/${org.id}/agents/${agent.id}?tab=access`, {
-                      onSuccess: (url) => navigateAway(url),
-                    })
+                    // From this agent's page: a first GitHub is for it.
+                    install.mutate(
+                      { returnTo: `/org/${org.id}/agents/${agent.id}?tab=access`, initialAgentIds: [agent.id] },
+                      { onSuccess: (url) => navigateAway(url) },
+                    )
                   }
                 >
                   {t("repos.installOther")}

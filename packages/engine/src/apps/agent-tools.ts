@@ -59,6 +59,7 @@ import { BRAIN_KINDS, getAgentBrain, setAgentBrain } from "../brain-settings";
 import { setAgentBrowserProfile } from "../browser/profiles";
 import { getAgentBrowser, setAgentBrowserDomains } from "../browser/settings";
 import { cancelRun } from "../cancel";
+import { wakeConnectCards } from "../connectors/connect-cards";
 import { agentScopesFor, takeConnectionOffAgent } from "../connectors/personal";
 import { addContextItemByPerson, deleteContextItem, editContextItem, listContextItems } from "../context/items";
 import { continueRun } from "../continue-run";
@@ -1064,6 +1065,7 @@ export function registerAgentTools(deps: AppsToolDeps, p: AppPrincipal, tool: Re
                 connectionId,
                 level === "read_write" ? "write" : level,
               );
+              await wakeConnectCards(deps, p.orgId, agent.id);
               await publishMachineAgentsChanged(deps.pubsub, p.orgId);
               const c = tree.connectors.find((x) => x.connectionId === connectionId);
               return { connection_id: connectionId, level: c ? connectionLevel(c) : "none" };
@@ -1078,6 +1080,7 @@ export function registerAgentTools(deps: AppsToolDeps, p: AppPrincipal, tool: Re
                   deny: (args.deny_tools ?? []).map((t) => ({ connectionId: t.connection_id, name: t.name })),
                 },
               });
+              await wakeConnectCards(deps, p.orgId, agent.id);
               await publishMachineAgentsChanged(deps.pubsub, p.orgId);
               return {
                 all: tree.all,

@@ -506,18 +506,17 @@ describe("the team card", () => {
       .map((s) => s.scope);
   };
 
-  test("an admin's team starts with no connected app, and its card lists none", async () => {
+  test("an admin's team starts with no connected app", async () => {
     f = await setup({ rightHand: true });
     const github = await connectGithub(f);
     const out = await call(f, await lodiRun(f, f.owner.id, "monta o time"), PROPOSE_TEAM_TOOL, TEAM);
     const id = (out.data as { actionCard: { messageId: string } }).actionCard.messageId;
     const made = await createTeam({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, id);
     expect(made.card.state).toBe("created");
-    expect(made.card.params.apps).toEqual([]);
     expect(await grantsOn(f, "iara", github)).toEqual([]);
   });
 
-  test("a member's team starts without access (ADR 0085 §5); its card lists no apps", async () => {
+  test("a member's team starts without access (ADR 0085 §5)", async () => {
     f = await setup({ rightHand: true });
     const github = await connectGithub(f);
     const member = await addMember(f.db, f.org.id, "member");
@@ -527,7 +526,6 @@ describe("the team card", () => {
     const id = (out.data as { actionCard: { messageId: string } }).actionCard.messageId;
     const made = await createTeam({ db: f.db, pubsub: f.pubsub }, member.id, f.org.id, id);
     expect(made.card.state).toBe("created");
-    expect(made.card.params.apps).toEqual([]);
     expect(await grantsOn(f, "iara", github)).toEqual([]);
   });
 

@@ -123,7 +123,13 @@ function ConnectApp({ card, messageId }: { card: Extract<Card, { kind: "connect_
       why={card.why}
       detail={[card.url, signIn].filter(Boolean).join("\n") || undefined}
       done={item ? `${t("actionCard.connected")}: ${itemName(t, item)}` : null}
-      doneNote={item ? (item.ownerUserId ? t("connectors.personal.done") : connectedSummary(t, item)) : undefined}
+      doneNote={
+        !item
+          ? undefined
+          : item.ownerUserId
+            ? t(item.agentIds.length > 0 ? "connectors.personal.done" : "connectFlow.done.nobody")
+            : connectedSummary(t, item)
+      }
       action={may ? t(renew ? "connectors.detail.reconnect" : "actionCard.connect") : null}
       onAction={() =>
         renew

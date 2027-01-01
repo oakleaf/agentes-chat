@@ -225,16 +225,30 @@ describe("connections", () => {
         initialAgentIds,
       });
 
+    const model = { model: "claude-sonnet-5-5" };
+    // Another agent's own connection (ADR 0270) is never what "every tool" spelled out.
+    const legal = await createAgent(f.db, f.owner.id, f.org.id, { name: "Legal", handle: "legal" }, model);
+    await f.db.insert(schema.connectorConnections).values({
+      orgId: f.org.id,
+      connector: `custom:${crypto.randomUUID()}`,
+      label: "Gateway",
+      toolPrefix: "gateway",
+      serverUrl: "https://gateway.example.com/mcp",
+      authType: "client_credentials",
+      createdByUserId: f.owner.id,
+      agentId: legal.id,
+    });
     await everyTool();
     const first = await connect();
     expect(await reaches(f.agent.id)).toBe(false);
-    const model = { model: "claude-sonnet-5-5" };
     const later = await createAgent(f.db, f.owner.id, f.org.id, { name: "Later", handle: "later" }, model);
     expect(await reaches(later.id)).toBe(false);
     // Replaced by a new sign-in, and connected again after it was removed.
     await connect();
     expect([await reaches(f.agent.id), await reaches(later.id)]).toEqual([false, false]);
-    const [current] = (await f.db.select().from(schema.connectorConnections)).filter((c) => !c.revokedAt);
+    const [current] = (await f.db.select().from(schema.connectorConnections)).filter(
+      (c) => c.connector === "github" && !c.revokedAt,
+    );
     expect(current?.id).not.toBe(first.id);
     await revokeConnection(f.db, f.owner.id, f.org.id, current?.id ?? "");
     await everyTool();

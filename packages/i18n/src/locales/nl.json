@@ -22822,6 +22822,7 @@
       "surfacePlanNoAiApp": "Koppel in de app een AI aan {{org}} en ik antwoord hier: {{url}}",
       "surfaceAnswerAgain": "Ik kon je eerdere bericht niet beantwoorden. Stuur het opnieuw, dan antwoord ik hier.",
       "surfaceSecretSaved": "{{title}} staat in de Vault. De waarde ging nooit via deze chat.",
+      "surfaceAppConnected": "{{name}} is gekoppeld. Nog geen agent kan het gebruiken. Niets wat je daar typte, ging via deze chat.",
       "surfaceConnected": "{{name}} is gekoppeld. Niets wat je daar typte, ging via deze chat.",
       "surfaceMeeting": "{{line}}",
       "done": "Klaar.",

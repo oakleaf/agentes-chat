@@ -24836,6 +24836,8 @@ export const en = {
        * database). {{name}} is its name.
        */
       surfaceConnected: "{{name}} is connected. Nothing you typed there went through this chat.",
+      surfaceAppConnected:
+        "{{name}} is connected. No agent can use it yet. Nothing you typed there went through this chat.",
       /** On an outside chat: how an outside meeting goes, one of `callMeeting`'s lines in the person's language. */
       surfaceMeeting: "{{line}}",
       /** Older messages only: a run no longer stands in for a reply the model didn't write. */

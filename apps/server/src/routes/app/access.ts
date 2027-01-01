@@ -9,6 +9,7 @@ import {
   setAgentAccess,
   setAgentMergeRepositories,
   setAgentRepositories,
+  wakeConnectCards,
 } from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
 import { OthersQuery } from "./connectors-custom";
@@ -111,6 +112,7 @@ export function accessRoutes(deps: AppDeps) {
       const tree = await setAgentAccess(db, c.get("user").id, orgId, agentId, c.req.valid("json"), {
         others: c.req.valid("query").others === "1",
       });
+      await wakeConnectCards({ db, pubsub: deps.adapters.pubsub }, orgId, agentId);
       // The right hand's shared seat goes with its last computer grant: the workspace's computer hears it now.
       if (await isRightHandId(db, orgId, agentId)) await publishMachineAgentsChanged(deps.adapters.pubsub, orgId);
       return c.json(tree, 200);

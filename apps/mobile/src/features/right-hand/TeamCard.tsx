@@ -230,8 +230,7 @@ export function TeamRows({
   const [open, setOpen] = useState(false);
   const grows = useRowGrows();
   const channelOf = (a: TeamAgentDraft) => (personal ? "" : a.channel);
-  const more =
-    teamRoutines(plan).length > 0 || plan.skills.length > 0 || Boolean(plan.approvals) || Boolean(plan.apps?.length);
+  const more = teamRoutines(plan).length > 0 || plan.skills.length > 0 || Boolean(plan.approvals);
   const shown = !folded || open;
   return (
     <View style={styles.rows}>
@@ -325,19 +324,6 @@ export function TeamRows({
               </Text>
             </View>
           ))}
-        </View>
-      ) : null}
-      {shown && plan.apps?.length ? (
-        <View style={styles.section}>
-          <Text variant="footnote" tone="muted" style={styles.bold}>
-            {t("newAgent.preview.uses")}
-          </Text>
-          <View style={styles.line}>
-            <LineIcon name="plug" size={15} color={c.muted} variant="small" />
-            <Text variant="small" style={styles.fill}>
-              {t("newAgent.preview.readsWrites", { name: plan.apps.join(", ") })}
-            </Text>
-          </View>
         </View>
       ) : null}
       {shown && plan.approvals ? (

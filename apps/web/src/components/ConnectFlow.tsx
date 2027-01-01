@@ -135,7 +135,7 @@ export function codingConnectFlow(t: TFunction, provider: CodingProvider): FlowS
 /**
  * Connecting a service asks nothing (ADR 0016 addendum of 2026-12-10): the app takes the common case and goes straight
  * to the service's page. The team's when the person manages connectors, else their own; signed in on the service's
- * page; every agent uses it, or the ones picked before (`giveTo`), sensitive actions ask; the app's routine on. Back
+ * page; the agents picked before use it (`giveTo`), sensitive actions ask; the app's routine on. Back
  * from there, a team connection nobody picked agents for asks who uses it, none checked; then one notice says it connected and who uses it, with "Ajustar", which opens the
  * connection's dialog, where each of those is changed.
  */
@@ -680,7 +680,11 @@ function ConnectStep({
     setNeedsKey(null);
     begin(true);
   };
-  const startApp = () => installApp.mutate(back, { onSuccess: leave, onError: closeIfStraight });
+  const startApp = () =>
+    installApp.mutate(
+      { returnTo: back, ...(agentsFor ? { initialAgentIds: agentsFor } : {}) },
+      { onSuccess: leave, onError: closeIfStraight },
+    );
   // Straight to the service's page, once.
   const went = useRef(false);
   const go = useRef(() => {});

@@ -417,13 +417,17 @@ export const tellSurfaceSecretSaved = (
   title: string,
 ) => tellOnActiveLink(deps, orgId, link, "surfaceSecretSaved", { title });
 
-/** A connect page of the surface (ADR 0187 §12) connected `name`: the right hand says so where the person reads it. */
+/**
+ * A connect page of the surface (ADR 0187 §12) connected `name`: the right hand says so where the person reads it.
+ * `nobody`: an app, which no agent can use until a person gives it to one.
+ */
 export const tellSurfaceConnected = (
   deps: { db: Database; pubsub?: PubSub },
   orgId: string,
   link: { id: string; userId: string },
   name: string,
-) => tellOnActiveLink(deps, orgId, link, "surfaceConnected", { name });
+  nobody: boolean,
+) => tellOnActiveLink(deps, orgId, link, nobody ? "surfaceAppConnected" : "surfaceConnected", { name });
 
 /**
  * What changed in an outside meeting, for who sent Lodi there from the surface: it shows no card, so the right hand says

@@ -239,7 +239,7 @@ export function useSayConnected() {
     const who = chosen ? whoCanUseText(t, { names: chosen.agents.map((a) => a.name), total: chosen.total }) : undefined;
     toast({
       title: t("mobile.connectors.connectedTitle", { name: now ? itemName(t, now) : "" }),
-      ...(now ? { subtitle: connectedDetail(t, now, routine, who) } : {}),
+      ...(now ? { subtitle: connectedDetail(t, now, routine, who, chosen?.agents.length === 0) } : {}),
       ...(routine ? { agentId: routine.agentId } : {}),
       ...(stays ? {} : { action: { label: t("connectorUse.adjust"), onPress: () => openConnection(id) } }),
     });
@@ -468,7 +468,8 @@ export function useConnectActions() {
 
   /** The agentes.chat GitHub app, installed on GitHub's page (its notice is the installer's own). */
   const installApp = async (): Promise<ConnectEnd> => {
-    const done = await installer.run();
+    const done = await installer.run(forHere.initialAgentIds);
+    if (done.connectionId) await announce(done.connectionId, "connected");
     if (done.installed) return { kind: "done" };
     return done.error ? { kind: "failed", error: null, text: done.error } : { kind: "closed" };
   };

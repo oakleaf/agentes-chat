@@ -134,7 +134,8 @@ test("install from the app: state, callback binding, list, and the webhook unbin
     `/api/app/github-app/callback?state=${state2}&code=c&installation_id=7&setup_action=install`,
   );
   expect(back.status).toBe(302);
-  expect(back.headers.get("location")).toBe("http://localhost:3000/conectores?github_app=installed");
+  // The workspace's first GitHub: the page asks who uses it.
+  expect(back.headers.get("location")).toBe("http://localhost:3000/conectores?github_app=connected");
   const listed = (await (await owner(`/api/app/organizations/${orgId}/github-app`)).json()) as Info;
   expect(listed.installations).toMatchObject([
     {
@@ -283,7 +284,7 @@ test("GitHub's return without a session in this browser: the sign-in page first,
   const signIn = new URL(signedOutAt, "http://localhost:3000");
   expect(signIn.searchParams.get("redirect")).toBe(callback);
   // Signed in, the same address finishes.
-  expect((await owner(callback)).headers.get("location")).toBe("http://localhost:3000/conectores?github_app=installed");
+  expect((await owner(callback)).headers.get("location")).toBe("http://localhost:3000/conectores?github_app=connected");
 });
 
 test("GitHub's return that didn't install: why as a code where it started, never words", async () => {
@@ -383,7 +384,7 @@ test("an installation bound to another workspace comes back as other_workspace",
     const state = new URL(((await res.json()) as { installUrl: string }).installUrl).searchParams.get("state");
     return (await who(`/api/app/github-app/callback?state=${state}&code=c&installation_id=7`)).headers.get("location");
   };
-  expect(await install(owner, first.orgId)).toBe("http://localhost:3000/c?github_app=installed");
+  expect(await install(owner, first.orgId)).toBe("http://localhost:3000/c?github_app=connected");
   expect(await install(neighbor, second.orgId)).toBe("http://localhost:3000/c?github_app_error=other_workspace");
 });
 
@@ -404,7 +405,7 @@ test("only an installation GitHub made after the install started here binds; an 
   expect(await back(9, "install")).toBe("http://localhost:3000/c?github_app_error=installed_outside");
   // An update is of an installation that was already there: it never binds one.
   expect(await back(7, "update")).toBe("http://localhost:3000/c?github_app_error=installed_outside");
-  expect(await back(7, "install")).toBe("http://localhost:3000/c?github_app=installed");
+  expect(await back(7, "install")).toBe("http://localhost:3000/c?github_app=connected");
   expect(await back(7, "update")).toBe("http://localhost:3000/c?github_app=installed");
   // The phone's finish refuses it by the same code.
   const phone = await owner(`/api/app/organizations/${orgId}/github-app/complete`, {
@@ -653,7 +654,7 @@ test("from the desktop app's window: GitHub's returns finish in the browser, the
     app(`/api/app/github-app/callback?state=${await start(to)}&${query}`);
   expect(handBack(await back("setup_action=request"))).toEqual(link("error=requested"));
   expect(handBack(await back("code=c&installation_id=8&setup_action=install"))).toEqual(link("error=not_visible"));
-  expect(handBack(await back("code=c&installation_id=7&setup_action=install"))).toEqual(link("code=installed"));
+  expect(handBack(await back("code=c&installation_id=7&setup_action=install"))).toEqual(link("code=connected"));
   expect(handBack(await back("code=c&installation_id=7&setup_action=update"))).toEqual(link("code=installed"));
   const listed = (await (await app(`/api/app/organizations/${orgId}/github-app`)).json()) as Info;
   expect(listed.installations.map((i) => i.installationId)).toEqual([7]);

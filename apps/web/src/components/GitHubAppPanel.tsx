@@ -203,7 +203,9 @@ export function GitHubAppPanel({ onConnectAccount }: { onConnectAccount: () => v
             icon="plus"
             loading={install.isPending}
             disabled={install.isPending}
-            onClick={() => install.mutate(connectorsPath(org.id), { onSuccess: (url) => navigateAway(url) })}
+            onClick={() =>
+              install.mutate({ returnTo: connectorsPath(org.id) }, { onSuccess: (url) => navigateAway(url) })
+            }
           >
             {t(panel.install === "first" ? "githubApp.install" : "githubApp.installMore")}
           </Button>

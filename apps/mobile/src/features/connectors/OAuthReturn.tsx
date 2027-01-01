@@ -51,7 +51,7 @@ export function ConnectorOAuthReturn() {
       return completeApp.mutate(
         { state, code, installationId },
         {
-          onSettled: (_done, failed) => {
+          onSettled: (done, failed) => {
             if (failed) errorHaptic();
             else successHaptic();
             toast(
@@ -60,6 +60,7 @@ export function ConnectorOAuthReturn() {
                 : { title: t("githubApp.installed") },
             );
             router.replace("/connectors");
+            if (done?.connectionId) void announce(done.connectionId, "connected");
           },
         },
       );

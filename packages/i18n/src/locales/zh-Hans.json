@@ -22073,6 +22073,7 @@
       "surfacePlanNoAiApp": "在应用里为 {{org}} 连接一个 AI，我就在这里回复你：{{url}}",
       "surfaceAnswerAgain": "我没能回复你之前的消息。再发一次，我就在这里回复。",
       "surfaceSecretSaved": "已将 {{title}} 保存到 Vault。这个值从未经过此对话。",
+      "surfaceAppConnected": "{{name}} 已连接。还没有智能体可以使用。你在那里输入的内容都没有经过这个聊天。",
       "surfaceConnected": "{{name}} 已连接。你在那里输入的内容都没有经过这个聊天。",
       "surfaceMeeting": "{{line}}",
       "done": "完成。",

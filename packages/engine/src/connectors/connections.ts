@@ -257,7 +257,13 @@ async function spellOutAllTools(
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
     .where(
-      and(activeService(orgId), isNull(connectorConnections.ownerUserId), ne(connectorConnections.id, connection.id)),
+      and(
+        activeService(orgId),
+        isNull(connectorConnections.ownerUserId),
+        // Another agent's own connection (ADR 0270) is never this one's.
+        isNull(connectorConnections.agentId),
+        ne(connectorConnections.id, connection.id),
+      ),
     );
   const covered = [
     ...Object.keys(BUILTIN_SCOPES)
@@ -1033,14 +1039,17 @@ async function installationAccounts(tx: Executor, orgId: string) {
  * transaction: with installations and no GitHub connection, the app alone is one, made by the person binding it
  * (no agent's until picked, like any first connection: grants, rules and the git proxy work as with an account's); a
  * row of the app alone names their accounts, and ends with the last one, as disconnecting does. An account's own
- * connection is left as it is: the app's tokens are used where it is installed anyway.
+ * connection is left as it is: the app's tokens are used where it is installed anyway. Answers with the connection it
+ * made, null when it made none.
  */
 export async function syncGitHubAppConnection(
   tx: Executor,
   orgId: string,
   actor: AuditEntry["actor"],
   oauthApps?: OAuthApps,
-) {
+  initialAgentIds?: string[] | null,
+): Promise<ConnectorConnection | null> {
+  let made: ConnectorConnection | null = null;
   const accounts = await installationAccounts(tx, orgId);
   const [current] = await tx
     .select()
@@ -1048,7 +1057,7 @@ export async function syncGitHubAppConnection(
     .where(and(activeService(orgId), eq(connectorConnections.connector, "github"), connectionsOf(null)))
     .for("update");
   const label = accounts.join(", ");
-  if (current && current.authType !== GITHUB_APP_AUTH) return;
+  if (current && current.authType !== GITHUB_APP_AUTH) return null;
   if (current && accounts.length === 0) await dropConnection(tx, orgId, current, actor);
   else if (current && current.accountLabel !== label) {
     await tx
@@ -1078,7 +1087,8 @@ export async function syncGitHubAppConnection(
       target: { type: "connector", id: row.id },
       details: { connector: def.id, label: row.label, auth: GITHUB_APP_AUTH },
     });
-    await grantInitialAccess(tx, orgId, actor.id, row);
+    await grantInitialAccess(tx, orgId, actor.id, row, initialAgentIds);
+    made = row;
     // Product analytics, in the install's transaction: the team's GitHub through the app.
     await productEvent(tx, {
       orgId,
@@ -1087,9 +1097,10 @@ export async function syncGitHubAppConnection(
       props: { app: def.id, auth: GITHUB_APP_AUTH, personal: false },
       first: { event: "first_connector_connected", is: firstIn.connector(orgId) },
     });
-  } else return;
+  } else return null;
   caches.connections.delete(`${orgId}:active`);
   caches.scopes.deletePrefix(`${orgId}:`);
+  return made;
 }
 
 export async function activeConnections(db: Database, orgId: string) {

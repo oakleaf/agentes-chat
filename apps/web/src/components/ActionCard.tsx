@@ -239,7 +239,11 @@ function ConnectAppCardView({ card, messageId }: { card: ConnectAppCard; message
         done
         label={title}
         morphKey={morphKey}
-        note={item.ownerUserId ? t("connectors.personal.done") : connectedSummary(t, item)}
+        note={
+          item.ownerUserId
+            ? t(item.agentIds.length > 0 ? "connectors.personal.done" : "connectFlow.done.nobody")
+            : connectedSummary(t, item)
+        }
       >
         <span className="ac-iconline">
           <ConnectorIcon def={item.def} label={itemName(t, item)} image={item.image} />

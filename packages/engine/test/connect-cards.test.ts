@@ -9,12 +9,14 @@ import {
   createToolGateway,
   ensureTaskConversation,
   expireCardAsks,
+  giveConnection,
   insertMessage,
   listNotifications,
   listWaiting,
   type ServerProbe,
   settleConnectCards,
   type ToolContext,
+  wakeConnectCards,
 } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
 
@@ -179,7 +181,15 @@ test("a catalog card settles on its connector; a personal connection only settle
   expect(asked).toMatchObject({ userId: f.owner.id, latest: { reason: "connector", title: "Linear" } });
   const team = await connection(f, { connector: "linear", serverUrl: "https://mcp.linear.app/mcp" });
   expect(await settleConnectCards(f, team)).toBe(1);
-  expect(await noticesFor(f, mine.id)).toHaveLength(1);
+  // Nobody was picked yet: the agent hears nothing until a person gives it the connection, and then once.
+  await wakeConnectCards(f, f.org.id, f.agent.id);
+  expect(await noticesFor(f, mine.id)).toHaveLength(0);
+  await giveConnection(f.db, f.owner.id, f.org.id, f.agent.id, team.id);
+  await wakeConnectCards(f, f.org.id, f.agent.id);
+  await wakeConnectCards(f, f.org.id, f.agent.id);
+  const told = await noticesFor(f, mine.id);
+  expect(told).toHaveLength(1);
+  expect(String((told[0]?.meta.notice as { text?: string } | undefined)?.text)).toContain("Go on with what the person");
 });
 
 test("a person's own git account settles no GitHub card: GitHub is the team's", async () => {

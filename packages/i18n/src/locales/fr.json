@@ -23452,6 +23452,7 @@
       "surfacePlanNoAiApp": "Connecte une IA à {{org}} dans l'app et je te réponds ici : {{url}}",
       "surfaceAnswerAgain": "Je n'ai pas pu répondre à ton message précédent. Renvoie-le et je réponds ici.",
       "surfaceSecretSaved": "{{title}} est enregistré dans le Vault. La valeur n'est jamais passée par ce chat.",
+      "surfaceAppConnected": "{{name}} est connecté. Aucun agent ne peut encore l'utiliser. Rien de ce que tu as saisi là-bas n'est passé par cette conversation.",
       "surfaceConnected": "{{name}} est connecté. Rien de ce que tu as saisi là-bas n'est passé par cette conversation.",
       "surfaceMeeting": "{{line}}",
       "done": "C'est fait.",

@@ -435,6 +435,8 @@ export function connectedDetail(
   routine: { agent: string; name: string; later?: boolean } | null,
   /** Who can use it, when connecting asked (`whoCanUseText`). */
   who?: string,
+  /** Asked, and nobody was picked. */
+  nobody = false,
 ): string {
   // In the first run its first delivery is its first run: it was made, nothing started.
   if (routine?.later) return t("connectFlow.routine.created", { name: routine.name });
@@ -443,7 +445,7 @@ export function connectedDetail(
     return who ? t("common.joinSentences", { a: who, b: started }) : started;
   }
   if (item.toolsError) return t("connectors.noToolsNow");
-  if (item.ownerUserId) {
+  if (item.ownerUserId && !(nobody && who)) {
     return t(isGitHostConnector(item.def?.id) ? "connectors.personal.githubDone" : "connectors.personal.done");
   }
   return connectedSummary(t, item, who);

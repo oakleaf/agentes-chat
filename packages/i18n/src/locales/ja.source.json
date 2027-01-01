@@ -55786,6 +55786,9 @@
   "chat.body.surfaceSecretSaved": {
     "value": "Saved {{title}} in the Vault. The value never went through this chat."
   },
+  "chat.body.surfaceAppConnected": {
+    "value": "{{name}} is connected. No agent can use it yet. Nothing you typed there went through this chat."
+  },
   "chat.body.surfaceConnected": {
     "value": "{{name}} is connected. Nothing you typed there went through this chat."
   },

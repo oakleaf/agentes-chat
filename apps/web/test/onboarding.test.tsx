@@ -1001,6 +1001,13 @@ describe("meeting the first agent and connecting its apps (ADR 0264, ADR 0242)",
     const state = settingUp({ area: "finance" });
     state.connections = [connection("stripe", "acme")];
     const api = createFakeApi(state);
+    // The sign-in gave it to this agent alone.
+    await api.access.set(ORG_ID, agentIdOf("finance"), {
+      all: false,
+      connectors: { [state.connections[0]?.id ?? ""]: true },
+      scopes: [],
+      tools: { allow: [], deny: [] },
+    });
     const ran: string[] = [];
     const runNow = api.routines.runNow;
     api.routines.runNow = async (orgId, id) => {
@@ -1038,6 +1045,7 @@ describe("meeting the first agent and connecting its apps (ADR 0264, ADR 0242)",
       apiKey: "made-up-key",
       label: "Stripe",
       returnTo: "/onboarding",
+      initialAgentIds: [agentIdOf("finance")],
     });
     if (made.status !== "connected") throw new Error("the fake server didn't connect");
     await renderApp(`/onboarding?connected=custom:${made.server.id}&outcome=connected`, { api });
@@ -1215,7 +1223,8 @@ describe("Search apps on the agent step: the app's picker over the catalog", () 
       { name: "Gmail", end: "Conectar", sub: null },
       { name: "GitHub", end: "Conectado", sub: "acme" },
     ]);
-    // Nothing connected again for it.
+    // Given to this agent, and nothing connected again for it.
+    expect(calls(state, "access.set").map((c) => c.args[1])).toEqual([agentIdOf("support")]);
     expect(calls(state, "connectors.startOAuth")).toEqual([]);
   });
 

@@ -236,7 +236,8 @@ export interface ActionCard {
  * "Conectar Linear" or "Adicionar MCP": its button opens the app's own connect dialog, at the catalog entry (`connector`)
  * or at "connect by address" with `url` filled in (none: the person types it). A server by address says how it signs
  * in and the scopes it asks, when it answered in time. Done from live data (a connection to it); `connectedAt` and
- * `connectionId` once a connection settled it (`settleConnectCards`), which woke the agent.
+ * `connectionId` once a connection settled it (`settleConnectCards`), which woke the agent, or left it waiting for a
+ * person to give it the connection (`waitsAccess`, `wakeConnectCards`).
  */
 export interface ConnectAppCard {
   kind: "connect_app";
@@ -252,6 +253,7 @@ export interface ConnectAppCard {
   };
   connectedAt?: string;
   connectionId?: string;
+  waitsAccess?: boolean;
 }
 
 /** "Convidar pessoas": its button opens the app's invite dialog with the addresses filled in, as members. */
