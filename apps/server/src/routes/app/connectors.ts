@@ -47,6 +47,7 @@ import {
   uninstallInstallation,
   ValidationError,
   viewOAuthRedirect,
+  wakeConnectCards,
   withComposio,
 } from "@agenteschat/engine";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -782,6 +783,7 @@ export function connectorRoutes(deps: AppDeps) {
     async (c) => {
       const { orgId, agentId } = c.req.valid("param");
       await setAgentScopes(db, c.get("user").id, orgId, agentId, c.req.valid("json").scopes, connectorGrantValidator);
+      await wakeConnectCards({ db, pubsub: deps.adapters.pubsub }, orgId, agentId);
       return c.json({ scopes: await agentScopesFor(db, c.get("user").id, orgId, agentId) }, 200);
     },
   );

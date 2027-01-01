@@ -50,6 +50,7 @@ import {
 } from "../audience";
 import { recordAudit } from "../audit";
 import { caches, invalidateOrg } from "../cache";
+import { wakeConnectCards } from "../connectors/connect-cards";
 import { sha256 } from "../crypto";
 import { publishDelivery } from "../delivery";
 import { ConflictError, cardRefusal, ForbiddenError, NotFoundError, ValidationError } from "../errors";
@@ -965,6 +966,8 @@ export async function decideProposal(
     caches.agents.delete(`${orgId}:team`);
     caches.scopes.deletePrefix(`${orgId}:${decided.agentId}`);
   }
+  if (decided.status === "accepted" && decided.agentId)
+    await wakeConnectCards({ db, pubsub: options.pubsub }, orgId, decided.agentId);
   // A refusal teaches the right hand nothing (ADR 0137): a lesson is the agent's, and it would carry one person's
   // refusal to everyone else it answers.
   if (decided.status === "rejected" && !isRightHand(await proposerOf(db, decided)))

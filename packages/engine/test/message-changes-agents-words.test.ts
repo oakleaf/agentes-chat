@@ -404,6 +404,7 @@ describe("a late write to its row", () => {
           label: "abacaxi",
           ownerUserId: null,
           createdByUserId: null,
+          agentId: null,
         }),
       // An answer written again, its words, its cards and who it names, by any statement.
       answer: () =>

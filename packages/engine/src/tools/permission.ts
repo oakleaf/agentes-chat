@@ -3,6 +3,7 @@ import { and, eq, isNull, or, schema } from "@agenteschat/db";
 import { browsersForRun } from "../browser/device-link";
 import { browserGivable, notifyBrowser, shownName } from "../browser/devices";
 import { browserProfilesFor, grantBrowserProfile } from "../browser/profiles";
+import { wakeConnectCards } from "../connectors/connect-cards";
 import type { ServedAgents } from "../connectors/mcp";
 import { getChannelCached } from "../context";
 import { ownerApprovers } from "../personal-use";
@@ -229,6 +230,7 @@ export function createPermissionToolSource(deps: { pubsub?: PubSub; servedAgents
             };
           }
           await grantScopes(c.db, c.orgId, c.agentId, [{ connectionId: wanted.connectionId, scope: wanted.scope }], by);
+          if (wanted.connectionId) await wakeConnectCards({ db: c.db }, c.orgId, c.agentId, { quiet: true });
           return {
             content: `Turned on: ${wanted.label}. Its tools are yours from your next step; carry on with the request.`,
           };

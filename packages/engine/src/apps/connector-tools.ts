@@ -320,7 +320,9 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
         open_url: r.authorizeUrl,
         ...(r.via ? { via: r.via } : {}),
         agents: ids,
-        ...(ids.length ? {} : { note: "No agent can use it once signed in, until agent_access gives it." }),
+        note: ids.length
+          ? "A new account goes to those of these agents the person may give it to; one connected before keeps its agents."
+          : "No agent can use it once signed in, until agent_access gives it.",
       });
       /** A custom server's start: connected (then the agents get it), or a sign-in to open. */
       const started = async (s: Awaited<ReturnType<typeof connectCustomServer>>, ids: string[]) => {

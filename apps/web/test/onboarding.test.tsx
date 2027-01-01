@@ -1228,6 +1228,22 @@ describe("Search apps on the agent step: the app's picker over the catalog", () 
     expect(calls(state, "connectors.startOAuth")).toEqual([]);
   });
 
+  test("Other: Use on an app connected here makes the agent first, then gives it the app", async () => {
+    const state = settingUp();
+    state.connections = [connection("github", "acme")];
+    await open(state);
+    await click(area("Outro"), 10);
+    await type("Nome", "Léo");
+    await type("O que ele faz?", "Responde às dúvidas dos alunos no fim do dia");
+    await click(findApps(), 6);
+    const picker = screen().getByRole("dialog", { name: "Apps do Léo" });
+    await click(within(pickerRow(picker, "GitHub")).getByRole("button", { name: "Usar" }), 24);
+    const leo = state.agents.find((a) => a.name === "Léo");
+    expect(calls(state, "firstAgents.start")).toHaveLength(1);
+    expect(calls(state, "access.set").map((c) => c.args[1])).toEqual([leo?.id]);
+    expect(appRows()).toEqual([{ name: "GitHub", end: "Conectado", sub: "acme" }]);
+  });
+
   test("Other: Connect in the picker makes the agent first, then opens its connect flow, the app on the list", async () => {
     const state = settingUp();
     await open(state);

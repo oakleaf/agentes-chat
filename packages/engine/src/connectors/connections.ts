@@ -18,6 +18,7 @@ import {
 } from "@agenteschat/db";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { reachableFromInternet } from "../apps/urls";
+import { managesAgent, REACH_COLUMNS } from "../audience";
 import { type AuditEntry, recordAudit } from "../audit";
 import { caches } from "../cache";
 import { openSecret, randomToken, sealSecret, sha256 } from "../crypto";
@@ -26,7 +27,7 @@ import { publishPersonEvent } from "../events";
 import { forgetInstallationTokens } from "../git/github-app";
 import { gitHostOf, tokenOfSecret } from "../git/hosts";
 import { assertPublicHttpsUrl, outboundFetch, type ResolveHost } from "../net-guard";
-import { can, requireChangePermission, requirePermission } from "../organizations";
+import { can, getMembership, requireChangePermission, requirePermission } from "../organizations";
 import { enqueue } from "../outbox";
 import { firstIn, productEvent } from "../product-events";
 import { ALL_TOOLS, BUILTIN_SCOPES, CONNECTOR_ALL, grantScopes, NOT_IN_ALL } from "../tools/scopes";
@@ -176,10 +177,10 @@ export function secretHeaders(secret: ConnectionSecret, serverUrl: string): Reco
 /**
  * A new connection is no agent's until a person gives it to one: it goes at "Ler e escrever" (`connector:*`) to the
  * `initialAgentIds` whoever connects names, and to nobody when none are named. An agent's own connection (ADR 0270) is
- * that agent's alone. Sensitive tools still ask a person on every call, whatever the grant. Connecting is an admin's
- * call, as giving grants is; each agent's grant is an `agent.access_changed` audit row. Always intersect the selection
- * with the live org and ownership check. Runs in the caller's transaction, which clears the org's scope cache once it
- * commits.
+ * that agent's alone. Sensitive tools still ask a person on every call, whatever the grant. Whoever connects for the
+ * team gives it only to agents they manage, as `setAgentAccess` holds; each agent's grant is an `agent.access_changed`
+ * audit row. Always intersect the selection with the live org and ownership check. Runs in the caller's transaction,
+ * which clears the org's scope cache once it commits.
  */
 export async function grantInitialAccess(
   tx: Executor,
@@ -192,9 +193,8 @@ export async function grantInitialAccess(
   const owner = connection.ownerUserId ?? null;
   const only = connection.agentId ?? null;
   const picked = only ? [only] : (initialAgentIds ?? []);
-  if (!owner && !only) await spellOutAllTools(tx, orgId, actorId, connection, picked);
-  const recipients = await tx
-    .select({ id: agents.id })
+  const found = await tx
+    .select({ id: agents.id, ...REACH_COLUMNS })
     .from(agents)
     .where(
       and(
@@ -203,6 +203,16 @@ export async function grantInitialAccess(
         owner ? and(eq(agents.ownerUserId, owner), isNull(agents.deletedAt)) : undefined,
         inArray(agents.id, picked),
       ),
+    );
+  const membership = owner || only ? null : await getMembership(tx, actorId, orgId);
+  const recipients = owner || only ? found : found.filter((a) => managesAgent(a, actorId, membership));
+  if (!owner && !only)
+    await spellOutAllTools(
+      tx,
+      orgId,
+      actorId,
+      connection,
+      recipients.map((a) => a.id),
     );
   if (recipients.length === 0) return;
   await tx.insert(agentScopes).values(

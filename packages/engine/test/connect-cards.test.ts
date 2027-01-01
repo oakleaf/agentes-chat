@@ -4,6 +4,7 @@ import {
   addChannelMember,
   askAdmins,
   type ConnectAppCard,
+  createAgent,
   createIssue,
   createSetupToolSource,
   createToolGateway,
@@ -71,7 +72,10 @@ const offer = async (fx: Fixture, ctx: ToolContext, input: Record<string, unknow
   return card;
 };
 
-const connection = async (fx: Fixture, values: { connector: string; serverUrl: string; ownerUserId?: string }) => {
+const connection = async (
+  fx: Fixture,
+  values: { connector: string; serverUrl: string; ownerUserId?: string; agentId?: string },
+) => {
   const [row] = await fx.db
     .insert(schema.connectorConnections)
     .values({
@@ -190,6 +194,31 @@ test("a catalog card settles on its connector; a personal connection only settle
   const told = await noticesFor(f, mine.id);
   expect(told).toHaveLength(1);
   expect(String((told[0]?.meta.notice as { text?: string } | undefined)?.text)).toContain("Go on with what the person");
+});
+
+test("another agent's own connection settles no card; one given while the agent was at work isn't told again", async () => {
+  f = await setup();
+  const serverUrl = "https://mcp.linear.app/mcp";
+  const card = await offer(f, await runFor(f, f.owner.id, "list issues"), { app: "Linear", why: "x" });
+  const legal = await createAgent(
+    f.db,
+    f.owner.id,
+    f.org.id,
+    { name: "Legal", handle: "legal" },
+    { model: "claude-sonnet-5-5" },
+  );
+  const own = await connection(f, {
+    connector: `custom:${crypto.randomUUID()}`,
+    serverUrl,
+    agentId: legal.id,
+  });
+  expect(await settleConnectCards(f, own)).toBe(0);
+  const team = await connection(f, { connector: "linear", serverUrl });
+  expect(await settleConnectCards(f, team)).toBe(1);
+  await giveConnection(f.db, f.owner.id, f.org.id, f.agent.id, team.id);
+  await wakeConnectCards(f, f.org.id, f.agent.id, { quiet: true });
+  await wakeConnectCards(f, f.org.id, f.agent.id);
+  expect(await noticesFor(f, card.id)).toHaveLength(0);
 });
 
 test("a person's own git account settles no GitHub card: GitHub is the team's", async () => {

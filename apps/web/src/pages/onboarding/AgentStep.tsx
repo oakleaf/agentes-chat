@@ -171,27 +171,33 @@ export function AgentStep({
       : [];
   // The workspace's connection of an app that isn't on this agent yet, when the person may give it: Connect gives it.
   const org_ = me?.organizations.find((o) => o.id === orgId);
-  const toGive = (app: AreaApp) => {
-    const item = items.filter((i) => i.def?.id === app.id).at(-1);
-    return item && access.data && levelIn(access.data, `connector:${item.id}`) === "none" && org_ && me
-      ? connectionActs(item, me.user.id, can(org_, "manage_connectors")).giveToAgents
-        ? item
-        : null
-      : null;
-  };
+  const itemOf = (app: AreaApp) => items.filter((i) => i.def?.id === app.id).at(-1);
+  const isOn = (id: string) => !!access.data && levelIn(access.data, `connector:${id}`) !== "none";
+  // Given once the agent's access is read: on "Other" the same press makes the agent first.
+  const [giving, setGiving] = useState<string[]>([]);
   const give = (app: AreaApp) => {
-    const held = toGive(app);
-    if (held) levels.set.mutate({ [`connector:${held.id}`]: "write" });
-    return held !== null;
+    const item = itemOf(app);
+    if (!item || !org_ || !me) return false;
+    if (!connectionActs(item, me.user.id, can(org_, "manage_connectors")).giveToAgents) return false;
+    setGiving((now) => [...now, item.id]);
+    return true;
   };
+  const setLevels = levels.set.mutate;
+  useEffect(() => {
+    const tree = access.data;
+    if (!tree || giving.length === 0) return;
+    const off = giving.map((id) => `connector:${id}`).filter((key) => levelIn(tree, key) === "none");
+    if (off.length > 0) setLevels(Object.fromEntries(off.map((key) => [key, "write" as const])));
+    setGiving([]);
+  }, [access.data, giving, setLevels]);
   // What this agent can use, by app: its newest connection, or the person's Gmail.
   const connectedOf = (app: AreaApp): { account: string } | null => {
     if (app.mailbox) {
       const box = (mail.data ?? []).find((m: MailAccount) => m.provider === "gmail");
       return box ? { account: box.address } : null;
     }
-    const item = items.filter((i) => i.def?.id === app.id).at(-1);
-    if (!item || toGive(app)) return null;
+    const item = itemOf(app);
+    if (!item || !isOn(item.id)) return null;
     const c = item.custom ? null : (connections.data ?? []).find((x) => x.id === item.id);
     return { account: c ? c.accountLabel || c.label : item.server?.accountLabel || item.label };
   };
@@ -207,14 +213,18 @@ export function AgentStep({
   // Continue never waits for an app: the apps can come later. "Other" only needs its agent named and its work said.
   const ready = !custom || agent !== null || (name.trim() !== "" && does.trim() !== "");
 
+  const made = useRef<Promise<AgentStepAgent | null> | null>(null);
   /** The agent a Connect brings its routine to: "Other" makes it first. */
   const ensureAgent = async (): Promise<AgentStepAgent | null> => {
     if (agent) return agent;
     if (!name.trim() || !does.trim()) return null;
     setMaking(true);
+    // Two apps used one after the other in the picker make one agent.
+    made.current ??= onCreate({ name: name.trim(), does: does.trim(), apps: [] });
     try {
-      return await onCreate({ name: name.trim(), does: does.trim(), apps: [] });
+      return await made.current;
     } finally {
+      made.current = null;
       setMaking(false);
     }
   };
@@ -407,7 +417,7 @@ export function AgentStep({
             onUse={(d) => {
               const app = asApp(d);
               add(app);
-              give(app);
+              void ensureAgent().then((mine) => mine && give(app));
             }}
             // Not yet: on the list, and its connect flow over the step (which brings its routine).
             onConnect={(d) => {

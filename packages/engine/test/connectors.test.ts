@@ -225,6 +225,19 @@ describe("connections", () => {
         initialAgentIds,
       });
 
+    // Someone who connects for the team but manages no agent picks one in vain, as giving it afterwards is refused.
+    const role = await createRole(f.db, f.owner.id, f.org.id, { name: "Wiring", permissions: ["manage_connectors"] });
+    const wiring = await addMember(f.db, f.org.id, "member", "wiring");
+    await setMemberRoles(f.db, f.owner.id, f.org.id, wiring.id, [role.id]);
+    await everyTool();
+    const wired = await createApiKeyConnection(depsOf(f), wiring.id, f.org.id, {
+      connector: "github",
+      apiKey: "ghp_secret_123456",
+      initialAgentIds: [f.agent.id],
+    });
+    expect(await reaches(f.agent.id)).toBe(false);
+    await revokeConnection(f.db, f.owner.id, f.org.id, wired.id);
+
     const model = { model: "claude-sonnet-5-5" };
     // Another agent's own connection (ADR 0270) is never what "every tool" spelled out.
     const legal = await createAgent(f.db, f.owner.id, f.org.id, { name: "Legal", handle: "legal" }, model);

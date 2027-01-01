@@ -16,15 +16,15 @@ import { presetOf } from "./presets";
 const { agentRuns, agents, agentScopes, channels, connectorConnections, customTools, messages, users } = schema;
 
 /**
- * A connection's tools are usable now, however it was made (the card's own dialog, Settings, after an admin was
- * asked): every Connect card (`offer_connect_app`) still open for it turns connected, and the agent that posted each
- * hears it as a notice in that conversation, which wakes it to go on with what the person asked. A server's tools come
- * in working (ADR 0016 addendum of 2026-12-09); one with a tool stored with no level, from before that, settles nothing
- * until its next listing or save gives it one. A personal connection settles only its
- * person's cards: other people's agents don't get it. A person's own git account has no tools and settles none. An
- * agent the connection isn't on yet hears nothing until a person gives it (`wakeConnectCards`), as connecting's last
- * step does; one that can't get it (a personal connection of someone it doesn't belong to) hears that. Never throws:
- * connecting already succeeded.
+ * A connection's tools are usable now, however it was made (the card's own dialog, Settings, after an admin was asked):
+ * every Connect card (`offer_connect_app`) still open for it turns connected, and the agent that posted each hears it
+ * as a notice in that conversation, which wakes it to go on with what the person asked. A server's tools come in
+ * working (ADR 0016 addendum of 2026-12-09); one with a tool stored with no level, from before that, settles nothing
+ * until its next listing or save gives it one. A personal connection settles only its person's cards: other people's
+ * agents don't get it; an agent's own connection (ADR 0270) settles only that agent's. A person's own git account has
+ * no tools and settles none. An agent the connection isn't on yet hears nothing until a person gives it
+ * (`wakeConnectCards`), as connecting's last step does; one that can't get it (a personal connection of someone it
+ * doesn't belong to) hears that. Never throws: connecting already succeeded.
  */
 export async function settleConnectCards(
   deps: { db: Database; pubsub?: PubSub },
@@ -36,6 +36,7 @@ export async function settleConnectCards(
     label: string;
     ownerUserId: string | null;
     createdByUserId: string | null;
+    agentId: string | null;
   },
 ): Promise<number> {
   try {
@@ -80,6 +81,7 @@ export async function settleConnectCards(
           sql`not (${card} ? 'connectedAt')`,
           matches,
           connection.ownerUserId ? sql`${card}->>'forUserId' = ${connection.ownerUserId}` : sql`true`,
+          connection.agentId ? eq(messages.authorAgentId, connection.agentId) : undefined,
         ),
       )
       .returning();
@@ -102,12 +104,14 @@ export async function settleConnectCards(
 
 /**
  * A person changed what an agent may use: its Connect cards that were connected while it wasn't on the connection
- * (`waitsAccess`) are heard now that it is, and it goes on with what the person asked. Never throws: the access is saved.
+ * (`waitsAccess`) are heard now that it is, and it goes on with what the person asked. `quiet`: it got it while at work
+ * and knows, so the cards only stop waiting. Never throws: the access is saved.
  */
 export async function wakeConnectCards(
   deps: { db: Database; pubsub?: PubSub },
   orgId: string,
   agentId: string,
+  options: { quiet?: boolean } = {},
 ): Promise<void> {
   try {
     const card = sql`${messages.meta}->'actionCard'`;
@@ -124,6 +128,7 @@ export async function wakeConnectCards(
         ),
       )
       .returning();
+    if (options.quiet) return;
     for (const message of woken) {
       const id = (message.meta.actionCard as ConnectAppCard).connectionId ?? "";
       const [connection] = await deps.db
