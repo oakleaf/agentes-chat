@@ -21,6 +21,7 @@ import {
   useOwnOAuthClient,
   useStartOAuth,
 } from "@agenteschat/client";
+import { managesAgent } from "@agenteschat/client/lib/audience";
 import { brandLook } from "@agenteschat/client/lib/brand-look";
 import { codingStoreBrand } from "@agenteschat/client/lib/coding-store";
 import { composioConnectText } from "@agenteschat/client/lib/composio";
@@ -258,7 +259,10 @@ function Finish({
   if (picked) {
     if (agents.isPending) return null;
     // A connection of the person's own goes on for their own agents alone.
-    const list = (agents.data ?? []).filter((a) => !item.ownerUserId || a.ownerUserId === item.ownerUserId);
+    // The team's for the ones they manage: the server gives it to no other.
+    const list = (agents.data ?? []).filter((a) =>
+      item.ownerUserId ? a.ownerUserId === item.ownerUserId : managesAgent(a),
+    );
     const given = { agents: list.filter((a) => picked.includes(a.id)), total: list.length };
     return <Connected item={item} chosen={given} onAdjust={onAdjust} onClose={onClose} />;
   }

@@ -689,11 +689,11 @@ export function NewAgentDialog({
       const what = draft.what.trim();
       // How it works, as written on the card; from scratch with nothing there, what it does.
       const instructions = draft.instructions.trim() || what;
-      // Its checklist suggests its starting point's apps not connected yet (a proposal's: the ones it said it needs),
+      // Its checklist suggests its starting point's apps its card couldn't start with (not connected yet, say) (a proposal's: the ones it said it needs),
       // then the card's (ADR 0164).
       const later = Object.entries(
         reviewing ? laterApps(proposed) : starterApps({ role, starter: starter?.id ?? null }),
-      ).filter(([id]) => !connectedApps.has(id) && !draft.apps[id]);
+      ).filter(([id]) => !draft.apps[id] && !(connectedApps.has(id) && (reviewing || startLevelFor(role, id))));
       const setupApps = Object.fromEntries([...later, ...Object.entries(draft.apps)].slice(0, SETUP_APPS_MAX));
       const agent = await create.mutateAsync({
         name,

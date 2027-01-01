@@ -13,6 +13,7 @@ import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NewAudience } from "@/components/AgentAudience";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { appStoreReturn } from "@/components/app-store-context";
 import { ConnectFlow, type FlowState } from "@/components/ConnectFlow";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { HelpLink } from "@/components/HelpLink";
@@ -204,7 +205,12 @@ function PackageApps({ card }: { card: PackageCard }) {
         </>
       )}
       {flow && (
-        <ConnectFlow flow={flow} onChange={setFlow} onClose={() => setFlow(null)} returnTo={window.location.pathname} />
+        <ConnectFlow
+          flow={flow}
+          onChange={setFlow}
+          onClose={() => setFlow(null)}
+          returnTo={appStoreReturn(window.location.pathname)}
+        />
       )}
     </div>
   );

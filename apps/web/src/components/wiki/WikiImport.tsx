@@ -24,6 +24,7 @@ import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { appStoreReturn } from "@/components/app-store-context";
 import { ConnectFlow, type FlowState } from "@/components/ConnectFlow";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { GitHubMark } from "@/components/GitHubMark";
@@ -900,7 +901,7 @@ export function WikiImportDialog({
       {footer && <DialogFooter note={footerNote}>{footer}</DialogFooter>}
       <ConnectFlow
         flow={flow}
-        returnTo={`${window.location.pathname}${window.location.search}`}
+        returnTo={appStoreReturn(window.location.pathname, window.location.search)}
         onChange={(next) => {
           // Connected without leaving the page (a token): the link again, behind the steps that follow.
           if (flow?.step === 0) void readLink();

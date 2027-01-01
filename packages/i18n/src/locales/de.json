@@ -15820,7 +15820,7 @@
       "turnOffName": "{{name}} für diesen Agenten ausschalten",
       "moveToTeam": "Ins Team verschieben",
       "moveTitle": "{{name}} ins Team verschieben?",
-      "moveText": "Alle im Workspace sehen es. Wer Agenten verwaltet, wählt, welche Agenten es nutzen, und der Besitzer eines Agenten kann es bei seinem ausschalten. Ein Agent, der alle verbundenen Apps nutzt, bekommt es sofort.",
+      "moveText": "Alle im Workspace sehen es. Wer Agenten verwaltet, wählt, welche Agenten es nutzen, und der Besitzer eines Agenten kann es bei seinem ausschalten.",
       "moved": "{{name}} gehört jetzt dem Team."
     },
     "categories": "Kategorien",

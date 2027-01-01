@@ -5,6 +5,7 @@ import { Alert, Button } from "@agenteschat/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { failedOffline } from "@/chat/offline";
+import { appStoreReturn } from "@/components/app-store-context";
 import { ConnectFlow, type FlowState } from "@/components/ConnectFlow";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { useOrgIfAny } from "@/components/org-context";
@@ -44,7 +45,7 @@ export function ImportFailureNote({ failure, retry }: { failure: ImportFailure; 
       {org && (
         <ConnectFlow
           flow={flow}
-          returnTo={`${window.location.pathname}${window.location.search}`}
+          returnTo={appStoreReturn(window.location.pathname, window.location.search)}
           onChange={(next) => {
             // Connected without leaving the page (a token): the link again, behind the steps that follow.
             if (flow?.step === 0) void retry();

@@ -211,11 +211,11 @@ describe("connections", () => {
       });
       return !(called.type === "result" && called.output.isError);
     };
-    const everyTool = () =>
-      setAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id, {
+    const everyTool = (agentId = f.agent.id, scopes: { connectionId: string; scope: string }[] = []) =>
+      setAgentAccess(f.db, f.owner.id, f.org.id, agentId, {
         all: true,
         connectors: {},
-        scopes: [],
+        scopes,
         tools: { allow: [], deny: [] },
       });
     const connect = (initialAgentIds?: string[]) =>
@@ -241,19 +241,26 @@ describe("connections", () => {
     const model = { model: "claude-sonnet-5-5" };
     // Another agent's own connection (ADR 0270) is never what "every tool" spelled out.
     const legal = await createAgent(f.db, f.owner.id, f.org.id, { name: "Legal", handle: "legal" }, model);
-    await f.db.insert(schema.connectorConnections).values({
-      orgId: f.org.id,
-      connector: `custom:${crypto.randomUUID()}`,
-      label: "Gateway",
-      toolPrefix: "gateway",
-      serverUrl: "https://gateway.example.com/mcp",
-      authType: "client_credentials",
-      createdByUserId: f.owner.id,
-      agentId: legal.id,
-    });
+    const [legals] = await f.db
+      .insert(schema.connectorConnections)
+      .values({
+        orgId: f.org.id,
+        connector: `custom:${crypto.randomUUID()}`,
+        label: "Gateway",
+        toolPrefix: "gateway",
+        serverUrl: "https://gateway.example.com/mcp",
+        authType: "client_credentials",
+        createdByUserId: f.owner.id,
+        agentId: legal.id,
+      })
+      .returning();
     await everyTool();
+    await everyTool(legal.id);
     const first = await connect();
     expect(await reaches(f.agent.id)).toBe(false);
+    // Legal had its own through every tool, and keeps it.
+    const atLegal = await getAgentAccess(f.db, f.owner.id, f.org.id, legal.id);
+    expect(atLegal.connectors.find((c) => c.connectionId === legals?.id)?.state).toBe("granted");
     const later = await createAgent(f.db, f.owner.id, f.org.id, { name: "Later", handle: "later" }, model);
     expect(await reaches(later.id)).toBe(false);
     // Replaced by a new sign-in, and connected again after it was removed.
@@ -275,9 +282,15 @@ describe("connections", () => {
       apiKey: "lin_secret_123456",
       personal: true,
     });
+    // An agent with a part of it keeps that part, whatever "every tool" says.
+    const part = { connectionId: own.id, scope: "linear:issues.read" };
+    await everyTool(legal.id, [part]);
     await moveConnectionToTeam(f.db, f.owner.id, f.org.id, own.id);
     const access = await getAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id);
     expect(access.connectors.find((c) => c.connectionId === own.id)?.state).toBe("off");
+    const held = (await f.db.select().from(schema.agentScopes)).filter((s) => s.agentId === legal.id);
+    expect(held.filter((s) => s.connectionId === own.id).map((s) => s.scope)).toEqual([part.scope]);
+    expect(held.some((s) => s.scope === "*")).toBe(false);
   });
 
   test("grants must name a scope of the connection's catalog, in this org", async () => {

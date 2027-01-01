@@ -86,7 +86,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { ModelSelect, modelOptions, NO_OWNER, OwnerSelect } from "@/components/AgentFields";
 import { PlanReplies } from "@/components/ai/PlanReplies";
 import { usePlanHold } from "@/components/ai/plan-hold";
-import { useOpenAppStore } from "@/components/app-store-context";
+import { appStoreReturn, useOpenAppStore } from "@/components/app-store-context";
 import { ConnectFlow, type FlowState } from "@/components/ConnectFlow";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
 import { useChannelActions } from "@/components/channel-actions";
@@ -873,7 +873,7 @@ function AppsDialog({
         flow={flow}
         onChange={setFlow}
         onClose={() => setFlow(null)}
-        returnTo={typeof window === "undefined" ? undefined : window.location.pathname}
+        returnTo={typeof window === "undefined" ? undefined : appStoreReturn(window.location.pathname)}
       />
     </>
   );

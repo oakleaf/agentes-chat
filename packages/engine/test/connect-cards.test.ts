@@ -4,6 +4,7 @@ import {
   addChannelMember,
   askAdmins,
   type ConnectAppCard,
+  carryConnectCards,
   createAgent,
   createIssue,
   createSetupToolSource,
@@ -15,6 +16,7 @@ import {
   listNotifications,
   listWaiting,
   type ServerProbe,
+  setAgentAccess,
   settleConnectCards,
   type ToolContext,
   wakeConnectCards,
@@ -216,9 +218,38 @@ test("another agent's own connection settles no card; one given while the agent 
   const team = await connection(f, { connector: "linear", serverUrl });
   expect(await settleConnectCards(f, team)).toBe(1);
   await giveConnection(f.db, f.owner.id, f.org.id, f.agent.id, team.id);
-  await wakeConnectCards(f, f.org.id, f.agent.id, { quiet: true });
+  await wakeConnectCards(f, f.org.id, f.agent.id, { atWorkIn: f.general.id });
   await wakeConnectCards(f, f.org.id, f.agent.id);
   expect(await noticesFor(f, card.id)).toHaveLength(0);
+});
+
+test("an agent with every tool is told at once; a card that waits goes on with the app signed in again", async () => {
+  f = await setup();
+  const serverUrl = "https://mcp.linear.app/mcp";
+  const every = (all: boolean) =>
+    setAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id, {
+      all,
+      connectors: {},
+      scopes: [{ connectionId: null, scope: "setup:write" }],
+      tools: { allow: [], deny: [] },
+    });
+  await every(true);
+  const first = await offer(f, await runFor(f, f.owner.id, "list issues"), { app: "Linear", why: "x" });
+  const gone = () => f.db.update(schema.connectorConnections).set({ revokedAt: new Date() });
+  expect(await settleConnectCards(f, await connection(f, { connector: "linear", serverUrl }))).toBe(1);
+  expect(await noticesFor(f, first.id)).toHaveLength(1);
+
+  await gone();
+  await every(false);
+  const second = await offer(f, await runFor(f, f.owner.id, "and again"), { app: "Linear", why: "x" });
+  const old = await connection(f, { connector: "linear", serverUrl });
+  expect(await settleConnectCards(f, old)).toBe(1);
+  await gone();
+  const now = await connection(f, { connector: "linear", serverUrl });
+  await carryConnectCards(f.db, f.org.id, old.id, now.id);
+  await giveConnection(f.db, f.owner.id, f.org.id, f.agent.id, now.id);
+  await wakeConnectCards(f, f.org.id, f.agent.id);
+  expect(await noticesFor(f, second.id)).toHaveLength(1);
 });
 
 test("a person's own git account settles no GitHub card: GitHub is the team's", async () => {

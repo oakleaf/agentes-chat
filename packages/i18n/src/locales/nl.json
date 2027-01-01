@@ -15883,7 +15883,7 @@
       "turnOffName": "{{name}} uitzetten voor deze agent",
       "moveToTeam": "Naar het team",
       "moveTitle": "{{name}} naar het team?",
-      "moveText": "Iedereen in de workspace ziet het. Wie agenten beheert, kiest welke agenten het gebruiken, en de eigenaar van een agent kan het bij die van hem uitzetten. Een agent die alle gekoppelde apps gebruikt, krijgt het meteen.",
+      "moveText": "Iedereen in de workspace ziet het. Wie agenten beheert, kiest welke agenten het gebruiken, en de eigenaar van een agent kan het bij die van hem uitzetten.",
       "moved": "{{name}} is nu van het team."
     },
     "categories": "Categorieën",

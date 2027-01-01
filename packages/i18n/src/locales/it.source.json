@@ -38533,7 +38533,7 @@
     "value": "Move {{name}} to the team?"
   },
   "connectors.personal.moveText": {
-    "value": "Everyone in the workspace sees it. People who manage agents choose which agents use it, and an agent's owner can turn it off on theirs. An agent that uses every connected app gets it right away."
+    "value": "Everyone in the workspace sees it. People who manage agents choose which agents use it, and an agent's owner can turn it off on theirs."
   },
   "connectors.personal.moved": {
     "value": "{{name}} now belongs to the team."

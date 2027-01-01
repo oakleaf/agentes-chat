@@ -17029,7 +17029,7 @@
       "turnOffName": "Wyłącz {{name}} dla tego agenta",
       "moveToTeam": "Przenieś do zespołu",
       "moveTitle": "Przenieść {{name}} do zespołu?",
-      "moveText": "Wszyscy w workspace go widzą. Osoby zarządzające agentami wybierają, które agenty z niego korzystają, a właściciel agenta może go wyłączyć u swojego. Agent, który korzysta ze wszystkich połączonych aplikacji, dostaje go od razu.",
+      "moveText": "Wszyscy w workspace go widzą. Osoby zarządzające agentami wybierają, które agenty z niego korzystają, a właściciel agenta może go wyłączyć u swojego.",
       "moved": "{{name}} należy teraz do zespołu."
     },
     "categories": "Kategorie",

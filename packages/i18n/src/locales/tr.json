@@ -15745,7 +15745,7 @@
       "turnOffName": "Bu ajan için {{name}} kapat",
       "moveToTeam": "Ekibe taşı",
       "moveTitle": "{{name}} ekibe taşınsın mı?",
-      "moveText": "Workspace'teki herkes görür. Hangi ajanların kullanacağını ajanları yöneten kişiler seçer, bir ajanın sahibi de kendi ajanında kapatabilir. Bağlı tüm uygulamaları kullanan bir ajan onu hemen alır.",
+      "moveText": "Workspace'teki herkes görür. Hangi ajanların kullanacağını ajanları yöneten kişiler seçer, bir ajanın sahibi de kendi ajanında kapatabilir.",
       "moved": "{{name}} artık ekibin."
     },
     "categories": "Kategoriler",

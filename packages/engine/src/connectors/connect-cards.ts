@@ -1,5 +1,5 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, type Database, eq, gte, inArray, isNull, type SQL, schema, sql } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, gte, inArray, isNull, type SQL, schema, sql } from "@agenteschat/db";
 import { adminAskKey } from "../admin-asks";
 import { publishDelivery } from "../delivery";
 import { publishMessageCreated } from "../events";
@@ -9,6 +9,7 @@ import { CARD_WAITS_MS, cardAskGroup } from "../notification-producers";
 import { resolveNotifications } from "../notifications";
 import { deliverNoticeToRun } from "../run-resume";
 import type { ConnectAppCard } from "../setup-tools";
+import { ALL_TOOLS } from "../tools/scopes";
 import { serverKey } from "./oauth-mcp";
 import { isOwnGitAccount } from "./own-github";
 import { presetOf } from "./presets";
@@ -70,10 +71,10 @@ export async function settleConnectCards(
         meta: sql`jsonb_set(${messages.meta}, '{actionCard}', ${card} || ${JSON.stringify({
           connectedAt: new Date().toISOString(),
           connectionId: connection.id,
-        })}::jsonb || jsonb_build_object('waitsAccess', not exists (
-          select 1 from ${agentScopes} g where g.org_id = ${connection.orgId}::uuid
-            and g.agent_id = ${messages.authorAgentId} and g.connection_id = ${connection.id}::uuid)
-          and ${mayGet}))`,
+        })}::jsonb || jsonb_build_object('waitsAccess', not ${holds(
+          connection.orgId,
+          sql`${connection.id}::uuid`,
+        )} and ${mayGet}))`,
       })
       .where(
         and(
@@ -104,14 +105,14 @@ export async function settleConnectCards(
 
 /**
  * A person changed what an agent may use: its Connect cards that were connected while it wasn't on the connection
- * (`waitsAccess`) are heard now that it is, and it goes on with what the person asked. `quiet`: it got it while at work
- * and knows, so the cards only stop waiting. Never throws: the access is saved.
+ * (`waitsAccess`) are heard now that it is, and it goes on with what the person asked. `atWorkIn`: the conversation it
+ * got it in while at work, where it knows. Never throws: the access is saved.
  */
 export async function wakeConnectCards(
   deps: { db: Database; pubsub?: PubSub },
   orgId: string,
   agentId: string,
-  options: { quiet?: boolean } = {},
+  options: { atWorkIn?: string } = {},
 ): Promise<void> {
   try {
     const card = sql`${messages.meta}->'actionCard'`;
@@ -123,13 +124,12 @@ export async function wakeConnectCards(
           ...recentCards(deps.db, orgId),
           eq(messages.authorAgentId, agentId),
           sql`(${card}->>'waitsAccess')::boolean`,
-          sql`exists (select 1 from ${agentScopes} g where g.org_id = ${orgId}::uuid
-            and g.agent_id = ${agentId}::uuid and g.connection_id = (${card}->>'connectionId')::uuid)`,
+          holds(orgId, sql`(${card}->>'connectionId')::uuid`),
         ),
       )
       .returning();
-    if (options.quiet) return;
     for (const message of woken) {
+      if (message.channelId === options.atWorkIn) continue;
       const id = (message.meta.actionCard as ConnectAppCard).connectionId ?? "";
       const [connection] = await deps.db
         .select()
@@ -140,8 +140,29 @@ export async function wakeConnectCards(
   } catch {}
 }
 
+/** A connector signed in again is a new connection: the cards that wait for the old one wait for it. */
+export async function carryConnectCards(tx: Executor, orgId: string, from: string, to: string): Promise<void> {
+  await tx
+    .update(messages)
+    .set({ meta: sql`jsonb_set(${messages.meta}, '{actionCard,connectionId}', to_jsonb(${to}::text))` })
+    .where(
+      and(
+        ...recentCards(tx, orgId),
+        sql`(${messages.meta}->'actionCard'->>'waitsAccess')::boolean`,
+        sql`${messages.meta}->'actionCard'->>'connectionId' = ${from}`,
+      ),
+    );
+}
+
+/** Whether a card's agent is on the connection: a grant on it, or every tool (`*`) for one of the team's. */
+const holds = (orgId: string, connectionId: SQL): SQL => sql`exists (
+  select 1 from ${agentScopes} g join ${connectorConnections} held on held.id = ${connectionId}
+  where g.org_id = ${orgId}::uuid and g.agent_id = ${messages.authorAgentId}
+    and ((g.connection_id = held.id and g.scope not like 'deny:%')
+      or (g.connection_id is null and g.scope = ${ALL_TOOLS} and held.owner_user_id is null and held.agent_id is null)))`;
+
 /** An organization's recent Connect cards (`offer_connect_app`), to read or settle. */
-const recentCards = (db: Database, orgId: string): SQL[] => [
+const recentCards = (db: Executor, orgId: string): SQL[] => [
   eq(messages.orgId, orgId),
   // By (channel_id, created_at): no index of messages starts with the workspace, so without its conversations
   // this read every workspace's week.
@@ -168,16 +189,9 @@ async function tellAsker(
     ? await deps.db.select({ name: users.name }).from(users).where(eq(users.id, connection.createdByUserId))
     : [];
   const [granted] = await deps.db
-    .select({ id: agentScopes.id })
-    .from(agentScopes)
-    .where(
-      and(
-        eq(agentScopes.orgId, connection.orgId),
-        eq(agentScopes.agentId, run.agentId),
-        eq(agentScopes.connectionId, connection.id),
-      ),
-    )
-    .limit(1);
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.id, message.id), holds(connection.orgId, sql`${connection.id}::uuid`)));
   const who = `${person?.name ?? "A person"} connected it${connection.ownerUserId ? " as their own" : " for the team"}.`;
   const notice: Notice = {
     kind: "proposal_result",

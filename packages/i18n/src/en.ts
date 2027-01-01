@@ -17414,7 +17414,7 @@ export const en = {
       moveToTeam: "Move to the team",
       moveTitle: "Move {{name}} to the team?",
       moveText:
-        "Everyone in the workspace sees it. People who manage agents choose which agents use it, and an agent's owner can turn it off on theirs. An agent that uses every connected app gets it right away.",
+        "Everyone in the workspace sees it. People who manage agents choose which agents use it, and an agent's owner can turn it off on theirs.",
       moved: "{{name}} now belongs to the team.",
     },
     categories: "Categories",

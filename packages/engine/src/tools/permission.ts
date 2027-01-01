@@ -230,7 +230,7 @@ export function createPermissionToolSource(deps: { pubsub?: PubSub; servedAgents
             };
           }
           await grantScopes(c.db, c.orgId, c.agentId, [{ connectionId: wanted.connectionId, scope: wanted.scope }], by);
-          if (wanted.connectionId) await wakeConnectCards({ db: c.db }, c.orgId, c.agentId, { quiet: true });
+          if (wanted.connectionId) await wakeConnectCards({ db: c.db }, c.orgId, c.agentId, { atWorkIn: c.channelId });
           return {
             content: `Turned on: ${wanted.label}. Its tools are yours from your next step; carry on with the request.`,
           };

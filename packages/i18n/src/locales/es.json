@@ -16331,7 +16331,7 @@
       "turnOffName": "Desactivar {{name}} para este agente",
       "moveToTeam": "Pasar al equipo",
       "moveTitle": "¿Pasar {{name}} al equipo?",
-      "moveText": "Todos en el workspace lo ven. Quien gestiona agentes elige qué agentes lo usan, y el dueño de un agente puede desactivarlo en el suyo. Un agente que usa todas las apps conectadas lo recibe al instante.",
+      "moveText": "Todos en el workspace lo ven. Quien gestiona agentes elige qué agentes lo usan, y el dueño de un agente puede desactivarlo en el suyo.",
       "moved": "{{name}} ahora es del equipo."
     },
     "categories": "Categorías",

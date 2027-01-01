@@ -39,6 +39,7 @@ import {
   completeComposioOAuth,
   forgetComposioAccount,
 } from "./composio";
+import { carryConnectCards } from "./connect-cards";
 import { beginMcpOAuth, isCustom, storeCustomConnection } from "./custom";
 import { offersCatalog } from "./listing";
 import type { McpConnect } from "./mcp";
@@ -264,25 +265,24 @@ async function spellOutAllTools(
     .returning({ agentId: agentScopes.agentId, grantedByUserId: agentScopes.grantedByUserId });
   if (leftOut.length === 0) return;
   const others = await tx
-    .select({ id: connectorConnections.id })
+    .select({ id: connectorConnections.id, agentId: connectorConnections.agentId })
     .from(connectorConnections)
     .where(
-      and(
-        activeService(orgId),
-        isNull(connectorConnections.ownerUserId),
-        // Another agent's own connection (ADR 0270) is never this one's.
-        isNull(connectorConnections.agentId),
-        ne(connectorConnections.id, connection.id),
-      ),
+      and(activeService(orgId), isNull(connectorConnections.ownerUserId), ne(connectorConnections.id, connection.id)),
     );
-  const covered = [
-    ...Object.keys(BUILTIN_SCOPES)
-      .filter((scope) => !NOT_IN_ALL.has(scope))
-      .map((scope) => ({ connectionId: null, scope })),
-    ...others.map((c) => ({ connectionId: c.id, scope: CONNECTOR_ALL })),
-  ];
+  const builtins = Object.keys(BUILTIN_SCOPES)
+    .filter((scope) => !NOT_IN_ALL.has(scope))
+    .map((scope) => ({ connectionId: null, scope }));
   for (const a of leftOut) {
-    await grantScopes(tx, orgId, a.agentId, covered, a.grantedByUserId);
+    // An agent's own connection (ADR 0270) is that agent's and never another's.
+    const covered = others.filter((c) => !c.agentId || c.agentId === a.agentId);
+    await grantScopes(
+      tx,
+      orgId,
+      a.agentId,
+      [...builtins, ...covered.map((c) => ({ connectionId: c.id, scope: CONNECTOR_ALL }))],
+      a.grantedByUserId,
+    );
     await recordAudit(tx, {
       orgId,
       actor: { type: "person", id: actorId },
@@ -553,6 +553,7 @@ async function storeConnection(
       await tx.update(agentScopes).set({ connectionId: row.id }).where(eq(agentScopes.connectionId, previous.id));
       // "Aprovar sempre" (and the git proxy's grants through it) moves with them: Reconectar never asks again.
       await tx.update(approvalRules).set({ connectionId: row.id }).where(eq(approvalRules.connectionId, previous.id));
+      await carryConnectCards(tx, input.orgId, previous.id, row.id);
       // A team credential refresh keeps file history. Never redirect an existing sync to a different server.
       if (!owner && previous.serverUrl === row.serverUrl) {
         const { wikiGitSyncs } = schema;
@@ -838,11 +839,14 @@ export async function moveConnectionToTeam(db: Database, actorId: string, orgId:
       .where(eq(connectorConnections.id, c.id))
       .returning();
     if (!row) throw new Error("connection update returned nothing");
-    // "Every tool" never covered it while it was personal, and doesn't start to because it moved.
+    // "Every tool" never covered it while it was personal, and doesn't start to because it moved: an agent with a part
+    // of it keeps that part.
     const held = await tx
       .select({ id: agentScopes.agentId })
       .from(agentScopes)
-      .where(and(eq(agentScopes.orgId, orgId), eq(agentScopes.connectionId, c.id)));
+      .where(
+        and(eq(agentScopes.orgId, orgId), eq(agentScopes.connectionId, c.id), eq(agentScopes.scope, CONNECTOR_ALL)),
+      );
     await spellOutAllTools(tx, orgId, actorId, row, [...new Set(held.map((a) => a.id))]);
     await recordAudit(tx, {
       orgId,

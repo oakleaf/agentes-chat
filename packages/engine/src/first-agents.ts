@@ -9,7 +9,6 @@ import { CHANNEL_NAME_PATTERN } from "./channels";
 import { CONNECTOR_CATALOG } from "./connectors/catalog";
 import { CONNECTOR_BRANDS, connectorListing, type ServerCatalog } from "./connectors/listing";
 import { MCP_PRESETS } from "./connectors/presets";
-import { activeService } from "./connectors/transport";
 import type { ContextDeps } from "./context/summaries";
 import { openPersonAgentDm } from "./dms";
 import { ConflictError, ForbiddenError, NotFoundError, TooManyError, ValidationError } from "./errors";
@@ -40,7 +39,7 @@ import {
 import { createTeamNow } from "./team-templates";
 import { isPersonalWorkspace } from "./workspace-mode";
 
-const { agents, channelMembers, channels, connectorConnections, firstAgentProposals, organizations } = schema;
+const { agents, channelMembers, channels, firstAgentProposals, organizations } = schema;
 
 /**
  * A person's first agents, proposed by their own AI (ADR 0264): the onboarding asks Claude, ChatGPT or the AI they use
@@ -479,27 +478,17 @@ async function channelFor(db: Database, orgId: string, userId: string, role: str
 }
 
 /**
- * The catalog apps (by id) an agent's job needs that this workspace hasn't connected: its checklist asks for them. An id
- * the catalog doesn't know, one still to come, or, with `catalog`, one this server can't connect (as the agent step
+ * The catalog apps (by id) an agent's job needs: its checklist asks for them, to connect or, connected here already, to
+ * give it. An id the catalog doesn't know, one still to come, or, with `catalog`, one this server can't connect (as the agent step
  * leaves it out: Zendesk with no Composio) is left out.
  */
-async function appsToConnect(db: Database, orgId: string, wanted: readonly string[], catalog?: ServerCatalog) {
+function appsToConnect(wanted: readonly string[], catalog?: ServerCatalog) {
   const known = new Set(
     catalog
       ? connectorListing(catalog).flatMap((c) => (c.available ? [c.id] : []))
       : catalogApps().flatMap((c) => (c.soon ? [] : [c.id])),
   );
-  const ids = [...new Set(wanted)].filter((id) => known.has(id));
-  if (ids.length === 0) return [];
-  const connected = new Set(
-    (
-      await db
-        .select({ connector: connectorConnections.connector })
-        .from(connectorConnections)
-        .where(activeService(orgId))
-    ).map((c) => c.connector),
-  );
-  return ids.filter((id) => !connected.has(id)).slice(0, SETUP_APPS_MAX);
+  return [...new Set(wanted)].filter((id) => known.has(id)).slice(0, SETUP_APPS_MAX);
 }
 
 /** Where the onboarding opens a created agent: its channel in a team's workspace, else the person's DM with it. */
@@ -561,16 +550,13 @@ interface FirstAgentPlan {
 /**
  * One first agent, made through the team card a template makes (`checkTeam`, then `createTeamNow`): its id, or the
  * card's failure. Its own channel in a team's workspace (a personal one's lives in its DM), no
- * connected app (the onboarding's next step gives it those), the AI suggested for the person and a checklist row for each app still to connect.
+ * connected app (the onboarding's next step gives it those), the AI suggested for the person and a checklist row for each app its job needs.
  */
 async function makeFirstAgent(deps: FirstAgentsPickDeps, orgId: string, userId: string, plan: FirstAgentPlan) {
   const { db } = deps;
   const personal = await isPersonalWorkspace(db, orgId);
-  const [taken, at, later] = await Promise.all([
-    takenHandles(db, orgId),
-    rightHandDm(db, orgId, userId),
-    appsToConnect(db, orgId, plan.apps, deps.catalog),
-  ]);
+  const [taken, at] = await Promise.all([takenHandles(db, orgId), rightHandDm(db, orgId, userId)]);
+  const later = appsToConnect(plan.apps, deps.catalog);
   const handle = taken.has(plan.handle) ? freeHandle(plan.handle, taken) : plan.handle;
   const place: DraftPlace = { orgId, channelId: at.dm.id, personId: userId };
   const read = plan.routine ? await readSchedule(deps, place, plan.routine) : null;
