@@ -232,6 +232,14 @@ export async function finishWho() {
   await act(async () => fireEvent.click(within(step).getByRole("button", { name: "Pronto" })));
   await settle(4);
 }
+/** Connecting's last step with every agent checked, then "Pronto". */
+export async function finishWithEveryone() {
+  const step = connectedWho();
+  if (!step) throw new Error("connecting didn't ask who uses it");
+  await act(async () => fireEvent.click(within(step).getByRole("checkbox", { name: "Selecionar todos" })));
+  await settle(4);
+  await finishWho();
+}
 /** "Escolher agentes", over the connection's dialog, when it is open. */
 export const pickDialog = () => document.querySelector<HTMLElement>(".conn-pick");
 /** Opens "Escolher agentes": its button under "Agentes específicos", or that choice when every agent has it. */

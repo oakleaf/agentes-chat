@@ -79,6 +79,7 @@ async function uploadWorld(
     artifacts: fx.artifactDeps,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: "https://books.example.com/mcp",
   });
   if (started.status !== "connected") throw new Error(`expected connected, got ${started.status}`);

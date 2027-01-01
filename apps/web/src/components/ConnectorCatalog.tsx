@@ -155,9 +155,9 @@ export interface CatalogEntry {
   retry?: () => void;
   /** Connected already, the button adds another account (mailboxes, databases, MCP servers) or signs in again. */
   again: "add" | "reconnect";
-  /** Who uses it is every agent, and the person may pick which ones before connecting. */
+  /** The person may pick which agents use it before connecting. */
   picksWho?: boolean;
-  /** Starts this service's connect flow. `giveTo`: the agents it is for, when not every one. */
+  /** Starts this service's connect flow. `giveTo`: the agents it is for, when picked before. */
   pick: (giveTo?: string[]) => void;
   /** A connected app can open management instead of starting another sign-in. */
   primaryLabel?: string;
@@ -405,7 +405,7 @@ export function useCatalogEntries({
           look: brandLook(d.iconUrl, d.brandColor),
           how: t(`connectors.howShort.${authKind(d)}`),
           can: capabilities(t, exists, level, d.id, d),
-          // As the server does: a first connection is every agent's (the strip says so); then an MCP server takes
+          // As the server does: a first connection is for the agents picked; then an MCP server takes
           // another account (no agent yet) and a catalog connector a new sign-in (who uses it stays).
           after:
             d.needsApp && !connected.has(d.id)
@@ -415,7 +415,7 @@ export function useCatalogEntries({
                 : d.kind === "remote_mcp"
                   ? t("connectors.detail.accountsText")
                   : (replaces?.(d.id) ?? null),
-          who: connected.has(d.id) ? null : t(d.needsApp ? "connectors.store.whoChoose" : "connectors.store.whoAll"),
+          who: connected.has(d.id) ? null : t("connectors.store.whoChoose"),
           again: d.kind === "remote_mcp" ? "add" : "reconnect",
           picksWho: !connected.has(d.id) && !d.needsApp && picksWho?.(d),
           pick: (giveTo) => onPick?.(d, giveTo),
@@ -746,7 +746,7 @@ export function StoreBack({ onBack }: { onBack: () => void }) {
  * A service's dialog in the store: its brand's art on top, its mark on the art's edge, its name with what it is and
  * what it does; a strip saying how it connects and who uses it; what agents could do (what asks a person marked) and
  * what connecting changes; its one button, beside Advanced settings for whoever may change them. Each fact once. Who
- * uses it opens the choice a connection's own dialog has, every agent picked, for whoever may give the app to agents.
+ * uses it opens the choice a connection's own dialog has, none picked, for whoever may give the app to agents.
  * Connecting closes it and opens the connect flow. A plugin's (ADR 0280) opens with what to know first, says what it
  * needs, and installs on the agent its footer picks.
  */
@@ -766,15 +766,15 @@ export function ServiceDialog({
   const { org } = useOrg();
   const agents = useAgents(org.id).data ?? [];
   const [choosing, setChoosing] = useState(false);
-  // The agents taken off before connecting. Each opening starts with every agent.
-  const [off, setOff] = useState<string[]>([]);
+  // The agents picked before connecting. Each opening starts with none.
+  const [on, setOn] = useState<string[]>([]);
   const opened = open ? (entry?.key ?? null) : null;
   const [seen, setSeen] = useState(opened);
   if (seen !== opened) {
     setSeen(opened);
     if (opened) {
       setChoosing(false);
-      setOff([]);
+      setOn([]);
     }
   }
   if (!entry) return null;
@@ -792,8 +792,8 @@ export function ServiceDialog({
       { name: entry.name },
     );
   const mine = entry.picksWho ? agents.filter(managesAgent) : [];
-  const using = agents.filter((a) => !off.includes(a.id));
-  const giveTo = off.length > 0 ? using.map((a) => a.id) : undefined;
+  const using = agents.filter((a) => on.includes(a.id));
+  const giveTo = using.length > 0 ? using.map((a) => a.id) : undefined;
   const back = () => setChoosing(false);
   return (
     <Dialog
@@ -820,7 +820,7 @@ export function ServiceDialog({
       cover={brandCover(entry.look)}
     >
       {choosing ? (
-        <WhoChoice who={whoToBe(mine, off, setOff)} name={entry.name} />
+        <WhoChoice who={whoToBe(mine, on, setOn)} name={entry.name} />
       ) : entry.loading ? (
         <DialogBody>
           <LoadingLine />
@@ -841,13 +841,13 @@ export function ServiceDialog({
                 <div>
                   <dt>{t("connectors.who")}</dt>
                   <dd className="ac-actline">
-                    {giveTo && using.length > 0 ? (
+                    {giveTo ? (
                       <span className="ac-iconline">
                         <AgentFaces list={using} />
                         <span>{whoUsesText(t, i18n.language, using, agents.length)}</span>
                       </span>
                     ) : (
-                      <span>{giveTo ? t("connectors.usedByNone") : entry.who}</span>
+                      <span>{entry.who}</span>
                     )}
                     {mine.length > 0 && (
                       <Button

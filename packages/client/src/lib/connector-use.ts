@@ -112,8 +112,8 @@ export function appsInUseText(t: TFunction, used: readonly string[], total: numb
  * podem usar."). `names`: the agents that have it; `total`: how many the person could give it to.
  */
 export function whoCanUseText(t: TFunction, chosen: { names: readonly string[]; total: number }) {
-  if (chosen.names.length >= chosen.total) return t("connectFlow.done.everyone");
   if (chosen.names.length === 0) return t("connectFlow.done.nobody");
+  if (chosen.names.length >= chosen.total) return t("connectFlow.done.everyone");
   const said = namesAndMore(chosen.names);
   return said.more > 0
     ? t("connectFlow.done.someMore", { names: said.names.join(", "), count: said.more })
@@ -121,18 +121,15 @@ export function whoCanUseText(t: TFunction, chosen: { names: readonly string[]; 
 }
 
 /**
- * Who has a team connection after its connect's last step: the agents checked there, and every agent the person
- * couldn't change, which keep what connecting gave them (every agent). `null` when every agent still has it: the notice
- * then says what it says with no question.
+ * Who has a new connection after its connect's last step: the agents checked there and nobody else, as connecting gives
+ * it to no agent. `total`: every agent it could be given to.
  */
 export function connectChosen<A extends { id: string }>(
   all: readonly A[],
   mine: readonly A[],
   has: (id: string) => boolean,
-): { agents: A[]; total: number } | null {
-  const changeable = new Set(mine.map((a) => a.id));
-  const agents = all.filter((a) => !changeable.has(a.id) || has(a.id));
-  return agents.length < all.length ? { agents, total: all.length } : null;
+): { agents: A[]; total: number } {
+  return { agents: mine.filter((a) => has(a.id)), total: all.length };
 }
 
 /** The mark a server by address shows in its art: it has no brand of its own (a plug, the web's public `connectors/`). */

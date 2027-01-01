@@ -136,7 +136,7 @@ export function codingConnectFlow(t: TFunction, provider: CodingProvider): FlowS
  * Connecting a service asks nothing (ADR 0016 addendum of 2026-12-10): the app takes the common case and goes straight
  * to the service's page. The team's when the person manages connectors, else their own; signed in on the service's
  * page; every agent uses it, or the ones picked before (`giveTo`), sensitive actions ask; the app's routine on. Back
- * from there, a team connection nobody picked agents for asks who uses it, every agent checked; then one notice says it connected and who uses it, with "Ajustar", which opens the
+ * from there, a team connection nobody picked agents for asks who uses it, none checked; then one notice says it connected and who uses it, with "Ajustar", which opens the
  * connection's dialog, where each of those is changed.
  */
 export type FlowState =
@@ -158,7 +158,7 @@ export type FlowState =
       account?: boolean;
       personal?: boolean;
       teamServer?: TeamServer;
-      /** The agents picked before connecting (`[]`: none), when not every one. */
+      /** The agents picked before connecting; with none picked, its last step asks. */
       giveTo?: string[];
       /** A package requires a separate personal sign-in for the agents named on its card. */
       initialAgentIds?: string[];
@@ -233,9 +233,9 @@ export function ConnectFlow({
 }
 
 /**
- * How connecting ends: a team connection the person may give agents asks who uses it first (`ConnectedWho`), each agent
- * checked as connecting left it; then the notice. The onboarding's agent step connects for its one agent and asks
- * nothing, and neither does an app whose agents were picked before connecting (`giveTo`).
+ * How connecting ends: a connection the person may give agents asks who uses it first (`ConnectedWho`), none checked;
+ * then the notice. The onboarding's agent step connects for its one agent and asks nothing, and neither does an app
+ * whose agents were picked before connecting (`giveTo`).
  */
 function Finish({
   item,
@@ -252,13 +252,14 @@ function Finish({
   const agents = useAgents(org.id);
   const here = useConnectHere();
   const [chosen, setChosen] = useState<{ agents: Agent[]; total: number } | null | undefined>(
-    here.agentId || here.firstRunLater || !asksWho(item, me.user.id, can(org, "manage_connectors")) ? null : undefined,
+    here.firstRunLater || !asksWho(item, me.user.id, can(org, "manage_connectors")) ? null : undefined,
   );
-  if (giveTo) {
+  const picked = giveTo ?? (here.agentId ? [here.agentId] : null);
+  if (picked) {
     if (agents.isPending) return null;
     // A connection of the person's own goes on for their own agents alone.
     const list = (agents.data ?? []).filter((a) => !item.ownerUserId || a.ownerUserId === item.ownerUserId);
-    const given = { agents: list.filter((a) => giveTo.includes(a.id)), total: list.length };
+    const given = { agents: list.filter((a) => picked.includes(a.id)), total: list.length };
     return <Connected item={item} chosen={given} onAdjust={onAdjust} onClose={onClose} />;
   }
   if (chosen === undefined) return <ConnectedWho item={item} onDone={setChosen} />;
@@ -300,7 +301,7 @@ function Connected({
     const plain = item.toolsError
       ? t("connectors.noToolsNow")
       : item.ownerUserId
-        ? // Their own agents alone get it: with none of them picked, nobody has it.
+        ? // Their own agents alone may get it: with none of them picked, nobody has it.
           t(chosen?.agents.length === 0 ? "connectFlow.done.nobody" : "connectors.personal.done")
         : connectedSummary(t, item, who ?? undefined);
     const say = (detail: string) =>
@@ -498,7 +499,9 @@ function ConnectStep({
     !!initialAgentIds || (mode ? Boolean(item?.ownerUserId) : !teamOnly && (scope === "personal" || !admin));
   // Only who may add the team's has a choice: anyone else's is their own.
   const forWhom = !initialAgentIds && !mode && !teamOnly && admin && members > 1;
-  const agentsFor = initialAgentIds ?? giveTo;
+  const here = useConnectHere().agentId;
+  // A new sign-in keeps who has the connection.
+  const agentsFor = initialAgentIds ?? giveTo ?? (here && !mode ? [here] : undefined);
   const mine = { ...(personal ? { personal: true } : {}), ...(agentsFor ? { initialAgentIds: agentsFor } : {}) };
   // The accounts this one joins or replaces: the person's own for a personal one, else the team's.
   const sameOwner = (owner: string | null | undefined) => (personal ? owner === me.user.id : !owner);

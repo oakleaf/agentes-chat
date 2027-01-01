@@ -61,6 +61,7 @@ async function world() {
     connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: "https://mail.example.com/mcp",
     apiKey: "test-key-123456",
     label: "Mail",
@@ -70,7 +71,11 @@ async function world() {
     label: "Mail",
     tools: [{ name: "get_attachment", access: "read", label: "Get an attachment" }],
   });
-  await createApiKeyConnection(deps, fx.owner.id, fx.org.id, { connector: "github", apiKey: "test-key-123456" });
+  await createApiKeyConnection(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
+    connector: "github",
+    apiKey: "test-key-123456",
+  });
   const msg = await postPersonMessage({ db: fx.db, pubsub: fx.pubsub }, fx.owner.id, fx.org.id, fx.general.id, {
     body: "x",
   });

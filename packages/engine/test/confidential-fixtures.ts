@@ -88,6 +88,7 @@ export async function vaultWorld(options: WorldOptions & { listed?: boolean; cha
     connect: vault.connect,
   };
   const started = await connectCustomServer(deps, w.owner.id, w.org.id, {
+    initialAgentIds: Object.values(w.agents).map((agent) => agent.id),
     serverUrl: `https://${VAULT_HOST}/mcp`,
     apiKey: "test-key",
     label: "Vault",

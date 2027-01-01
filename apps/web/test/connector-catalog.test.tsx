@@ -19,6 +19,7 @@ import {
   connectionLine,
   connectorDialog,
   finishWho,
+  finishWithEveryone,
   levelShown,
   openConnection,
   openDialogs,
@@ -861,7 +862,7 @@ describe("the app store: a dialog", () => {
     expect(notion.textContent).toContain("Buscar e ler páginas");
     // The strip: how it connects, who uses it.
     const strip = [...notion.querySelectorAll(".store-strip > div")].map((d) => d.textContent);
-    expect(strip).toEqual(["Como conectaUm clique", "Quem usaTodos os agentesAlterar"]);
+    expect(strip).toEqual(["Como conectaUm clique", "Quem usaVocê escolhe depoisAlterar"]);
     // The strip already says who uses it: nothing under it says it again.
     expect(within(notion).queryByRole("heading", { level: 4, name: "Depois de conectar" })).toBeNull();
     // Who manages connectors may change what connecting assumes: the foot offers it beside Connect.
@@ -878,7 +879,7 @@ describe("the app store: a dialog", () => {
     expect(github.querySelector("[data-asks]")?.textContent).toBe("Por padrão, merge e deploy pedem sua aprovação");
     expect([...github.querySelectorAll(".store-strip > div")].map((d) => d.textContent)).toEqual([
       "Como conectaUm clique ou chave de API",
-      "Quem usaTodos os agentesAlterar",
+      "Quem usaVocê escolhe depoisAlterar",
     ]);
   });
 
@@ -910,10 +911,10 @@ describe("the app store: a dialog", () => {
     return (words?.querySelector(":scope > span:last-child") ?? words)?.textContent ?? null;
   };
   const change = (dialog: HTMLElement) => within(dialog).queryByRole("button", { name: "Alterar: Quem usa" });
-  /** Takes an agent off before connecting, and goes back to the service. */
-  const takeOffBefore = async (dialog: HTMLElement, ...ids: string[]) => {
+  /** Picks agents before connecting, and goes back to the service. */
+  const pickBefore = async (dialog: HTMLElement, ...ids: string[]) => {
     await click(change(dialog) as HTMLElement);
-    expect(whoChoice("Todos os agentes").getAttribute("aria-checked")).toBe("true");
+    expect(whoChoice("Todos os agentes").getAttribute("aria-checked")).toBe("false");
     await openPick();
     for (const id of ids) await click(whoCheck(id));
     await pickDone();
@@ -925,12 +926,12 @@ describe("the app store: a dialog", () => {
     setNavigateAway((url) => left.push(url));
     const { state, store } = await open();
     const github = await openService(store, "GitHub");
-    await takeOffBefore(github, ATLAS_ID);
+    await pickBefore(github, ADA_ID);
     expect(whoUses(github)).toBe("Ada. O outro agente não usa.");
-    // Closed without connecting, the next opening starts with every agent again.
+    // Closed without connecting, the next opening starts with none again.
     await backToList();
-    expect(whoUses(await openService(storeRoot(), "GitHub"))).toBe("Todos os agentes");
-    await takeOffBefore(service("GitHub"), ATLAS_ID);
+    expect(whoUses(await openService(storeRoot(), "GitHub"))).toBe("Você escolhe depois");
+    await pickBefore(service("GitHub"), ADA_ID);
     await click(within(service("GitHub")).getByRole("button", { name: "Conectar GitHub" }));
     await settle(4);
     expect(left).toHaveLength(1);
@@ -948,11 +949,10 @@ describe("the app store: a dialog", () => {
     expect(toasts()).toEqual(["GitHub conectado.Ada pode usar. Ada já começou a rotina PRs esperando revisão.Ajustar"]);
   });
 
-  test("picked before connecting with a key: nobody yet, kept through Configurações avançadas", async () => {
+  test("picked before connecting with a key: kept through Configurações avançadas", async () => {
     const { state, store } = await open();
     const github = await openService(store, "GitHub");
-    await takeOffBefore(github, ADA_ID, ATLAS_ID);
-    expect(whoUses(github)).toBe("Nenhum agente ainda");
+    await pickBefore(github, ADA_ID);
     await click(within(github).getByRole("button", { name: "Configurações avançadas" }));
     await settle(4);
     await howIn("Chave de API");
@@ -960,16 +960,15 @@ describe("the app store: a dialog", () => {
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
     expect(state.calls.find((c) => c.method === "connectors.connectWithKey")?.args[1]).toMatchObject({
-      initialAgentIds: [],
+      initialAgentIds: [ADA_ID],
     });
     expect(connectedWho()).toBeNull();
-    expect(toasts().at(-1)).toStartWith("GitHub conectado.Nenhum agente pode usar");
+    expect(toasts().at(-1)).toStartWith("GitHub conectado.Ada pode usar.");
   });
 
   test("nobody picked, then connected as the person's own: the notice says nobody has it, not that their agents do", async () => {
     const { store } = await open();
     const github = await openService(store, "GitHub");
-    await takeOffBefore(github, ADA_ID, ATLAS_ID);
     await click(within(github).getByRole("button", { name: "Configurações avançadas" }));
     await settle(4);
     await click(
@@ -980,6 +979,7 @@ describe("the app store: a dialog", () => {
     await type(within(flow()).getByLabelText("Chave de API"), "ghp_abcdef123456");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
+    if (connectedWho()) await finishWho();
     expect(toasts().at(-1)).toStartWith("GitHub conectado.Nenhum agente pode usar");
   });
 
@@ -988,7 +988,7 @@ describe("the app store: a dialog", () => {
     const api = createFakeApi(state);
     const { store, services } = await open(state, api);
     const notion = await openService(store, "Notion");
-    await takeOffBefore(notion, ATLAS_ID);
+    await pickBefore(notion, ADA_ID);
     await api.customConnectors.connect(ORG_ID, {
       serverUrl: "https://mcp.notion.com/mcp",
       label: "Notion",
@@ -1082,7 +1082,9 @@ describe("the app store: a dialog", () => {
       `/org/${ORG_ID}/notifications`,
       {},
     ]);
-    expect(toasts()).toEqual(["GitHub conectado.Ada já começou a rotina PRs esperando revisão.Ajustar"]);
+    expect(toasts()).toEqual([
+      "GitHub conectado.Todos os agentes podem usar. Ada já começou a rotina PRs esperando revisão.Ajustar",
+    ]);
     await toastAction("Ajustar");
     expect(conn().querySelector(".ac-dialog__title")?.textContent).toBe("GitHubMCP");
     expect(conn().textContent).toContain("Conectado como acme");
@@ -1206,14 +1208,16 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     await type(within(flow()).getByLabelText("Chave de API"), "lin_api_123456");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     expect(state.calls.filter((c) => c.method === "customConnectors.connect").at(-1)?.args[1]).toMatchObject({
       apiKey: "[redacted]",
     });
 
     // Connected: back on the store, one notice with the routine Linear brings already started, and Ajustar.
     expect(openDialogs()).toEqual(["store"]);
-    expect(toasts()).toEqual(["Linear conectado.Ada já começou a rotina Tarefas atrasadas.Ajustar"]);
+    expect(toasts()).toEqual([
+      "Linear conectado.Todos os agentes podem usar. Ada já começou a rotina Tarefas atrasadas.Ajustar",
+    ]);
     await toastAction("Ajustar");
     expect(conn().textContent).toContain("Conectado como mcp.linear.app");
     expect(within(conn()).getByRole("button", { name: /^Quem usa/ }).textContent).toContain("Todos os 2 agentes usam.");
@@ -1746,16 +1750,16 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     ]);
   });
 
-  test("a new connection: every agent's, read fresh after connecting, so nothing is saved for it", async () => {
+  test("a new connection given to every agent on its last step: their access, read fresh, says so", async () => {
     // GitHub is connected: the page already read every agent's access, from before the new server.
-    const { state } = await open(seedState());
+    await open(seedState());
     await byAddress();
     await type(within(flow()).getByLabelText("Endereço do servidor MCP"), "https://oauth.suporte.example.com");
     await advanced();
     await type(within(flow()).getByLabelText("Nome"), "Suporte");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     // Sensitive actions and the judge's guesses ask (ADR 0016 addendum of 2026-12-09), and the notice says so.
     expect(toasts()).toEqual([
       "Suporte conectado.Todos os agentes podem usar. 2 ações pedem aprovação no chat.Ajustar",
@@ -1764,7 +1768,6 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     expect(within(conn()).getByRole("button", { name: /^Quem usa/ }).textContent).toContain("Todos os 2 agentes usam.");
     await openRow("Quem usa");
     expect(whoChoice("Todos os agentes").getAttribute("aria-checked")).toBe("true");
-    expect(state.calls.filter((c) => c.method === "access.set")).toEqual([]);
   });
 
   test("ours with an OAuth app, from its advanced settings: a key is the other way in; Continuar no GitHub leaves for GitHub", async () => {
@@ -1817,13 +1820,15 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     await type(within(flow()).getByLabelText("Chave de API"), "ghp_abcdef123456");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     expect(state.calls.find((c) => c.method === "connectors.connectWithKey")?.args[1]).toEqual({
       connector: "github",
       apiKey: "[redacted]",
     });
     expect(connectForm()).toBeNull();
-    expect(toasts()).toEqual(["GitHub conectado.Ada já começou a rotina PRs esperando revisão.Ajustar"]);
+    expect(toasts()).toEqual([
+      "GitHub conectado.Todos os agentes podem usar. Ada já começou a rotina PRs esperando revisão.Ajustar",
+    ]);
     await toastAction("Ajustar");
     await openRow("O que podem fazer");
     // A catalog connector's tools: as its scopes class them, nothing to pick.
@@ -1839,10 +1844,11 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
       "Pedem sua aprovação",
     );
     await backToRows();
-    // Every agent, as the server left it; a check off saves for that agent alone.
+    // Every agent, as the last step left it; a check off saves for that agent alone.
     await openRow("Quem usa");
     await openPick();
     expect([checked(ADA_ID), checked(ATLAS_ID)]).toEqual(["true", "true"]);
+    state.calls.length = 0;
     await click(whoCheck(ATLAS_ID));
     await settle(8);
     const id = state.connections.find((c) => c.connector === "github")?.id ?? "";
@@ -1894,7 +1900,9 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     await settle(10);
     await finishWho();
     expect(openDialogs()).toEqual([]);
-    expect(toasts()).toEqual(["GitHub conectado.Ada já começou a rotina PRs esperando revisão.Ajustar"]);
+    expect(toasts()).toEqual([
+      "GitHub conectado.Todos os agentes podem usar. Ada já começou a rotina PRs esperando revisão.Ajustar",
+    ]);
     await toastAction("Ajustar");
     await openRow("Quem usa");
     expect(whoChoice("Todos os agentes").getAttribute("aria-checked")).toBe("true");
@@ -1986,7 +1994,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     if (res.status !== "connected") throw new Error("expected connected");
     await renderApp(`/org/${ORG_ID}/settings?connected=custom:${res.server.id}`, { api });
     await settle(10);
-    await finishWho();
+    await finishWithEveryone();
     expect(toasts().at(-1)).toStartWith("himetrica conectado.");
     await toastAction("Ajustar");
     await openRow("Quem usa");
@@ -2000,6 +2008,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
       serverUrl: "https://oauth.suporte.example.com",
       label: "Suporte",
       returnTo: "/",
+      initialAgentIds: state.agents.map((a) => a.id),
     });
     if (res.status !== "connected") throw new Error("expected connected");
     await api.customConnectors.saveTools(ORG_ID, res.server.id, {
@@ -2030,9 +2039,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
     const confirm = screen().getByRole("dialog", { name: "Desconectar Suporte?" });
     const body = confirm.querySelector(".conn-lose") as HTMLElement;
     expect(body.firstElementChild?.querySelectorAll(".ac-avatar")).toHaveLength(2);
-    expect(body.querySelector("p")?.textContent).toBe(
-      "Ada e Atlas perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
-    );
+    expect(body.querySelector("p")?.textContent).toBe("Ada e Atlas perdem o acesso na hora.");
     await click(within(confirm).getByRole("button", { name: "Desconectar" }));
     await settle(6);
     expect(state.calls.find((c) => c.method === "customConnectors.disconnect")?.args).toEqual([ORG_ID, res.server.id]);
@@ -2053,6 +2060,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
       serverUrl: "https://oauth.suporte.example.com",
       label: "Suporte",
       returnTo: "/",
+      initialAgentIds: state.agents.map((a) => a.id),
     });
     await renderApp(`/org/${ORG_ID}/settings/connectors`, { api });
     await settle(8);
@@ -2063,7 +2071,7 @@ describe("the connect flow: straight to the service, one notice with Ajustar, th
       .querySelector(".conn-lose") as HTMLElement;
     expect(body.firstElementChild?.querySelectorAll(".ac-avatar").length).toBeGreaterThan(0);
     expect(body.querySelector("p")?.textContent).toBe(
-      "Ada, Atlas, Agente 3, Agente 4 e mais 2 perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
+      "Ada, Atlas, Agente 3, Agente 4 e mais 2 perdem o acesso na hora.",
     );
   });
 
@@ -2255,11 +2263,11 @@ describe("several accounts of one service", () => {
     expect(connects(state).map((c) => c.apiKey)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
-  test("another account: every agent's too; Ajustar opens its own dialog over the first one's", async () => {
+  test("another account asks who uses it too; Ajustar opens its own dialog over the first one's", async () => {
     const { state } = await twoAccounts();
     await click(within(await rowMenu("Zapier")).getByRole("menuitem", { name: "Adicionar outra conta do Zapier" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     const sent = connects(state).at(-1) as { connectionId?: string; label?: string };
     expect([sent.connectionId, sent.label]).toEqual([undefined, "Zapier"]);
     expect(toasts().at(-1)).toStartWith("Zapier 3 conectado.");
@@ -2269,7 +2277,7 @@ describe("several accounts of one service", () => {
     expect(within(conn()).getByRole("button", { name: /^Quem usa/ }).textContent).toContain("Todos os 2 agentes usam.");
   });
 
-  test("Quem usa is per account, and every account starts as every agent's", async () => {
+  test("Quem usa is per account, and no account starts with an agent", async () => {
     await twoAccounts();
     const who = async (name: string) => {
       await openConnection(name);
@@ -2278,12 +2286,12 @@ describe("several accounts of one service", () => {
       await backToList();
       return shown;
     };
-    const everyOne = [
-      ["Todos os agentes", "true"],
-      ["Agentes específicos", "false"],
+    const nobody = [
+      ["Todos os agentes", "false"],
+      ["Agentes específicos", "true"],
     ];
-    expect(await who("Zapier")).toEqual(everyOne);
-    expect(await who("Zapier 2")).toEqual(everyOne);
+    expect(await who("Zapier")).toEqual(nobody);
+    expect(await who("Zapier 2")).toEqual(nobody);
   });
 
   test("Renomear: the new name everywhere, a name another connector has is refused in place", async () => {
@@ -2347,7 +2355,7 @@ describe("the notice that ends connecting", () => {
     revokedAt: null,
   });
 
-  test("ours: the routine GitHub brings starts with it, nothing else is saved, and its dialog is one click away", async () => {
+  test("ours: the routine GitHub brings starts with it, no tool is saved, and its dialog is one click away", async () => {
     const { state, store } = await open();
     await click(within(await openService(store, "GitHub")).getByRole("button", { name: "Configurações avançadas" }));
     await settle(4);
@@ -2355,13 +2363,13 @@ describe("the notice that ends connecting", () => {
     await type(within(flow()).getByLabelText("Chave de API"), "ghp_abcdef123456");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     // Back on the store, to connect another app; the notice says this one is in.
     expect(openDialogs()).toEqual(["store"]);
-    expect(toasts()).toEqual(["GitHub conectado.Ada já começou a rotina PRs esperando revisão.Ajustar"]);
-    expect(state.calls.filter((c) => c.method === "access.set" || c.method === "customConnectors.saveTools")).toEqual(
-      [],
-    );
+    expect(toasts()).toEqual([
+      "GitHub conectado.Todos os agentes podem usar. Ada já começou a rotina PRs esperando revisão.Ajustar",
+    ]);
+    expect(state.calls.filter((c) => c.method === "customConnectors.saveTools")).toEqual([]);
     // Its dialog stays one click away: its line in Settings › Apps opens it.
     await toSettings();
     expect(within(await openConnection("GitHub")).getByRole("button", { name: /^Quem usa/ })).toBeTruthy();
@@ -2373,10 +2381,10 @@ describe("the notice that ends connecting", () => {
     await settle(8);
     // No tools read from it yet, so no agent's access lists it: nothing to check, the notice alone.
     expect(connectedWho()).toBeNull();
-    expect(toasts()).toEqual(["Notion conectado.Todos os agentes podem usar.Ajustar"]);
+    expect(toasts()).toEqual(["Notion conectado.Nenhum agente pode usar ainda.Ajustar"]);
   });
 
-  test("connecting ends on who uses it: every agent checked, a Selecionar todos row, the notice says who", async () => {
+  test("connecting ends on who uses it: no agent checked, a Selecionar todos row, the notice says who", async () => {
     const api = createFakeApi(seedState());
     const res = await api.customConnectors.connect(ORG_ID, {
       serverUrl: "https://oauth.suporte.example.com",
@@ -2390,13 +2398,8 @@ describe("the notice that ends connecting", () => {
     const step = connectedWho() as HTMLElement;
     expect(step.querySelector(".ac-dialog__title")?.textContent).toContain("Suporte conectado");
     expect(toasts()).toEqual([]);
-    expect([checked(ADA_ID), checked(ATLAS_ID)]).toEqual(["true", "true"]);
-    const all = () => within(step).getByRole("checkbox", { name: "Selecionar todos" });
-    expect(all().getAttribute("aria-checked")).toBe("true");
-
-    await click(all());
-    await settle(4);
     expect([checked(ADA_ID), checked(ATLAS_ID)]).toEqual(["false", "false"]);
+    const all = () => within(step).getByRole("checkbox", { name: "Selecionar todos" });
     expect(all().getAttribute("aria-checked")).toBe("false");
 
     await click(all());
@@ -2413,21 +2416,19 @@ describe("the notice that ends connecting", () => {
     expect(toasts().at(-1)).toStartWith("Suporte conectado.Ada pode usar.");
   });
 
-  test("a server just connected: its tools already work at their levels; nothing is saved", async () => {
+  test("a server just connected: its tools already work at their levels; none is saved", async () => {
     const { state } = await open();
     await byAddress();
     await type(within(flow()).getByLabelText("Endereço do servidor MCP"), "https://oauth.suporte.example.com");
     await click(within(flow()).getByRole("button", { name: "Conectar" }));
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     // Named by its address, the server gave none. The sensitive tool and the one its name couldn't decide came in
     // asking (ADR 0016 addendum of 2026-12-09).
     expect(toasts()).toEqual([
       "oauth.suporte.example.com conectado.Todos os agentes podem usar. 2 ações pedem aprovação no chat.Ajustar",
     ]);
-    expect(state.calls.filter((c) => c.method === "customConnectors.saveTools" || c.method === "access.set")).toEqual(
-      [],
-    );
+    expect(state.calls.filter((c) => c.method === "customConnectors.saveTools")).toEqual([]);
   });
 
   test("a server whose tools already have their levels: what asks counted from them", async () => {
@@ -2448,7 +2449,7 @@ describe("the notice that ends connecting", () => {
     });
     await renderApp(`/org/${ORG_ID}/settings/connectors?connected=custom:${res.server.id}`, { api });
     await settle(8);
-    await finishWho();
+    await finishWithEveryone();
     expect(toasts()).toEqual([
       "Suporte conectado.Todos os agentes podem usar. 3 ações pedem aprovação no chat.Ajustar",
     ]);
@@ -2483,14 +2484,14 @@ describe("the notice that ends connecting", () => {
         },
       });
     expect([0, 1, 2].map((n) => of("pt-BR", n))).toEqual([
-      "Todos os agentes podem usar.",
-      "Todos os agentes podem usar. 1 ação pede aprovação no chat.",
-      "Todos os agentes podem usar. 2 ações pedem aprovação no chat.",
+      "",
+      "1 ação pede aprovação no chat.",
+      "2 ações pedem aprovação no chat.",
     ]);
     expect([0, 1, 2].map((n) => of("en", n))).toEqual([
-      "Every agent can use it.",
-      "Every agent can use it. 1 action asks for approval in the chat.",
-      "Every agent can use it. 2 actions ask for approval in the chat.",
+      "",
+      "1 action asks for approval in the chat.",
+      "2 actions ask for approval in the chat.",
     ]);
   });
 });

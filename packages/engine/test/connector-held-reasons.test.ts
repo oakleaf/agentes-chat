@@ -52,6 +52,7 @@ describe("a granted connection whose tools never reach the run says which switch
       connect: mcp.connect,
     };
     const c = await createApiKeyConnection(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       connector: "github",
       apiKey: "ghp_fake_000000",
     });
@@ -88,6 +89,7 @@ describe("a granted connection whose tools never reach the run says which switch
       connect: mcp.connect,
     };
     const started = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: "https://mcp.example.com/mcp",
       apiKey: "fake_key_000000",
       label: "tickets",

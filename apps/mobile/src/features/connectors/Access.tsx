@@ -431,7 +431,7 @@ function WhoPickList({ item, fresh }: { item: ConnectedItem; fresh: boolean }) {
     void say(
       item.id,
       {},
-      ready && who.known ? connectChosen(who.agents, who.list, (id) => who.level(id) !== "none") : null,
+      connectChosen(who.agents, who.list, (id) => ready && who.level(id) !== "none"),
     );
   const navigation = useNavigation();
   // Once the screen is gone (Done, back, a swipe): its unsubscribing waits a microtask, as `removed` comes after cleanup.

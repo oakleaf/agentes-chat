@@ -71,7 +71,7 @@ import { connectorsHref } from "./nav";
 
 /**
  * Connecting on the phone asks nothing it can assume (ADR 0016 addendum of 2026-12-10): who it is for (the team for
- * who manages connectors, else the person's own), every agent using it, what is sensitive asking first (the server's
+ * who manages connectors, else the person's own), what is sensitive asking first (the server's
  * defaults), its name the service's, and the app's routine (ADR 0242) on with its suggested agent and time. "Conectar"
  * goes straight to the service's page (or the agentes.chat GitHub app, ADR 0156); a screen comes first only for what
  * must be typed (a key, an address) or said (X's consent). Back from it, one notice says it connected, with "Ajustar"
@@ -247,8 +247,8 @@ export function useSayConnected() {
 }
 
 /**
- * The end of a connect, said once. A new team account the person may give agents asks who uses it first (`fresh` on
- * "Pick agents", every agent checked as connecting left it), whose leaving says the rest; any other new account starts
+ * The end of a connect, said once. A new account the person may give agents asks who uses it first (`fresh` on "Pick
+ * agents", none checked), whose leaving says the rest; any other new account starts
  * the app's routine, then its notice says it connected and what that means, with "Ajustar" to its screen. A new
  * sign-in, or the same account again, says which (and, for GitHub, what changed in the organizations it reaches); one
  * that came back as another connection takes its screen.
@@ -273,7 +273,6 @@ export function useAnnounceConnected() {
         !landing.fromPackage &&
         !here.firstRunLater &&
         !here.agentId &&
-        !now.ownerUserId &&
         connectionActs(now, me, can(org, "manage_connectors")).giveToAgents;
       // Pushed once the screen that connected has gone back (it does so as this returns): over where it lands.
       if (asks) setTimeout(() => openWhoPick(id, true), 0);
@@ -314,6 +313,9 @@ export function useConnectActions() {
   const { connect } = useCustomServerAction(orgId);
   const installer = useInstallGitHubAppHere();
   const announce = useAnnounceConnected();
+  // The first run connects for its one agent, which nothing asks about later.
+  const { agentId } = useConnectHere();
+  const forHere = agentId ? { initialAgentIds: [agentId] } : {};
   const failed = (error: unknown): ConnectEnd => ({
     kind: "failed",
     error,
@@ -386,6 +388,7 @@ export function useConnectActions() {
         connector: def.id,
         returnTo: APP_OAUTH_RETURN,
         ...(own ? { personal: true } : {}),
+        ...forHere,
       });
       const name = connectorName(t, def);
       const again = () => signIn(def, own, landing);
@@ -406,6 +409,7 @@ export function useConnectActions() {
         apiKey: input.apiKey,
         ...(input.serverUrl ? { serverUrl: input.serverUrl } : {}),
         ...(input.own ? { personal: true } : {}),
+        ...forHere,
       });
       await announce(conn.id, input.again ? "reconnected" : "connected", landing);
       return { kind: "done" };
@@ -443,7 +447,7 @@ export function useConnectActions() {
         ...(input.label ? { label: input.label } : {}),
         ...(input.connectionId ? { connectionId: input.connectionId } : {}),
         ...(input.headers ? { headers: input.headers } : {}),
-        ...(input.initialAgentIds ? { initialAgentIds: input.initialAgentIds } : {}),
+        ...(input.initialAgentIds ? { initialAgentIds: input.initialAgentIds } : input.connectionId ? {} : forHere),
         ...(input.own ? { personal: true } : {}),
         ...(input.preset ? { preset: input.preset } : {}),
       });

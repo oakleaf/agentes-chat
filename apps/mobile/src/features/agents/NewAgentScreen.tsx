@@ -44,6 +44,7 @@ import {
   ROLE_GROUPS,
   savePart,
   starterApps,
+  startLevelFor,
   takenHandles,
 } from "@agenteschat/client/lib/new-agent";
 import { addsAgentsTo, can } from "@agenteschat/client/lib/permissions";
@@ -659,11 +660,11 @@ function CardBody({ d, part }: { d: NewAgentDraft; part: CardPart }) {
     if (!managesAgents) return out;
     for (const i of items) {
       if (!i.def || i.custom) continue;
-      const level = cardLevelFor(personal, role, i.def.id);
+      const level = startLevelFor(role, i.def.id);
       if (level) out[i.id] = level;
     }
     return out;
-  }, [items, managesAgents, personal, role]);
+  }, [items, managesAgents, role]);
   const apps = d.apps ?? startApps;
   const onCard = items.filter((i) => i.id in apps && (proposed || apps[i.id] !== "none"));
   const others = items.filter((i) => !onCard.includes(i));
@@ -786,8 +787,8 @@ function CardBody({ d, part }: { d: NewAgentDraft; part: CardPart }) {
             joined.map((ch) => ({ channelId: ch.id })),
           ),
         );
-      // Every connected app comes on with it (`createAgent`): a catalog app the card doesn't give goes to none, as the
-      // web's card does, and so does any app the card holds at none (a custom server a proposal listed, turned off).
+      // It starts with no connected app (`createAgent`). A catalog app the card doesn't give is saved as none, as the
+      // web's card does, and so is any app the card holds at none (a custom server a proposal listed, turned off).
       const grants = Object.fromEntries([
         ...(managesAgents
           ? items.filter((i) => (i.def && !i.custom) || i.id in apps).map((i) => [`connector:${i.id}`, "none"])

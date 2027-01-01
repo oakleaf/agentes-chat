@@ -887,7 +887,7 @@ export function createSetupToolSource(deps: {
             },
             maxItems: 20,
             description:
-              "What it may use of the apps the workspace connected and of the asker's mailboxes. Every connected app you leave out comes at write, as every agent has it: name one only to keep it at read. Writing that matters still asks a person. Only a mailbox's owner gives an agent access to it.",
+              "What it may use of the apps the workspace connected and of the asker's mailboxes. It gets no connected app you leave out: name each one its work needs. Writing that matters still asks a person. Only a mailbox's owner gives an agent access to it.",
           },
           routine: {
             type: "object",

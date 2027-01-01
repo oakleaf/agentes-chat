@@ -175,3 +175,14 @@ A result is cut at `MAX_RESULT_CHARS`, so a file sent inside one reached the age
 - **Limits.** An answer's first ten files are read and kept. The Drive's file size and the workspace's storage limits hold: a file they refuse is still read, and the agent is told why it wasn't kept.
 - **Reach.** The conversation the agent works in, like any by-product of a run.
 - **Nothing is kept** of an answer that failed, of one a routine's script reads (it gets the answer as written), of one a widget's refresh reads (its number is read from the JSON by its path, ADR 0308), or of a confidential one (ADR 0190).
+
+## Addendum (2027-01-01): a new connection is nobody's
+
+Supersedes the addendum of 2026-10-30, §5 of ADR 0099 and what the addendum of 2026-12-25 says of a connection with no pick. A connection that was every agent's until its last step could be used by agents nobody meant, for as long as the person took to answer.
+
+- **On the server.** `grantInitialAccess` gives a first connection, the team's or a person's own, to the agents in `initialAgentIds` and to no other. Absent means none. Connecting again keeps who has it, as before.
+- **An agent with every tool.** A grant of all tools (`*`) would cover the new connection by itself. It is written out as the connections the agent has at that moment, in the same transaction, unless the agent was picked. The same goes for a person's connection moved to the team.
+- **A new agent starts with no connection**, the workspace's or its owner's (`createAgent`); a personal workspace's still starts with its calendar. What its role suggests is on its card for whoever creates it. A proposed agent's card lists the apps its proposer named, and creating it gives those alone.
+- **In the apps.** The store's pick and the last step ("Quem usa") start with nobody, for a person's own connection too. An app's routine starts when an agent that may read it was picked. The agent's own steps in the onboarding pick that agent.
+- **What is there stays.** No existing grant changes, but for the `*` above when something new is connected.
+- **Not the vault.** Its items and connections have their own rule (`DEFAULT_ACCESS`).

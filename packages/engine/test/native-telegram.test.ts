@@ -101,6 +101,7 @@ test("a bot's token connects it as @its_name and sets its webhook where the inte
   const tg = fakeTelegram();
   await world(tg.http);
   const row = await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });
@@ -110,7 +111,11 @@ test("a bot's token connects it as @its_name and sets its webhook where the inte
   const secret = await openConnectionSecret([f.keyWrapper], row);
   expect(secret?.webhookSecret).toBe(String(hook?.body.secret_token));
   await expect(
-    createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, { connector: "telegram", apiKey: "999:not-the-token" }),
+    createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
+      connector: "telegram",
+      apiKey: "999:not-the-token",
+    }),
   ).rejects.toThrow("Telegram refused the bot's token");
   // Disconnecting takes the webhook off.
   expect(await revokeAtProvider(deps(tg.http), f.org.id, row.id)).toBe(true);
@@ -121,6 +126,7 @@ test("the webhook keeps what the bot heard, a message to it fires its routines o
   const tg = fakeTelegram();
   await world(tg.http);
   const row = await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });
@@ -170,6 +176,7 @@ async function connectedBot(options: { personal?: boolean; actorId?: string } = 
   const tg = fakeTelegram();
   await world(tg.http);
   const bot = await createApiKeyConnection(deps(tg.http), options.actorId ?? f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
     personal: options.personal,
@@ -373,6 +380,7 @@ test("the tools: chats it heard, a chat's messages with its own sends, Telegram'
   const tg = fakeTelegram();
   const ctx = await world(tg.http);
   const row = await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });
@@ -393,7 +401,11 @@ test("the tools: chats it heard, a chat's messages with its own sends, Telegram'
       Response.json({ ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: 12 } }),
   });
   const again = await world(busy.http);
-  await createApiKeyConnection(deps(busy.http), f.owner.id, f.org.id, { connector: "telegram", apiKey: TOKEN });
+  await createApiKeyConnection(deps(busy.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "telegram",
+    apiKey: TOKEN,
+  });
   const limited = await call(again, "telegram_send_message", { chat_id: "5150", text: "oi" });
   expect(limited).toMatchObject({ isError: true, data: { code: "connector.rate_limited" } });
   expect(limited.content).toContain("Nothing was sent.");
@@ -402,7 +414,11 @@ test("the tools: chats it heard, a chat's messages with its own sends, Telegram'
 test("a document written here goes to a chat as the file its id ends with", async () => {
   const tg = fakeTelegram({ sendDocument: () => ({ message_id: 78, chat: { id: 5150, type: "private" }, date: 1 }) });
   const ctx = await world(tg.http);
-  await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, { connector: "telegram", apiKey: TOKEN });
+  await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "telegram",
+    apiKey: TOKEN,
+  });
   const doc = await createArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, {
     title: "Opening hours",
     content: { kind: "document", markdown: "Saturday, 9 to 13." },
@@ -431,6 +447,7 @@ test("a sensitive tool asks, and a token Telegram stops taking marks the bot to 
   const tg = fakeTelegram();
   const ctx = await world(tg.http);
   const row = await createApiKeyConnection(deps(tg.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });
@@ -452,6 +469,7 @@ test("a sensitive tool asks, and a token Telegram stops taking marks the bot to 
       ? Response.json({ ok: false, error_code: 401, description: "Unauthorized" }, { status: 401 })
       : revoked.http(url, init)) as typeof fetch);
   const bot = await createApiKeyConnection(deps(revoked.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });
@@ -469,6 +487,7 @@ test("a server the internet doesn't reach polls its bots instead", async () => {
   const tg = fakeTelegram({ getUpdates: () => [privateMessage(10, "Olá")] });
   await world(tg.http, "http://localhost:3000");
   await createApiKeyConnection(deps(tg.http, "http://localhost:3000"), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "telegram",
     apiKey: TOKEN,
   });

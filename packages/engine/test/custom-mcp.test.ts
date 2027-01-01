@@ -270,7 +270,7 @@ async function connectStripe(deps: CustomDeps, apiKey: string, connectionId?: st
     serverUrl: STRIPE,
     apiKey,
     label: "Stripe",
-    ...(connectionId ? { connectionId } : {}),
+    ...(connectionId ? { connectionId } : { initialAgentIds: [f.agent.id] }),
   });
   if (res.status !== "connected") throw new Error(`expected connected, got ${res.status}`);
   return res;
@@ -523,6 +523,7 @@ describe("custom MCP servers", () => {
     const mcp = ticketsMcp();
     const deps = depsOf(f, { connect: mcp.connect });
     const started = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: SERVER,
       apiKey: "tk_secret_12345",
       label: "Tickets",
@@ -537,7 +538,7 @@ describe("custom MCP servers", () => {
       ["list_tickets", "read", true, false],
     ]);
     expect(JSON.stringify(await f.db.select().from(schema.connectorConnections))).not.toContain("tk_secret_12345");
-    // A new server is every agent's, whole: its tools reach them at once (below).
+    // The agent picked has it whole: its tools reach it at once (below).
     expect(
       (await f.db.select().from(schema.agentScopes))
         .filter((g) => g.connectionId === server.id)
@@ -770,11 +771,12 @@ describe("custom MCP servers", () => {
     ).rejects.toMatchObject({ code: "connector.other_server" });
   });
 
-  test("Adicionar outra conta: the same address is a second account, 'Tickets 2', its own tools, every agent's too", async () => {
+  test("Adicionar outra conta: the same address is a second account, 'Tickets 2', its own tools, no agent's until picked", async () => {
     f = await setup();
     const mcp = ticketsMcp();
     const deps = depsOf(f, { connect: mcp.connect });
     const first = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: SERVER,
       apiKey: "tk_first_12345",
       label: "Tickets",
@@ -793,17 +795,15 @@ describe("custom MCP servers", () => {
       Tickets: "tickets",
       "Tickets 2": "tickets_2",
     });
-    // Each account is every agent's; the first keeps its grant and its key.
-    const grants = await f.db.select().from(schema.agentScopes);
-    for (const id of [first.server.id, second.server.id]) {
-      expect(grants.filter((g) => g.connectionId === id).map((g) => g.scope)).toEqual(["connector:*"]);
-    }
+    // The first keeps its grant and its key; the second is nobody's.
+    const grants = (await f.db.select().from(schema.agentScopes)).filter((g) => g.scope === "connector:*");
+    expect(grants.map((g) => g.connectionId)).toEqual([first.server.id]);
     const firstRow = rows.find((r) => r.id === first.server.id);
     if (!firstRow) throw new Error("first account gone");
     expect(await connectionHeaders(deps, firstRow)).toEqual({ authorization: "Bearer tk_first_12345" });
   });
 
-  test("two connects of one server at once: two accounts, each with its own names, both every agent's", async () => {
+  test("two connects of one server at once: two accounts, each with its own names", async () => {
     f = await setup();
     const mcp = ticketsMcp();
     const deps = depsOf(f, { connect: mcp.connect });
@@ -815,9 +815,6 @@ describe("custom MCP servers", () => {
     expect(results.map((r) => r.status)).toEqual(["connected", "connected"]);
     const rows = await f.db.select().from(schema.connectorConnections);
     expect(rows.map((r) => r.toolPrefix).sort()).toEqual(["tickets", "tickets_2"]);
-    const grants = await f.db.select().from(schema.agentScopes);
-    const granted = new Set(grants.filter((g) => g.scope === "connector:*").map((g) => g.connectionId));
-    expect(granted.size).toBe(2);
   });
 
   test("another account at its address typed another way is one too; its tools follow the server, not a rename", async () => {
@@ -840,7 +837,6 @@ describe("custom MCP servers", () => {
     if (second.status !== "connected") throw new Error(`expected connected, got ${second.status}`);
     const rows = await f.db.select().from(schema.connectorConnections);
     expect(rows.find((r) => r.id === second.server.id)?.toolPrefix).toBe("tickets_2");
-    expect((await f.db.select().from(schema.agentScopes)).some((g) => g.connectionId === second.server.id)).toBe(true);
     const again = await connectCustomServer(deps, f.owner.id, f.org.id, {
       serverUrl: `${SERVER}/`,
       apiKey: "tk_first_67890",
@@ -969,7 +965,7 @@ describe("custom MCP servers", () => {
     expect(await f.db.select().from(schema.connectorConnections)).toHaveLength(1);
   });
 
-  test("tool names never collide: each account its own, every agent's until narrowed; levels per account", async () => {
+  test("tool names never collide: each account its own; levels per account", async () => {
     f = await setup();
     const stripe = stripeMcp();
     const deps = depsOf(f, { connect: stripe.connect, resolveHost: async () => ["93.184.216.34"] });
@@ -983,7 +979,6 @@ describe("custom MCP servers", () => {
     expect(listed).toContainEqual(["stripe_list_customers", "[Stripe (Acme)"]);
     expect(listed).toContainEqual(["stripe_2_list_customers", "[Stripe (Loja B)"]);
     expect(new Set(listed.map(([name]) => name)).size).toBe(listed.length);
-    // Each account is every agent's.
     expect((await gateway.list(ctx)).map((t) => t.name)).toEqual([
       "stripe_2_list_available_accounts_or_orgs",
       "stripe_2_list_customers",
@@ -1202,13 +1197,6 @@ describe("custom MCP servers", () => {
       const team = await connectCustomServer(deps, f.owner.id, f.org.id, { ...input, apiKey: "example-key" });
       if (team.status !== "connected") throw new Error("expected connected");
       expect((await granted(team.server.id)).sort()).toEqual([selected.id, other.id].sort());
-      const [audited] = await f.db
-        .select({ details: schema.auditLog.details })
-        .from(schema.auditLog)
-        .where(
-          and(eq(schema.auditLog.action, "connector.custom_connected"), eq(schema.auditLog.targetId, team.server.id)),
-        );
-      expect(audited?.details).toMatchObject({ everyAgent: false });
       const key = await connectCustomServer(deps, f.owner.id, f.org.id, {
         ...input,
         personal: true,
@@ -1561,6 +1549,7 @@ describe("custom MCP servers", () => {
           authType: apiKey ? "api_key" : "none",
           secret: apiKey ? { apiKey } : null,
           connectionId,
+          initialAgentIds: [f.agent.id],
         });
       const { connection } = await store(before);
       await syncCustomTools(deps, connection);

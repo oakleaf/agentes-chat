@@ -7,8 +7,8 @@ describe("presetLevels", () => {
     { id: "mine", def: null },
   ];
 
-  test("every connected app starts at write, a custom server's account too", () => {
-    expect(presetLevels("custom", items)).toEqual({ cal: "write", mine: "write" });
+  test("an app its role doesn't name starts at none, a custom server's account too", () => {
+    expect(presetLevels("custom", items)).toEqual({ cal: "none", mine: "none" });
   });
 });
 

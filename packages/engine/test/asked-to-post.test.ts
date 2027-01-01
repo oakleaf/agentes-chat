@@ -128,7 +128,11 @@ async function world(options: { sure?: number; judge?: Judge | null; asked?: boo
     composioPollMs: 0,
   };
   const connect = async (serverUrl: string) => {
-    const started = await connectCustomServer(deps, f.owner.id, f.org.id, { serverUrl, returnTo: "/x" });
+    const started = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      serverUrl,
+      returnTo: "/x",
+      initialAgentIds: [f.agent.id],
+    });
     if (started.status !== "oauth") throw new Error("expected oauth");
     const state = new URL(started.authorizeUrl).searchParams.get("state") ?? "";
     const code = fake.state.links.at(-1)?.connectedAccountId ?? "";

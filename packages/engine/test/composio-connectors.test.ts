@@ -154,7 +154,7 @@ async function world(options: { cap?: number } = {}) {
       returnTo: "/org/x/settings/connectors",
       connectionId: options.connectionId,
       personal: options.personal,
-      initialAgentIds: options.initialAgentIds,
+      initialAgentIds: options.initialAgentIds ?? (options.connectionId ? undefined : [f.agent.id]),
     });
     if (started.status !== "oauth") throw new Error(`expected oauth, got ${started.status}`);
     const state = new URL(started.authorizeUrl).searchParams.get("state") ?? "";
@@ -377,7 +377,11 @@ describe("the entries", () => {
 describe("connecting through Composio", () => {
   test("a Connect Link with our state; only the person who started it, with the link's own account, finishes it", async () => {
     const w = await world();
-    const started = await connectCustomServer(w.deps, f.owner.id, f.org.id, { serverUrl: DRIVE, returnTo: "/x" });
+    const started = await connectCustomServer(w.deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
+      serverUrl: DRIVE,
+      returnTo: "/x",
+    });
     if (started.status !== "oauth") throw new Error("expected oauth");
     const url = new URL(started.authorizeUrl);
     const state = url.searchParams.get("state") ?? "";
@@ -402,7 +406,10 @@ describe("connecting through Composio", () => {
     expect(w.fake.state.grantsKept).toEqual(["ca_1"]);
 
     // Another account than the link's: refused, and the state is used up.
-    const again = await connectCustomServer(w.deps, f.owner.id, f.org.id, { serverUrl: DRIVE });
+    const again = await connectCustomServer(w.deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
+      serverUrl: DRIVE,
+    });
     if (again.status !== "oauth") throw new Error("expected oauth");
     const second = new URL(again.authorizeUrl).searchParams.get("state") ?? "";
     await expect(completeOAuth(w.deps, { id: f.owner.id }, { state: second, code: "ca_1" })).rejects.toBeInstanceOf(
@@ -417,7 +424,10 @@ describe("connecting through Composio", () => {
     const w = await world();
     const bia = await addMember(f.db, f.org.id, "admin", "bia");
     const start = async () => {
-      const started = await connectCustomServer(w.deps, f.owner.id, f.org.id, { serverUrl: DRIVE });
+      const started = await connectCustomServer(w.deps, f.owner.id, f.org.id, {
+        initialAgentIds: [f.agent.id],
+        serverUrl: DRIVE,
+      });
       if (started.status !== "oauth") throw new Error("expected oauth");
       const code = w.fake.state.links.at(-1)?.connectedAccountId ?? "";
       w.fake.activate(code, "", null);
@@ -447,6 +457,7 @@ describe("connecting through Composio", () => {
       tool("INSTAGRAM_SEND_TEXT_MESSAGE"),
     ]);
     const started = await connectCustomServer(w.deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: composioToolkitUrl("instagram"),
       returnTo: "/x",
     });
@@ -467,7 +478,7 @@ describe("connecting through Composio", () => {
     });
   });
 
-  test("stored with Composio's account and no secret, named by its Google address, every agent's, its tools ours", async () => {
+  test("stored with Composio's account and no secret, named by its Google address, the picked agent's, its tools ours", async () => {
     const w = await world();
     const { connection, outcome } = await w.connect("ana@acme.com");
     expect(outcome).toBe("connected");
@@ -505,7 +516,7 @@ describe("connecting through Composio", () => {
     expect(w.fake.state.toolLists).toEqual([`googledrive@${VERSION}`]);
   });
 
-  test("another account is a new row, every agent's too; the same one only swaps Composio's account; Reconectar keeps it", async () => {
+  test("another account is a new row, the picked agent's; the same one only swaps Composio's account; Reconectar keeps it", async () => {
     const w = await world();
     const ana = await w.connect("ana@acme.com");
     const bob = await w.connect("bob@acme.com");
@@ -557,13 +568,13 @@ describe("connecting through Composio", () => {
     const w = await world();
     // X has no entry: Composio would sign in to it only with an X app of ours.
     const x = composioToolkitUrl("twitter");
-    await expect(connectCustomServer(w.deps, f.owner.id, f.org.id, { serverUrl: x })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      connectCustomServer(w.deps, f.owner.id, f.org.id, { initialAgentIds: [f.agent.id], serverUrl: x }),
+    ).rejects.toBeInstanceOf(ValidationError);
     const off = { ...w.deps, composio: null };
-    await expect(connectCustomServer(off, f.owner.id, f.org.id, { serverUrl: DRIVE })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      connectCustomServer(off, f.owner.id, f.org.id, { initialAgentIds: [f.agent.id], serverUrl: DRIVE }),
+    ).rejects.toBeInstanceOf(ValidationError);
     expect(w.fake.state.links).toEqual([]);
   });
 });

@@ -129,6 +129,7 @@ async function brainWorld(getPage?: string) {
   };
   // The team's connection, the agent's: it searches. Its get_page is off, so it opens nothing for a person.
   const team = await connectCustomServer(deps, w.owner.id, w.org.id, {
+    initialAgentIds: [w.agents.kai?.id ?? ""],
     serverUrl: "https://brain.example.com/mcp",
     apiKey: "team-key",
     label: "Brain",

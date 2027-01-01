@@ -138,8 +138,6 @@ test("a tool of a connection the agent lacks names that connection's permission;
     connector: "github",
     apiKey: "ghp_secret_123456",
   });
-  // A new connection is every agent's: take it away from this one, as an admin can.
-  await f.db.delete(schema.agentScopes).where(eq(schema.agentScopes.connectionId, github.id));
   const bia = await addUser(f.db, "bia");
   const { organization: other } = await createOrganization(f.db, bia.id, { name: "Other" });
   const theirs = await createApiKeyConnection(deps(), bia.id, other.id, {
@@ -212,7 +210,11 @@ async function githubAgent() {
       { name: "connectors", tools: (ctx) => createConnectorToolSource({ ...deps(), connect: mcp.connect }).tools(ctx) },
     ],
   });
-  await createApiKeyConnection(deps(), f.owner.id, f.org.id, { connector: "github", apiKey: "ghp_secret_123456" });
+  await createApiKeyConnection(deps(), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "github",
+    apiKey: "ghp_secret_123456",
+  });
 }
 
 test("a task is our board: create_issue ranks above GitHub's tool and every other, in English and Portuguese", async () => {
@@ -369,8 +371,6 @@ test("an app connected in the workspace but not given to the agent says an admin
   expect(await findTools(ctx, "sentry")).not.toContain(TO_GET);
 
   sentryId = sentry.id;
-  // A new connection is every agent's: take it away from this one, as an admin can.
-  await f.db.delete(schema.agentScopes).where(eq(schema.agentScopes.connectionId, sentry.id));
   const text = await findTools(ctx, "sentry");
   expect(text).toEndWith(
     here(
@@ -467,8 +467,8 @@ test("a server connected by address and named after a mailbox's service is that 
     catalog: { oauthApps: {}, mail: imapOnly() },
     toolSources: [{ name: "gmail", tools: async () => (gmailId ? [searchMail()] : []) }],
   });
-  // A new server is every agent's.
   const gmail = await storeCustomConnection(connectorDeps(), {
+    initialAgentIds: [f.agent.id],
     orgId: f.org.id,
     actorId: f.owner.id,
     serverUrl: "https://gmail-mcp.example.com/mcp",

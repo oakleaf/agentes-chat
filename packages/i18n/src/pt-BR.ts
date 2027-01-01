@@ -16877,7 +16877,6 @@ export const ptBR = {
       browse: "Abrir a loja de apps",
       notListed: "Tem um app que não está na loja?",
       howLabel: "Como conecta",
-      whoAll: "Todos os agentes",
       whoChoose: "Você escolhe depois",
       afterTitle: "Depois de conectar",
       agents_one: "{{count}} agente",
@@ -18466,10 +18465,10 @@ export const ptBR = {
     routineStarted: "{{agent}} já começou a rotina {{name}}.",
     /** The routine row's line: who runs it, and when. */
     routineWhen: "{{agent}} · {{when}}",
-    loses_one: "{{names}} perde o acesso na hora. Conectando de novo, volta a usar.",
-    loses_other: "{{names}} perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
+    loses_one: "{{names}} perde o acesso na hora.",
+    loses_other: "{{names}} perdem o acesso na hora.",
     /** More agents than the sentence names: `count` is how many more (always 2 or more). */
-    losesMore: "{{names}} e mais {{count}} perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
+    losesMore: "{{names}} e mais {{count}} perdem o acesso na hora.",
     advanced: "Configurações avançadas",
     advancedHide: "Ocultar configurações avançadas",
     howIn: "Como entrar",

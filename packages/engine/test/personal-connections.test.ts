@@ -184,7 +184,7 @@ async function routineRunOf(agentId: string, creator: string | null): Promise<To
   };
 }
 
-/** Walter owns `@dev`, which answers only him, and connects his own Linear: it goes on for his agents alone. */
+/** Walter owns `@dev`, which answers only him, and connects his own Linear for that agent. */
 async function walterWithLinear() {
   f = await setup();
   const walter = await addMember(f.db, f.org.id, "member", "walter");
@@ -202,6 +202,7 @@ async function walterWithLinear() {
     connector: "linear",
     apiKey: "lin_api_FAKE_walter_1234",
     personal: true,
+    initialAgentIds: [f.agent.id, ops.id],
   });
   const linear = fakeLinear();
   const source = createConnectorToolSource({ ...depsOf(f), connect: linear.connect });
@@ -231,7 +232,7 @@ test("a personal one-click sign-in has its person's own account id at the hosted
 });
 
 describe("who may add, see and change a personal connection", () => {
-  test("any member adds one; it goes on for their own agents only; the team's stays for who manages connectors", async () => {
+  test("any member adds one; only their own agents can be picked for it; the team's stays for who manages connectors", async () => {
     const { walter, ops, mine } = await walterWithLinear();
     expect(mine.ownerUserId).toBe(walter.id);
     const grants = await f.db.select().from(schema.agentScopes).where(eq(schema.agentScopes.connectionId, mine.id));
@@ -673,6 +674,7 @@ describe("a personal connection serves only its own person, as a personal Vault 
     const team = await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
       connector: "sentry",
       apiKey: "sntrys_FAKE_team_1234",
+      initialAgentIds: [f.agent.id],
     });
     await removeMember(f.db, f.owner.id, f.org.id, walter.id);
     const [row] = await f.db
@@ -1299,7 +1301,7 @@ describe("what the team's paths never name nor hand out", () => {
     expect(JSON.stringify((seen as RoutingInput).candidates)).not.toContain("Walter Linear");
   });
 
-  test("nobody else grants it on an agent, and a new agent with every app doesn't get it", async () => {
+  test("nobody else grants it on an agent, and no new agent gets it, its person's own neither", async () => {
     const { walter, mine, ops } = await walterWithLinear();
     await expect(
       setAgentScopes(f.db, f.owner.id, f.org.id, ops.id, [{ connectionId: mine.id, scope: "connector:*" }]),
@@ -1309,7 +1311,6 @@ describe("what the team's paths never name nor hand out", () => {
     const grants = await f.db.select().from(schema.agentScopes).where(eq(schema.agentScopes.agentId, fresh.id));
     expect(grants.length).toBeGreaterThan(0);
     expect(grants.map((g) => g.connectionId)).not.toContain(mine.id);
-    // An agent made in its person's name holds it at once (a known limit of the decision record).
     const his = await createAgent(
       f.db,
       f.owner.id,
@@ -1318,7 +1319,7 @@ describe("what the team's paths never name nor hand out", () => {
       NEW_AGENT_DEFAULTS,
     );
     const held = await f.db.select().from(schema.agentScopes).where(eq(schema.agentScopes.agentId, his.id));
-    expect(held.map((g) => g.connectionId)).toContain(mine.id);
+    expect(held.map((g) => g.connectionId)).not.toContain(mine.id);
   });
 
   test("a person's own connections go with their account; only its member person's routines take its events", async () => {

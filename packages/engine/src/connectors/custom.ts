@@ -817,7 +817,6 @@ export async function storeCustomConnection(
             authType: input.authType,
             label,
             account: named,
-            everyAgent: !owner && !agentId && !input.initialAgentIds,
             ...(owner ? { personal: true } : {}),
             ...(agentId ? { agentId } : {}),
           },
@@ -1161,7 +1160,7 @@ export async function connectCustomServer(
     headers?: RequestHeader[];
     /** The actor's own connection, which any member adds, instead of the team's (who manages connectors). */
     personal?: boolean;
-    /** The agents a new account is for (every one when absent). Existing grants never change on a sign-in. */
+    /** The agents a new account is for (none when absent). Existing grants never change on a sign-in. */
     initialAgentIds?: string[];
     /** Its sign-in comes back through the person's desktop app (ADR 0299). */
     viaComputer?: boolean;

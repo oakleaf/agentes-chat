@@ -17345,7 +17345,6 @@ export const en = {
       browse: "Open the app store",
       notListed: "Is an app missing from the store?",
       howLabel: "How it connects",
-      whoAll: "Every agent",
       whoChoose: "You choose later",
       afterTitle: "After connecting",
       agents_one: "{{count}} agent",
@@ -18968,10 +18967,10 @@ export const en = {
     routineStarted: "{{agent}} already started the {{name}} routine.",
     /** The routine row's line: who runs it, and when. */
     routineWhen: "{{agent}} · {{when}}",
-    loses_one: "{{names}} loses access right away. Connect again and it's back.",
-    loses_other: "{{names}} lose access right away. Connect again and they're all back.",
+    loses_one: "{{names}} loses access right away.",
+    loses_other: "{{names}} lose access right away.",
     /** More agents than the sentence names: `count` is how many more (always 2 or more). */
-    losesMore: "{{names}} and {{count}} more lose access right away. Connect again and they're all back.",
+    losesMore: "{{names}} and {{count}} more lose access right away.",
     advanced: "Advanced settings",
     advancedHide: "Hide advanced settings",
     howIn: "How to sign in",

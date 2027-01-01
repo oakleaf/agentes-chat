@@ -185,10 +185,10 @@ describe("who uses it: every agent at the top level, or the ones picked", () => 
 describe("connectChosen", () => {
   const all = [{ id: "a" }, { id: "b" }, { id: "c" }];
   const mine = all.slice(0, 2);
-  test("an agent the person can't change keeps what connecting gave it; nobody unchecked says nothing", () => {
-    expect(connectChosen(all, mine, () => true)).toBeNull();
-    expect(connectChosen(all, mine, (id) => id === "a")).toEqual({ agents: [{ id: "a" }, { id: "c" }], total: 3 });
-    expect(connectChosen(all, mine, () => false)).toEqual({ agents: [{ id: "c" }], total: 3 });
+  test("the agents checked have it, of every agent there is; one the person can't change has nothing", () => {
+    expect(connectChosen(all, mine, () => true)).toEqual({ agents: mine, total: 3 });
+    expect(connectChosen(all, mine, (id) => id === "a")).toEqual({ agents: [{ id: "a" }], total: 3 });
+    expect(connectChosen(all, mine, () => false)).toEqual({ agents: [], total: 3 });
   });
 });
 

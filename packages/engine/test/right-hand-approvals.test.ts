@@ -349,22 +349,19 @@ describe("the right hand approves for a person (ADR 0139 §2)", () => {
     expect(decisionCalls()).toHaveLength(0);
   });
 
-  test("a connected app the card lists only because every new agent starts with it: in reach, and never given", async () => {
+  test("a connected app the card doesn't name: in reach, and never given", async () => {
     await world();
     await on();
-    const [conn] = await f.db
-      .insert(schema.connectorConnections)
-      .values({
-        orgId: f.org.id,
-        connector: "notion",
-        label: "Notion",
-        toolPrefix: "notion",
-        serverUrl: "https://notion.example.com/mcp",
-        authType: "none",
-      })
-      .returning();
+    await f.db.insert(schema.connectorConnections).values({
+      orgId: f.org.id,
+      connector: "notion",
+      label: "Notion",
+      toolPrefix: "notion",
+      serverUrl: "https://notion.example.com/mcp",
+      authType: "none",
+    });
     const { card, delegate } = await proposeAndDecide(await runFor({ userId: f.owner.id }));
-    expect(card.params.draft.access).toEqual([{ connectionId: conn?.id ?? "", level: "write", auto: true }]);
+    expect(card.params.draft.access).toEqual([]);
     expect(delegate?.state).toBe("approved");
     const grants = await f.db
       .select()

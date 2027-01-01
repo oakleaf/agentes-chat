@@ -184,7 +184,7 @@ describe("coding apps in the store", () => {
       storeDetails(t, existsIn(t), item, personal, connected, "risky");
     expect(details(false, false)).toMatchObject({
       how: t("connectors.howShort.oneClick"),
-      who: t("connectors.store.whoAll"),
+      who: t("connectors.store.whoChoose"),
       host: "mcp.example.com",
     });
     expect(details(true, false).who).toBe(t("connectors.personal.note"));

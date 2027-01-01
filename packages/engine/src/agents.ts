@@ -53,7 +53,6 @@ import { type AutonomySettings, autonomySettings, chosenAutonomy } from "./auton
 import { isComputerBrain } from "./brains/types";
 import { resolveBudgetPaused } from "./budget-paused-rows";
 import { caches } from "./cache";
-import { activeService } from "./connectors/transport";
 import { hasLearnedSection, moveLearnedSections } from "./context/learned-sections";
 import { modelInfoFor, usableCredentialRow } from "./credentials";
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError, ValidationError } from "./errors";
@@ -72,19 +71,13 @@ import {
 } from "./right-hand";
 import { newSetup, type SetupExtras, setupOf } from "./setup-checklist";
 import { APPROVALS_LEVELS, type ApprovalsLevel } from "./tools/run-policy";
-import {
-  CONNECTOR_ALL,
-  DEFAULT_AGENT_SCOPES,
-  dropForeignMailGrants,
-  grantScopes,
-  PERSONAL_AGENT_SCOPES,
-} from "./tools/scopes";
+import { DEFAULT_AGENT_SCOPES, dropForeignMailGrants, grantScopes, PERSONAL_AGENT_SCOPES } from "./tools/scopes";
 import { ensureBudgetCounter, orgDefaultAgentBudget } from "./usage";
 import { resumeBudgetWaits, wakeAgentsBrainWaits } from "./usage-pause";
 import { workspaceApprovalsLevel } from "./workspace-approvals";
 import { isPersonalWorkspace } from "./workspace-mode";
 
-const { agents, connectorConnections, importItems, machines, organizationMembers, providerCredentials } = schema;
+const { agents, importItems, machines, organizationMembers, providerCredentials } = schema;
 
 export type Agent = typeof agents.$inferSelect;
 
@@ -432,13 +425,9 @@ export async function createAgent(
   const brainAuto = isAutoModel(values.model) ? { brainModel: AUTO_MODEL, brainEffort: AUTO_MODEL } : {};
   // One still being prepared gives itself to the agents with none when it is ready.
   const home = await workspaceHomeId(db, orgId);
-  // A new agent starts with every app the team connected, as each agent already there got it when it was connected
-  // (`grantInitialAccess`): without them its first use of each would be a "Turn on" card. Only from someone who may
-  // give access (ADR 0085 §5): a member's agent starts with their own connections alone. A personal workspace's also
-  // gets its calendar (ADR 0159 §3a). Sensitive tools still ask a person on every call; mail, databases and the
-  // computer keep their own switches.
-  const givesApps = !options.fromPackage && !options.noApps && can(membership, "manage_agents");
-  const broad = givesApps && personal;
+  // A new agent has no connection until a person gives it one, as a new connection has no agent (`grantInitialAccess`).
+  // A personal workspace's gets its calendar (ADR 0159 §3a).
+  const broad = personal && !options.fromPackage && !options.noApps && can(membership, "manage_agents");
   let agent: Agent;
   try {
     // One transaction: a value refused on the way (a role of its audience that isn't the workspace's) makes no agent.
@@ -498,44 +487,14 @@ export async function createAgent(
             ["context", "memory", "issues", "drive", "skills", "wiki"].includes(scope.split(":")[0] ?? ""),
         ).map((scope) => ({ connectionId: null, scope })),
       );
-      if (givesApps) {
-        const apps = await tx
-          .select({ id: connectorConnections.id })
-          .from(connectorConnections)
-          .where(
-            and(
-              activeService(orgId),
-              isNull(connectorConnections.ownerUserId),
-              // Another agent's own connection (ADR 0270) is that agent's alone.
-              isNull(connectorConnections.agentId),
-            ),
-          );
+      if (broad)
         await grantScopes(
           tx,
           orgId,
           made.id,
-          [
-            ...(broad ? PERSONAL_AGENT_SCOPES : []).map((scope) => ({ connectionId: null, scope })),
-            ...apps.map((c) => ({ connectionId: c.id, scope: CONNECTOR_ALL })),
-          ],
+          PERSONAL_AGENT_SCOPES.map((scope) => ({ connectionId: null, scope })),
           actorId,
         );
-      }
-      // Its owner's personal connections go on for it, as for their other agents (ADR 0099 addendum).
-      if (made.ownerUserId && !options.fromPackage) {
-        const own = await tx
-          .select({ id: connectorConnections.id })
-          .from(connectorConnections)
-          .where(and(activeService(orgId), eq(connectorConnections.ownerUserId, made.ownerUserId)));
-        if (own.length > 0)
-          await grantScopes(
-            tx,
-            orgId,
-            made.id,
-            own.map((c) => ({ connectionId: c.id, scope: CONNECTOR_ALL })),
-            made.ownerUserId,
-          );
-      }
       // Skills the org marked "default for new agents".
       const defaults = await tx
         .select({ id: schema.skills.id })

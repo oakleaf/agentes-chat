@@ -44,6 +44,7 @@ const depsOf = (fx: Fixture, mcp: FakeMcp): ConnectorDeps => ({
 /** The fake server connected by address, with one tool agents may call; the connection's id. */
 async function connectTools(fx: Fixture, deps: ConnectorDeps) {
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: SERVER,
     apiKey: "test-key",
     label: "Tools",
@@ -412,7 +413,11 @@ test("nothing for a host that isn't listed, a listed one on another port or over
   const mcp = fakeGithubMcp();
   const deps = depsOf(f, mcp);
   const conn = await connectTools(f, deps);
-  await createApiKeyConnection(deps, f.owner.id, f.org.id, { connector: "github", apiKey: "test-key" });
+  await createApiKeyConnection(deps, f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "github",
+    apiKey: "test-key",
+  });
   const ctx = await runContext(f);
   /** What one call of `name` carried as its statement, with these hosts listed. */
   const statementWith = async (hosts: string[], name = "tools_pull_request_read") => {

@@ -112,6 +112,7 @@ import {
   type RoleId,
   savePart,
   starterApps,
+  startLevelFor,
   takenHandles,
 } from "@/lib/new-agent";
 import { proposedRoutineWhen } from "@/lib/recurrence";
@@ -405,7 +406,7 @@ export function NewAgentDialog({
     const apps: Record<string, CardLevel> = {};
     if (managesAgents)
       for (const appId of connectedApps.keys()) {
-        const level = cardLevelFor(personal, role, appId);
+        const level = startLevelFor(role, appId);
         if (level) apps[appId] = level;
       }
     if (pick === "zero") return { name: "", what: "", look: { ...BLANK_LOOK }, apps, skills: null, instructions: "" };

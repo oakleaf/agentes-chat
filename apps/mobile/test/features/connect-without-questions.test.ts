@@ -170,17 +170,13 @@ describe("what the connection's screen and its notices say", () => {
   test("disconnecting says who loses it at once, by name, the rest as a count", async () => {
     const t = await translator("pt-BR");
     expect(losesText(t, [])).toBe("Nenhum agente usa agora. Para voltar, é só conectar de novo.");
-    expect(losesText(t, ["Ana"])).toBe("Ana perde o acesso na hora. Conectando de novo, volta a usar.");
-    expect(losesText(t, ["Ana", "Bia"])).toBe(
-      "Ana e Bia perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
-    );
+    expect(losesText(t, ["Ana"])).toBe("Ana perde o acesso na hora.");
+    expect(losesText(t, ["Ana", "Bia"])).toBe("Ana e Bia perdem o acesso na hora.");
     // One more than the sentence names is named too: never "e mais 1".
     expect(losesText(t, ["A", "B", "C", "D", "E"])).toContain("A, B, C, D e E perdem");
-    expect(losesText(t, ["A", "B", "C", "D", "E", "F", "G"])).toBe(
-      "A, B, C, D e mais 3 perdem o acesso na hora. Conectando de novo, todos voltam a usar.",
-    );
+    expect(losesText(t, ["A", "B", "C", "D", "E", "F", "G"])).toBe("A, B, C, D e mais 3 perdem o acesso na hora.");
     const en = await translator("en");
-    expect(losesText(en, ["Ana"])).toBe("Ana loses access right away. Connect again and it's back.");
+    expect(losesText(en, ["Ana"])).toBe("Ana loses access right away.");
   });
 
   test("the connected notice's line: the routine that started, unread tools, one's own, or who uses it", async () => {
@@ -196,7 +192,6 @@ describe("what the connection's screen and its notices say", () => {
     expect(connectedDetail(t, item({ def: def("github"), ownerUserId: "u-1" }), null)).toBe(
       "Nas sessões de código, commits, pushes e pull requests do que você pedir saem no seu nome.",
     );
-    expect(connectedDetail(t, item({ def: notion }), null)).toBe("Todos os agentes podem usar.");
   });
 
   test("after connecting's last step, the line says who was left with it", async () => {

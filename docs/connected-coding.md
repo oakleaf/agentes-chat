@@ -24,7 +24,7 @@ opens a chat with the selected agent.
    A person who manages apps connects it for the team. If the team already has a connection, open it
    under **Settings → Apps** to share it with more agents without signing in again.
 3. Authorize supervised work in T3 Code. Check which agents can use the connection and the access each
-   one has. The team connection can initially include every agent. Limit it to those who need it.
+   one has. A new connection starts with no agent: pick the ones that need it.
    Under **Review access**, verify the tools below. Start with approval for changes.
 4. Optionally set a default model in T3 Code for the project or the environment. The project's choice
    takes precedence. If neither is set, the agent asks you in chat which model to use for this session.

@@ -497,13 +497,12 @@ type Who = ReturnType<typeof useWho>;
 
 /**
  * Who a connection will be for, before it exists: what `useWho` answers, with nothing saved. `list`: the agents this
- * person could change once it is there. `off`: the ones taken off, so an agent they can't change stays on, as it would
- * after connecting.
+ * person could change once it is there. `picked`: the ones it is for.
  */
-export function whoToBe(list: Agent[], off: readonly string[], setOff: (off: string[]) => void) {
-  const level = (id: string): LevelState => (off.includes(id) ? "none" : "write");
+export function whoToBe(list: Agent[], picked: readonly string[], setPicked: (picked: string[]) => void) {
+  const level = (id: string): LevelState => (picked.includes(id) ? "write" : "none");
   const check = (ids: readonly string[], on: boolean) =>
-    setOff(on ? off.filter((id) => !ids.includes(id)) : [...new Set([...off, ...ids])]);
+    setPicked(on ? [...new Set([...picked, ...ids])] : picked.filter((id) => !ids.includes(id)));
   return {
     list,
     loaded: true,
@@ -536,7 +535,7 @@ function WhoPage({ item }: { item: ConnectedItem }) {
 }
 
 /**
- * "Quem usa": every agent with the whole connection (what connecting gave) or the ones picked. "Todos os agentes" gives
+ * "Quem usa": every agent with the whole connection, or the ones picked. "Todos os agentes" gives
  * each the connection's top level at once; "Agentes específicos" opens a list with a check per agent (a search once it is
  * long), each check saved at once, and lists the ones picked under it. Which is chosen comes from who has what now: an
  * agent without it, or with only part of it, makes it "Agentes específicos" (`whoMode`). Where the connection has more
@@ -875,23 +874,23 @@ function AgentsPickDialog({
   );
 }
 
-/** Whether connecting ends on who uses it: a team connection the person may give agents (a personal one asks nothing). */
+/** Whether connecting ends on who uses it: a connection, the team's or their own, the person may give agents. */
 export function asksWho(item: ConnectedItem, me: string, admin: boolean) {
-  return !item.ownerUserId && connectionActs(item, me, admin).giveToAgents;
+  return connectionActs(item, me, admin).giveToAgents;
 }
 
 /**
  * Connecting's last step, under the service's art: who uses it, as "Escolher agentes" shows it. Connecting gave it to
- * every agent, so each starts checked; a change saves at once. It opens at once, loading while the agents' access is read.
- * "Pronto", the × or Esc end it with the agents that have it (`connectChosen`: `null` when every agent still has it); it
- * ends with `null` by itself when there is nobody to choose, or the agents' access doesn't list it yet.
+ * no agent, so none starts checked; a check saves at once. It opens at once, loading while the agents' access is read.
+ * "Pronto", the × or Esc end it with the agents that have it (`connectChosen`); it ends with none by itself when there
+ * is nobody to choose, or the agents' access doesn't list it yet.
  */
 export function ConnectedWho({
   item,
   onDone,
 }: {
   item: ConnectedItem;
-  onDone: (chosen: { agents: Agent[]; total: number } | null) => void;
+  onDone: (chosen: { agents: Agent[]; total: number }) => void;
 }) {
   const { t } = useTranslation();
   const { org } = useOrg();
@@ -909,13 +908,11 @@ export function ConnectedWho({
   const finish = useRef(onDone);
   finish.current = onDone;
   useEffect(() => {
-    if (none) finish.current(null);
+    if (none) finish.current({ agents: [], total: 0 });
   }, [none]);
   if (none) return null;
   const count = who.list.filter((a) => who.level(a.id) !== "none").length;
-  // Left before it loaded, nothing changed: every agent has it.
-  const end = () =>
-    !who.busy && onDone(ready ? connectChosen(who.all, who.list, (id) => who.level(id) !== "none") : null);
+  const end = () => !who.busy && onDone(connectChosen(who.all, who.list, (id) => ready && who.level(id) !== "none"));
   const name = itemName(t, item);
   return (
     <Dialog

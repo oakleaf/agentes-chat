@@ -323,6 +323,7 @@ test("an MCP read uses the same connection, and a reclassified action never runs
   const s = await fixture({ name: "shop", tools: async (ctx) => actual?.tools(ctx) ?? [] }, script);
   const deps = { db: f.db, keyWrappers: [f.keyWrapper], publicUrl: "https://chat.example.com", resolveHost, connect };
   const connected = await connectCustomServer(deps, f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     serverUrl: "https://loja.example.com/mcp",
     apiKey: "example-mcp",
     label: "Shop",

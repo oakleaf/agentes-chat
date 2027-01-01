@@ -308,7 +308,7 @@ export function connectorRoutes(deps: AppDeps) {
       security,
       summary: "Connect with an API key (the team's by admins, a personal one by any member)",
       description:
-        "Replaces an existing connection of the same connector and owner (the team, or the person with `personal`); agents keep their grants. A first connection is every agent's, whole (`connector:*`), a personal one its person's own agents', or only `initialAgentIds`'; sensitive tools still ask for approval.",
+        "Replaces an existing connection of the same connector and owner (the team, or the person with `personal`); agents keep their grants. A first connection is no agent's but `initialAgentIds`', whole (`connector:*`); sensitive tools still ask for approval.",
       request: {
         params: OrgParams,
         body: body(

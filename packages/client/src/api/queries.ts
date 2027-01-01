@@ -4398,7 +4398,7 @@ export function useConnectWithKey(orgId: string) {
       serverUrl?: string;
       initialAgentIds?: string[];
     }) => api.connectors.connectWithKey(orgId, input),
-    // A new connection is every agent's: their access trees change too, so do the repositories GitHub reaches and what
+    // Every agent's access tree lists the new connection, so they change too, and so do the repositories GitHub reaches and what
     // a Telegram routine lacks.
     onSuccess: () =>
       Promise.all([
@@ -4524,7 +4524,7 @@ export function useCompleteOAuth(orgId: string) {
     mutationFn: (input: { state: string; code: string; iss?: string }) => api.connectors.completeOAuth(orgId, input),
     // Its callers say why it failed in words of their own (oauthReturnText on the web), once.
     meta: { silent: true },
-    // It may finish a catalog connection or a server connected by address (their own list), every agent's.
+    // It may finish a catalog connection or a server connected by address (their own list), in every agent's access tree.
     onSuccess: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: keys.connections(orgId) }),

@@ -188,6 +188,7 @@ function adsJudge() {
 
 async function connectAds(fx: Fixture, deps: CustomDeps) {
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: "https://ads.example.com/mcp",
     apiKey: "ads_secret_12345",
     label: "Ads",
@@ -316,6 +317,7 @@ describe("listing a connection's tools", () => {
 
     // No judge at all: the same safe suggestion.
     const none = await connectCustomServer(depsOf(f, { connect: mcp.connect }), f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: "https://ads2.example.com/mcp",
       apiKey: "ads_secret_12345",
     });
@@ -520,7 +522,7 @@ describe("tools come in working (ADR 0016 addendum of 2026-12-09)", () => {
       report_task_run: ["approval", true], // the judge said read: a guess
     });
 
-    // A new connection is every agent's, whole: its tools reach the agent as they came in.
+    // Given whole: its tools reach the agent as they came in.
     const gateway = createToolGateway({ sources: [createConnectorToolSource(deps)] });
     const ctx = await runContext(fx);
     expect((await gateway.list(ctx)).map((t) => t.name).sort()).toEqual([

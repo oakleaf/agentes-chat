@@ -238,11 +238,12 @@ export function asksCount(t: TFunction, item: Pick<ConnectedItem, "server" | "de
 export function connectedSummary(
   t: TFunction,
   item: Pick<ConnectedItem, "server" | "def">,
-  /** Who can use it, when its connect asked (`whoCanUseText`). */
-  lead: string = t("connectFlow.done.everyone"),
+  /** Who can use it, when its connect asked (`whoCanUseText`); unsaid where nobody asked. */
+  who?: string,
 ) {
-  const asks = asksCount(t, item);
-  return asks > 0 ? t("common.joinSentences", { a: lead, b: t("connectFlow.done.asks", { count: asks }) }) : lead;
+  const count = asksCount(t, item);
+  const asks = count > 0 ? t("connectFlow.done.asks", { count }) : "";
+  return who && asks ? t("common.joinSentences", { a: who, b: asks }) : (who ?? asks);
 }
 
 /** What changed in the GitHub organizations we reach since `before`, in a sentence; it says so when nothing did. */

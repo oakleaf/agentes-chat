@@ -396,7 +396,7 @@ async function setup(
   const path = `/channels/${channelId}/messages`;
   const returnTo = `/org/${orgId}/agents/${agentId}?tab=settings&sec=computer&codingApp=t3`;
   const start = await api("/connectors/custom", {
-    json: { serverUrl: mcpUrl, label: "T3 Code", returnTo },
+    json: { serverUrl: mcpUrl, label: "T3 Code", returnTo, initialAgentIds: [agentId] },
   });
   const oauth = (await start.json()) as { status: string; authorizeUrl: string };
   expect(oauth).toMatchObject({ status: "oauth" });
@@ -428,7 +428,9 @@ async function setup(
     expect(classify.status).toBe(200);
   };
   if (place === "channel") await allowQuestions();
-  const github = await api("/connectors", { json: { connector: "github", apiKey: "ghp_test_for_checks" } });
+  const github = await api("/connectors", {
+    json: { connector: "github", apiKey: "ghp_test_for_checks", initialAgentIds: [agentId] },
+  });
   expect(github.status).toBe(201);
   expect((await member(base + settings, { method: "PUT", json: config })).status).toBe(403);
   const unknown = { provider: "unsupported", connectionId };

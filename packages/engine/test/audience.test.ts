@@ -207,50 +207,42 @@ describe("who can talk to the agent", () => {
     expect(audienceOf(team)).toEqual({ mode: "owner", userIds: [], roleIds: [], consultable: false });
   });
 
-  test("a new agent starts with every app the team connected, a custom server too; the calendar only in a personal workspace; a member's starts with none", async () => {
+  test("a new agent starts with none of the apps the team connected, a custom server neither; the calendar only in a personal workspace", async () => {
     const { bia } = await world();
     const model = { model: "claude-sonnet-5-5" };
-    const [app] = await f.db
-      .insert(schema.connectorConnections)
-      .values({
+    await f.db.insert(schema.connectorConnections).values([
+      {
         orgId: f.org.id,
         connector: "linear",
         toolPrefix: "linear",
         label: "Linear",
         serverUrl: "https://linear.example.com/mcp",
         authType: "none",
-      })
-      .returning();
-    const [server] = await f.db
-      .insert(schema.connectorConnections)
-      .values({
+      },
+      {
         orgId: f.org.id,
         connector: "custom:00000000-0000-4000-8000-000000000001",
         toolPrefix: "acme_tools",
         label: "Acme Tools",
         serverUrl: "https://mcp.example.com/mcp",
         authType: "none",
-      })
-      .returning();
+      },
+    ]);
     const grantsOf = async (agentId: string) =>
       (await f.db.select().from(schema.agentScopes).where(eq(schema.agentScopes.agentId, agentId))).map(
         (g) => `${g.connectionId ?? "-"} ${g.scope}`,
       );
     await updateOrgSettings(f.db, f.owner.id, f.org.id, { mode: "personal" });
     const mine = await createAgent(f.db, f.owner.id, f.org.id, { name: "Casa", handle: "casa" }, model);
-    // ADR 0159 §3a: broad by default; sensitive tools still ask on every call.
-    expect(await grantsOf(mine.id)).toEqual(
-      expect.arrayContaining([`${app?.id} connector:*`, "- calendar:read", "- calendar:write"]),
-    );
+    const apps = async (agentId: string) => (await grantsOf(agentId)).filter((g) => !g.startsWith("- "));
+    expect(await apps(mine.id)).toEqual([]);
+    expect(await grantsOf(mine.id)).toEqual(expect.arrayContaining(["- calendar:read", "- calendar:write"]));
     await updateOrgSettings(f.db, f.owner.id, f.org.id, { mode: "team" });
     const team = await createAgent(f.db, f.owner.id, f.org.id, { name: "Time", handle: "time" }, model);
-    const teamGrants = await grantsOf(team.id);
-    // As every agent got each app when it was connected: no "Turn on" card on its first use.
-    expect(teamGrants).toEqual(expect.arrayContaining([`${app?.id} connector:*`, `${server?.id} connector:*`]));
-    expect(teamGrants).not.toContain("- calendar:write");
-    // Giving the team's apps is an admin's (ADR 0085 §5): a member's agent starts without them.
+    expect(await apps(team.id)).toEqual([]);
+    expect(await grantsOf(team.id)).not.toContain("- calendar:write");
     const hers = await createAgent(f.db, bia.id, f.org.id, { name: "Dela", handle: "dela" }, model);
-    expect((await grantsOf(hers.id)).filter((g) => !g.startsWith("- "))).toEqual([]);
+    expect(await apps(hers.id)).toEqual([]);
   });
 
   test("removing the last person keeps it restricted: only its owner, never everyone", async () => {

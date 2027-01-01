@@ -91,7 +91,9 @@ async function world(http: typeof fetch, caps?: Record<string, number>) {
 }
 
 async function connectX(http: typeof fetch) {
-  const { authorizeUrl, state } = await startOAuth(deps(http), f.owner.id, f.org.id, "x");
+  const { authorizeUrl, state } = await startOAuth(deps(http), f.owner.id, f.org.id, "x", {
+    initialAgentIds: [f.agent.id],
+  });
   const { connection } = await completeOAuth(deps(http), { id: f.owner.id }, { state, code: "fake-code" });
   return { authorizeUrl: new URL(authorizeUrl), connection };
 }

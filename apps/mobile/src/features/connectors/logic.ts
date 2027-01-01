@@ -513,11 +513,7 @@ export function storeDetails(
   return {
     how: t(`connectors.howShort.${how}`),
     // A connected account shows its actual agents by the button.
-    who: connected
-      ? null
-      : personal
-        ? t("connectors.personal.note")
-        : t(def.needsApp ? "connectors.store.whoChoose" : "connectors.store.whoAll"),
+    who: connected ? null : personal ? t("connectors.personal.note") : t("connectors.store.whoChoose"),
     // A vendor's server announces its tools only after connecting.
     can: caps.length
       ? caps

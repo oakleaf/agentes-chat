@@ -69,7 +69,11 @@ async function world(options: { offer?: boolean; catalog?: boolean } = {}) {
 }
 
 const connectGithub = () =>
-  createApiKeyConnection(deps(), f.owner.id, f.org.id, { connector: "github", apiKey: "ghp_fake_fixture" });
+  createApiKeyConnection(deps(), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "github",
+    apiKey: "ghp_fake_fixture",
+  });
 
 async function ask(ctx: ToolContext, input: Record<string, unknown>) {
   const r = await f.tools?.invoke(ctx, { toolUseId: `tu_${Math.random()}`, name: "request_secret", input });

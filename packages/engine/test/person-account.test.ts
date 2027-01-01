@@ -40,10 +40,12 @@ async function world() {
     http: github,
   };
   const team = await createApiKeyConnection(connectors, f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "github",
     apiKey: TEAM_TOKEN,
   });
   const own = await createApiKeyConnection(connectors, f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "github",
     apiKey: OWN_TOKEN,
     personal: true,
@@ -90,7 +92,7 @@ describe("a person's own GitHub account in a code session", () => {
     expect(w.team.ownerUserId).toBeNull();
     const live = await activeConnections(f.db, f.org.id);
     expect(live.filter((c) => c.connector === "github")).toHaveLength(2);
-    // The team's is every agent's; a person's own account is nobody's tool.
+    // The team's is the picked agent's; a person's own account is nobody's tool.
     const scopes = await listAgentScopes(f.db, f.org.id, f.agent.id);
     expect(scopes.some((s) => s.connectionId === w.team.id)).toBe(true);
     expect(scopes.some((s) => s.connectionId === w.own.id)).toBe(false);
@@ -101,6 +103,7 @@ describe("a person's own GitHub account in a code session", () => {
     const other = await addMember(f.db, f.org.id, "member", "Bia");
     await expect(
       createApiKeyConnection(w.connectors, other.id, f.org.id, {
+        initialAgentIds: [f.agent.id],
         connector: "github",
         apiKey: "ghp_nobody_00000000",
         personal: true,

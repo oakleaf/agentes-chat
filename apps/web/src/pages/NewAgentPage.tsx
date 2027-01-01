@@ -351,7 +351,6 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
   // One deleted meanwhile is none.
   const sector = sectors.find((g) => g.id === groupId);
   const [owner, setOwner] = useState(was?.owner ?? me.user.id);
-  // A personal workspace's agent starts with every app at write, custom ones too (ADR 0159 §3a).
   const personal = isPersonal(org);
   // Who talks to it, once chosen here; until then as the server starts it: its owner alone, or everyone with nobody
   // answering for it.
@@ -741,7 +740,7 @@ function NewAgentFlow({ channelId = null }: { channelId?: string | null }) {
         : [];
     if (sector)
       await savePart(failures, () => groupAction.mutateAsync({ type: "move", agentId: agent.id, groupId: sector.id }));
-    // New agents start with the built-in defaults and every connected app (`createAgent`); the levels chosen here go
+    // New agents start with the built-in defaults and no connected app (`createAgent`); the levels chosen here go
     // on top, "none" too, in one write that reads the agent's grants first (nothing written afterwards replaces them).
     const chosen = Object.fromEntries(
       connectedList

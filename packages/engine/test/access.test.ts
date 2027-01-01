@@ -122,7 +122,7 @@ describe("agent access", () => {
     ).toEqual([]);
   });
 
-  test("all covers a connector added later; deny overrides all; sensitive tools still ask for approval", async () => {
+  test("all covers the connectors there are, not one added later; deny overrides all; sensitive tools still ask for approval", async () => {
     f = await setup();
     const { deps, gateway, ctx } = await withGithub();
     await setAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id, { ...none, all: true });
@@ -131,6 +131,8 @@ describe("agent access", () => {
       connector: "github",
       apiKey: "ghp_secret_123456",
     });
+    expect(await gateway.list(ctx)).toEqual([]);
+    await setAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id, { ...none, all: true });
     const names = (await gateway.list(ctx)).map((t) => t.name);
     expect(names).toContain("github_pull_request_read");
     expect(names).toContain("github_merge_pull_request");
@@ -179,7 +181,7 @@ describe("agent access", () => {
     expect(tree.builtins.find((b) => b.scope === "drive:write")?.state).toBe("inherited");
     // The two changes here, and GitHub given to the agent when it was connected.
     const audit = await f.db.select().from(schema.auditLog);
-    expect(audit.filter((a) => a.action === "agent.access_changed")).toHaveLength(3);
+    expect(audit.filter((a) => a.action === "agent.access_changed")).toHaveLength(4);
   });
 
   test("only admins or the owner change access; the matrix shows effective states", async () => {

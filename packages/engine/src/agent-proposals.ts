@@ -118,11 +118,8 @@ export interface AgentDraft {
    * (`offerableChannels`).
    */
   channelIds: string[];
-  /**
-   * Its access to the workspace's connections (connected apps). `auto`: a line its proposer didn't name, listed because
-   * every new agent starts with it (`createAgent`).
-   */
-  access: { connectionId: string; level: "read" | "write"; auto?: true }[];
+  /** Its access to the workspace's connections (connected apps): the ones its proposer named, and no other. */
+  access: { connectionId: string; level: "read" | "write" }[];
   /** Mailboxes of the person who asked (ADR 0038): only a mailbox's owner gives an agent access to it. */
   mail?: ProposedMailbox[];
   /** A routine of its own, created with it (none on cards from before routines came with proposals). */
@@ -581,11 +578,6 @@ export async function checkAgentDraft(
     else if (box) mail.set(box.id, { accountId: box.id, address: box.address, level, ownerUserId: box.ownerUserId });
     else throw new ValidationError(`No connected app or mailbox "${asked}". ${offerText(offer)}`);
   }
-  // Every app it doesn't name comes at "Ler e escrever" when an admin creates it (`createAgent`): listed on the card, so
-  // the person sees all it gets before creating it. A member's agent gets none of them, so their card doesn't list them.
-  const auto = new Set<string>();
-  if (!at.personId || can(await getMembership(db, at.personId, orgId), "manage_agents"))
-    for (const app of offer.apps) if (!access.has(app.id)) auto.add(app.id);
   const later: string[] = [];
   for (const raw of list(input.connect_later)) {
     const asked = str(raw).toLowerCase();
@@ -612,10 +604,7 @@ export async function checkAgentDraft(
     instructions,
     appearance,
     channelIds,
-    access: [
-      ...[...access].map(([connectionId, level]) => ({ connectionId, level })),
-      ...[...auto].map((connectionId) => ({ connectionId, level: "write" as const, auto: true as const })),
-    ],
+    access: [...access].map(([connectionId, level]) => ({ connectionId, level })),
     mail: [...mail.values()],
     routine: routine && { ...routine, reportsIn: offer.here?.id ?? null },
     ...(hello ? { hello } : {}),
@@ -1122,8 +1111,7 @@ async function makeRoutine(
 
 /**
  * The new agent's apps at their levels, in one save through the access API's own rule (giving access: an admin). An
- * app the lines don't name, a custom server's account too, keeps the "Ler e escrever" `createAgent` gave it, as every
- * agent got it when it was connected (`grantInitialAccess`): this save replaces the agent's grants.
+ * app the lines don't name stays closed to it.
  */
 export async function giveApps(
   db: Database,
@@ -1153,13 +1141,8 @@ export async function giveApps(
     else for (const scope of readScopesOf(c)) input.scopes.push({ connectionId: c.connectionId, scope });
     given.push(c.connectionId);
   }
-  const opened = catalog.filter((c) => !given.includes(c.connectionId));
-  for (const c of opened) {
-    input.connectors[c.connectionId] = true;
-    given.push(c.connectionId);
-  }
   if (given.length > 0) await setAgentAccess(db, userId, orgId, agentId, input);
-  return { given, opened: opened.map((c) => c.label) };
+  return given;
 }
 
 /** The fields the review form sets itself (its AI, its owner, who talks to it). */
@@ -1283,9 +1266,9 @@ async function giveLines(
   const channelIds = joined?.ok ? draft.channelIds : [];
   // The right hand gives no apps (ADR 0139 §2): they wait on the card for the person.
   const apps = noApps
-    ? { ok: true as const, value: { given: [] as string[], opened: [] as string[] } }
+    ? { ok: true as const, value: [] as string[] }
     : await attempt(() => giveApps(db, userId, orgId, agent.id, draft.access));
-  const connectionIds = apps.ok ? apps.value.given : [];
+  const connectionIds = apps.ok ? apps.value : [];
   const mailAccountIds: string[] = [];
   // Only a mailbox's owner gives an agent access to it.
   for (const box of draft.mail ?? []) {
@@ -1347,7 +1330,6 @@ async function giveLines(
     ...draft.access
       .filter((a) => connectionIds.includes(a.connectionId))
       .map((a) => `${reads(a.level)} ${appName(a.connectionId)}`),
-    ...(apps.ok ? apps.value.opened.map((label) => `reads and writes ${label}`) : []),
     ...mail
       .filter((m) => mailAccountIds.includes(m.accountId))
       .map((m) => `${reads(m.level)} the mailbox ${m.address}`),

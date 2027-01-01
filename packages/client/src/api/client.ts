@@ -1510,8 +1510,8 @@ export interface ApiClient {
     list(orgId: string, options?: { others?: boolean }): Promise<Connection[]>;
     /**
      * `personal`: the person's own connection, which any member adds. `serverUrl`: a git host at an address of one's
-     * own (a company's GitLab, a git server). `initialAgentIds`: the agents a first connection is for (none with an
-     * empty list), every one when absent.
+     * own (a company's GitLab, a git server). `initialAgentIds`: the agents a first connection is for, none when
+     * absent.
      */
     connectWithKey(
       orgId: string,

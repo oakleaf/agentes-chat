@@ -271,9 +271,8 @@ async function inReach(
     const { card } = item;
     const { draft } = card.params;
     if (card.state !== "pending" || Date.parse(card.expiresAt) <= Date.now()) return null;
-    // No apps, mailboxes or routine (a standing rule), and only open channels: apps are a person's to give. The lines
-    // every new agent starts with (`auto`) aren't asked for, and the right hand's agent gets none of them either.
-    if (draft.access.some((a) => !a.auto) || (draft.mail?.length ?? 0) > 0 || draft.routine) return null;
+    // No apps, mailboxes or routine (a standing rule), and only open channels: apps are a person's to give.
+    if (draft.access.length > 0 || (draft.mail?.length ?? 0) > 0 || draft.routine) return null;
     // Its decider sees none of its other settings (budget, AI account, approvals…): only who talks to it is in reach.
     if (draft.approvals || draft.settings?.some((l) => l.field !== "audience")) return null;
     if (!(await allOpen(db, orgId, draft.channelIds))) return null;

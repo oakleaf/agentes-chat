@@ -5,8 +5,8 @@ setupDom();
 
 import type { Agent, ApiClient, Connection, MailAccount } from "@agenteschat/client";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
-import { connectorDialog, openConnection, toastAction, toasts } from "./catalog";
-import { ADA_ID, createFakeApi, fakeMailOf, ORG_ID, seedState } from "./fake-api";
+import { connectedWho, connectorDialog, finishWho, openConnection, toastAction, toasts } from "./catalog";
+import { ADA_ID, ATLAS_ID, createFakeApi, fakeMailOf, ORG_ID, seedState } from "./fake-api";
 import { MAIL_PROVIDERS } from "./fakes/mail";
 import { renderApp, screen, settle } from "./render";
 
@@ -38,10 +38,15 @@ function workspace(connector = "stripe") {
   return { state, api: createFakeApi(state) };
 }
 
-/** Back from the app's sign-in: connecting ends with one notice (and the routine the app brings, started). */
+/** Back from the app's sign-in, for every agent: connecting ends with one notice (and the app's routine, started). */
 async function connected(api: ApiClient, connector = "stripe") {
+  (api.access as typeof api.access & { connected: (id: string, agents: string[]) => void }).connected(
+    `conn-${connector}`,
+    [ADA_ID, ATLAS_ID, FINANCE_ID],
+  );
   await renderApp(`/org/${ORG_ID}/settings/connectors?connected=${connector}`, { api });
   await settle(10);
+  if (connectedWho()) await finishWho();
 }
 
 const made = async (api: ApiClient) => (await api.routines.list(ORG_ID)).filter((r) => r.name === ROUTINE);
@@ -62,7 +67,9 @@ describe("the routine an app brings, started as it connects (ADR 0242)", () => {
     });
     expect(routine?.trigger.type).toBe("schedule");
     // Connecting says it in its own notice: no second one, nothing to undo there.
-    expect(toasts()).toEqual([`stripe conectado.Ada já começou a rotina ${ROUTINE}.Ajustar`]);
+    expect(toasts()).toEqual([
+      `stripe conectado.Todos os agentes podem usar. Ada já começou a rotina ${ROUTINE}.Ajustar`,
+    ]);
     expect(screen().queryByRole("button", { name: "Desfazer" })).toBeNull();
     // Its dialog has it on, with who runs it and when.
     await toastAction("Ajustar");
@@ -89,7 +96,9 @@ describe("the routine an app brings, started as it connects (ADR 0242)", () => {
     await act(async () => arrive());
     await settle(8);
     expect(await made(api)).toHaveLength(1);
-    expect(toasts()).toEqual([`stripe conectado.Ada já começou a rotina ${ROUTINE}.Ajustar`]);
+    expect(toasts()).toEqual([
+      `stripe conectado.Todos os agentes podem usar. Ada já começou a rotina ${ROUTINE}.Ajustar`,
+    ]);
   });
 
   test("its switch in the connection's dialog asks before the pause that ends its first run, and turns it back on", async () => {
@@ -165,7 +174,7 @@ describe("the routine an app brings, started as it connects (ADR 0242)", () => {
     const before = (await api.routines.list(ORG_ID)).length;
     await connected(api, "notion");
     expect(await api.routines.list(ORG_ID)).toHaveLength(before);
-    expect(toasts()).toEqual(["notion conectado.Todos os agentes podem usar.Ajustar"]);
+    expect(toasts()).toEqual(["notion conectado.Nenhum agente pode usar ainda.Ajustar"]);
     await toastAction("Ajustar");
     expect(within(connectorDialog() as HTMLElement).queryByRole("switch")).toBeNull();
   });

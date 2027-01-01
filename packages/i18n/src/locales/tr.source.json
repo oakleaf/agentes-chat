@@ -38358,9 +38358,6 @@
   "connectors.store.howLabel": {
     "value": "How it connects"
   },
-  "connectors.store.whoAll": {
-    "value": "Every agent"
-  },
   "connectors.store.whoChoose": {
     "value": "You choose later"
   },
@@ -42938,12 +42935,12 @@
   },
   "connectorUse.loses": {
     "value": {
-      "one": "{{names}} loses access right away. Connect again and it's back.",
-      "other": "{{names}} lose access right away. Connect again and they're all back."
+      "one": "{{names}} loses access right away.",
+      "other": "{{names}} lose access right away."
     }
   },
   "connectorUse.losesMore": {
-    "value": "{{names}} and {{count}} more lose access right away. Connect again and they're all back."
+    "value": "{{names}} and {{count}} more lose access right away."
   },
   "connectorUse.advanced": {
     "value": "Advanced settings"

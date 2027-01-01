@@ -132,7 +132,11 @@ describe("one reason, `why`", () => {
         },
       ],
     });
-    await createApiKeyConnection(deps(), f.owner.id, f.org.id, { connector: "github", apiKey: "ghp_secret_123456" });
+    await createApiKeyConnection(deps(), f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
+      connector: "github",
+      apiKey: "ghp_secret_123456",
+    });
     await f.db.insert(schema.agentScopes).values({
       orgId: f.org.id,
       agentId: f.agent.id,

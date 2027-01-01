@@ -351,21 +351,6 @@ export async function checkTeam(
       agents: named,
     };
   });
-  // A member's agents start with none of them (`createAgent`): their card doesn't list them.
-  const admin = !at.personId || can(await getMembership(deps.db, at.personId, at.orgId), "manage_agents");
-  const apps = !admin
-    ? []
-    : await deps.db
-        .select({ label: connectorConnections.label })
-        .from(connectorConnections)
-        .where(
-          and(
-            eq(connectorConnections.orgId, at.orgId),
-            isNull(connectorConnections.revokedAt),
-            isNull(connectorConnections.ownerUserId),
-          ),
-        )
-        .orderBy(connectorConnections.createdAt);
   return {
     lead: str(input.lead).slice(0, 300),
     agents: team,
@@ -375,7 +360,8 @@ export async function checkTeam(
     weekly: null,
     approvals: str(input.approvals).slice(0, 300),
     invite: [...new Set(list(input.invite).map(str).filter(Boolean))].slice(0, 10),
-    apps: apps.map((a) => a.label),
+    // A new agent starts with no connection (`createAgent`): only a card from before lists any.
+    apps: [],
     ...(input.everyone === true ? { audience: { mode: "everyone" as const, userIds: [], roleIds: [] } } : {}),
     ...(str(input.template) ? { template: str(input.template) } : {}),
   };

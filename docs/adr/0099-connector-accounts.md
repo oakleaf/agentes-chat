@@ -1,6 +1,6 @@
 # 0099. Several accounts per connector
 
-- Status: Accepted (built: the server, the shared client, the web and the phone app)
+- Status: Accepted (built: the server, the shared client, the web and the phone app); §5 superseded by the ADR 0016 addendum of 2027-01-01
 - Date: 2026-10-31
 - Amends: ADR 0016 (the same address again replaced the account signed in)
 - Code: `packages/engine/src/connectors/custom.ts` (`storeCustomConnection`, `accountFrom`), `connections.ts` (`toolPrefixOf`, `toolPrefixOfConnection`, `freeToolPrefix`, `freeLabel`, `checkLabel`, `renameConnection`), `oauth-mcp.ts` (`serverKey`), `presets.ts` (`account`), `listing.ts` (`offersCatalog`), `mcp.ts`, `access.ts`, `approvals.ts`, `agent-proposals.ts`, `tools/directory.ts`, migration `0140_connector_accounts`, `apps/server/src/routes/app/connectors.ts`, `connectors-custom.ts`, `packages/client/src/lib/connected.ts`, `apps/web/src/components/Connectors.tsx`, `ConnectFlow.tsx`, `ConnectorCatalog.tsx`, `apps/mobile/src/features/connectors/ConnectionScreen.tsx`, `ConnectForm.tsx`, `connect.tsx`

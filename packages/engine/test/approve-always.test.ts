@@ -223,6 +223,7 @@ async function composio(fx: Fixture, mcp: ReturnType<typeof composioMcp>, label 
     connect: mcp.connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: `https://backend.composio.dev/v3/mcp/${label.toLowerCase().replace(/\W+/g, "-")}`,
     apiKey: "ck_fake_key_for_tests",
     label,
@@ -266,6 +267,7 @@ async function connectServer(fx: Fixture, mcp: { connect: McpConnect }, label: s
     connect: mcp.connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl,
     apiKey: "fake_key_for_tests",
     label,
@@ -943,6 +945,7 @@ async function sqlWorld(fx: Fixture) {
     connect: mcp.connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: "https://db.example.com/mcp",
     apiKey: "fake-key-for-tests",
     label: "Banco",

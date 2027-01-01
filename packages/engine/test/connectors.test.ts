@@ -45,6 +45,7 @@ import {
   MisconfiguredError,
   mcpSessionOver,
   missingPermissions,
+  moveConnectionToTeam,
   openConnectionSecret,
   pendingConnectors,
   postPersonMessage,
@@ -120,7 +121,7 @@ describe("connections", () => {
     expect(active.map((c) => c.id)).toEqual([second.id]);
   });
 
-  test("a new connection is every agent's at Ler e escrever, each in the audit log; reconnecting keeps what people chose", async () => {
+  test("a new connection is no agent's but the ones picked, each in the audit log; reconnecting keeps what people chose", async () => {
     f = await setup();
     const [ops, gone] = await f.db
       .insert(schema.agents)
@@ -139,9 +140,17 @@ describe("connections", () => {
         .map((a) => [who(a.targetId), a.actorId, a.details])
         .sort();
 
+    const nobodys = await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
+      connector: "linear",
+      apiKey: "lin_secret_123456",
+    });
+    expect(await grantsOn(nobodys.id)).toEqual([]);
+    expect(await audited()).toEqual([]);
+
     const first = await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
       connector: "github",
       apiKey: "ghp_secret_123456",
+      initialAgentIds: [f.agent.id, ops?.id ?? "", gone?.id ?? ""],
     });
     // The whole connection (`connector:*`), sensitive tools included: they still ask a person on every call.
     expect(await grantsOn(first.id)).toEqual([
@@ -177,6 +186,71 @@ describe("connections", () => {
       ["ops", "connector:*", f.owner.id],
     ]);
     expect(await audited()).toHaveLength(2);
+  });
+
+  test("an agent nobody picked can't use a connection: with every tool, made later, connected again or moved to the team", async () => {
+    f = await setup();
+    const mcp = fakeGithubMcp();
+    const source = createConnectorToolSource({ ...depsOf(f), connect: mcp.connect });
+    const gateway = createToolGateway({ sources: [source] });
+    const reaches = async (agentId: string) => {
+      const msg = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+        body: "x",
+      });
+      const at = { orgId: f.org.id, agentId, channelId: f.general.id, threadRootId: msg.id, triggerMessageId: msg.id };
+      const [run] = await f.db
+        .insert(schema.agentRuns)
+        .values({ ...at, trigger: "mention", hop: 1 })
+        .returning();
+      const ctx = { ...at, db: f.db, runId: run?.id ?? "" };
+      if ((await gateway.list(ctx)).some((t) => t.name.startsWith("github_"))) return true;
+      const called = await gateway.invoke(ctx, {
+        toolUseId: crypto.randomUUID(),
+        name: "github_pull_request_read",
+        input: { owner: "acme", repo: "app", pullNumber: 42 },
+      });
+      return !(called.type === "result" && called.output.isError);
+    };
+    const everyTool = () =>
+      setAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id, {
+        all: true,
+        connectors: {},
+        scopes: [],
+        tools: { allow: [], deny: [] },
+      });
+    const connect = (initialAgentIds?: string[]) =>
+      createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
+        connector: "github",
+        apiKey: "ghp_secret_123456",
+        initialAgentIds,
+      });
+
+    await everyTool();
+    const first = await connect();
+    expect(await reaches(f.agent.id)).toBe(false);
+    const model = { model: "claude-sonnet-5-5" };
+    const later = await createAgent(f.db, f.owner.id, f.org.id, { name: "Later", handle: "later" }, model);
+    expect(await reaches(later.id)).toBe(false);
+    // Replaced by a new sign-in, and connected again after it was removed.
+    await connect();
+    expect([await reaches(f.agent.id), await reaches(later.id)]).toEqual([false, false]);
+    const [current] = (await f.db.select().from(schema.connectorConnections)).filter((c) => !c.revokedAt);
+    expect(current?.id).not.toBe(first.id);
+    await revokeConnection(f.db, f.owner.id, f.org.id, current?.id ?? "");
+    await everyTool();
+    const again = await connect([later.id]);
+    expect([await reaches(f.agent.id), await reaches(later.id)]).toEqual([false, true]);
+    await revokeConnection(f.db, f.owner.id, f.org.id, again.id);
+
+    await everyTool();
+    const own = await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
+      connector: "linear",
+      apiKey: "lin_secret_123456",
+      personal: true,
+    });
+    await moveConnectionToTeam(f.db, f.owner.id, f.org.id, own.id);
+    const access = await getAgentAccess(f.db, f.owner.id, f.org.id, f.agent.id);
+    expect(access.connectors.find((c) => c.connectionId === own.id)?.state).toBe("off");
   });
 
   test("grants must name a scope of the connection's catalog, in this org", async () => {
@@ -261,6 +335,7 @@ describe("MCP tools through the Tool Gateway", () => {
     const c = await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
       connector: "github",
       apiKey: "ghp_secret_123456",
+      initialAgentIds: [f.agent.id],
     });
     const source = createConnectorToolSource({ ...depsOf(f), connect: mcp.connect });
     const ctx = {
@@ -297,7 +372,7 @@ describe("MCP tools through the Tool Gateway", () => {
     });
 
     const gateway = createToolGateway({ sources: [source] });
-    // A new connection is every agent's, whole (the merge still asks a person, below).
+    // Given whole (the merge still asks a person, below).
     expect((await gateway.list(ctx)).map((t) => t.name).sort()).toEqual([
       "github_issue_read",
       "github_merge_pull_request",
@@ -370,7 +445,11 @@ describe("MCP tools through the Tool Gateway", () => {
   test("deleting a repository and adding a ruleset ask a person; creating one, labels and discussions don't", async () => {
     f = await setup();
     const mcp = fakeGithubMcp({ writes: true });
-    await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, { connector: "github", apiKey: "ghp_secret_123456" });
+    await createApiKeyConnection(depsOf(f), f.owner.id, f.org.id, {
+      connector: "github",
+      apiKey: "ghp_secret_123456",
+      initialAgentIds: [f.agent.id],
+    });
     const source = createConnectorToolSource({ ...depsOf(f), connect: mcp.connect });
     const msg = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
       body: "x",

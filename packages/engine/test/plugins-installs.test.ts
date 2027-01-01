@@ -889,7 +889,7 @@ describe("what installing refuses", () => {
       resolveHost: async () => ["93.184.216.34"],
     };
     p.deps.connectors = connectors;
-    await createAgent(
+    const ops = await createAgent(
       f.db,
       f.owner.id,
       f.org.id,
@@ -913,6 +913,7 @@ describe("what installing refuses", () => {
 
     await removePlugin(p.deps, f.owner.id, f.org.id, first?.id ?? "");
     const teams = await createApiKeyConnection(connectors, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id, ops.id],
       connector: "telegram",
       apiKey: token,
     });

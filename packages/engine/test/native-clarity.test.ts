@@ -69,6 +69,7 @@ test("a Data Export token connects without spending one of the project's 10 call
   const clarity = fakeClarity();
   await world(clarity.http);
   const row = await createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "clarity",
     apiKey: ` ${TOKEN} `,
   });
@@ -83,13 +84,18 @@ test("a Data Export token connects without spending one of the project's 10 call
 
   await expect(
     createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       connector: "clarity",
       apiKey: "not-a-token-at-all",
     }),
   ).rejects.toThrow("That isn't a Clarity token");
   const expired = jwt({ exp: Math.floor(Date.now() / 1000) - 60 });
   await expect(
-    createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, { connector: "clarity", apiKey: expired }),
+    createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
+      connector: "clarity",
+      apiKey: expired,
+    }),
   ).rejects.toThrow("expired");
   expect(clarity.calls).toHaveLength(0);
 });
@@ -97,7 +103,11 @@ test("a Data Export token connects without spending one of the project's 10 call
 test("live_insights asks for the days and dimensions with the token, and the same question within the hour costs nothing", async () => {
   const clarity = fakeClarity();
   const ctx = await world(clarity.http);
-  await createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, { connector: "clarity", apiKey: TOKEN });
+  await createApiKeyConnection(deps(clarity.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "clarity",
+    apiKey: TOKEN,
+  });
 
   const first = await call(ctx, "clarity_live_insights", { days: 2, dimensions: ["OS", "URL", "OS"] });
   expect(first.isError).toBeFalsy();
@@ -136,7 +146,11 @@ test("live_insights asks for the days and dimensions with the token, and the sam
 test("Clarity's limits and refusals in words: the day's calls used up, a removed token to reconnect", async () => {
   const limited = fakeClarity(() => new Response("Exceeded daily limit", { status: 429 }));
   const ctx = await world(limited.http);
-  await createApiKeyConnection(deps(limited.http), f.owner.id, f.org.id, { connector: "clarity", apiKey: TOKEN });
+  await createApiKeyConnection(deps(limited.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
+    connector: "clarity",
+    apiKey: TOKEN,
+  });
   const used = await call(ctx, "clarity_live_insights", { dimensions: ["Device"] });
   expect(used).toMatchObject({ isError: true, data: { code: "connector.rate_limited" } });
   expect(used.content).toContain("10 calls for today are used up");
@@ -145,6 +159,7 @@ test("Clarity's limits and refusals in words: the day's calls used up, a removed
   const removed = fakeClarity(() => new Response("Unauthorized", { status: 401 }));
   const ctx2 = await world(removed.http);
   const row = await createApiKeyConnection(deps(removed.http), f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     connector: "clarity",
     apiKey: TOKEN,
   });

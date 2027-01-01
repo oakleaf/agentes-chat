@@ -125,7 +125,7 @@ function composioMcp(actions: readonly string[] = []) {
   return { connect, calls };
 }
 
-async function world(fx: Fixture, actions: readonly string[] = []) {
+async function world(fx: Fixture, actions: readonly string[] = [], agentIds = [fx.agent.id]) {
   const mcp = composioMcp(actions);
   const deps: CustomDeps = {
     db: fx.db,
@@ -135,6 +135,7 @@ async function world(fx: Fixture, actions: readonly string[] = []) {
     connect: mcp.connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: agentIds,
     serverUrl: "https://backend.composio.dev/v3/mcp/composio",
     apiKey: "ck_fake_key_for_tests",
     label: "Composio",
@@ -481,7 +482,7 @@ describe("a routine's own job (routines.own_actions)", () => {
       { model: "claude-sonnet-5-5" },
     );
     await addChannelMember(f.db, f.owner.id, f.org.id, f.general.id, { agentId: ops.id });
-    const { mcp, gateway } = await world(f);
+    const { mcp, gateway } = await world(f, [], [f.agent.id, ops.id]);
     const { id } = await created(gateway, ["SLACK_SEND_MESSAGE"]);
     const routine = await routineRun(f, id);
     // Another agent woken by the same report: the routine isn't its own.

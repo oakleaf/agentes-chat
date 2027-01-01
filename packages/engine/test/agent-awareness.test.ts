@@ -86,16 +86,15 @@ describe("connectors the agent can't use yet", () => {
       connect: tickets.connect,
     };
     await connectCustomServer(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: "https://app.metrics.example.com/api/v1/mcp",
       apiKey: "hm_secret_12345",
       label: "metrics",
     });
-    const github = await createApiKeyConnection(deps, f.owner.id, f.org.id, {
+    await createApiKeyConnection(deps, f.owner.id, f.org.id, {
       connector: "github",
       apiKey: "ghp_secret_123456",
     });
-    // Taken away from Dev (a new connection is every agent's).
-    await f.db.delete(schema.agentScopes).where(eq(schema.agentScopes.connectionId, github.id));
     const handlers = createJobHandlers({
       ...f.jobDeps,
       tools: createToolGateway({ sources: [createConnectorToolSource(deps)] }),
@@ -132,6 +131,7 @@ describe("connectors the agent can't use yet", () => {
       connect: mcp.connect,
     };
     const started = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      initialAgentIds: [f.agent.id],
       serverUrl: "https://mcp.example.com/mcp",
       apiKey: "key_12345678",
       label: "Repo",

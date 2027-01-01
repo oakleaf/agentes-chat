@@ -97,6 +97,7 @@ async function world(calls: () => Call[], audience: DashboardAudience = "workspa
   custom.db = f.db;
   custom.keyWrappers = [f.keyWrapper];
   const started = await connectCustomServer(custom, f.owner.id, f.org.id, {
+    initialAgentIds: [f.agent.id],
     serverUrl: "https://db.example.com/mcp",
     apiKey: "example-value",
     label: "Banco",

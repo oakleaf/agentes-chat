@@ -50,6 +50,7 @@ async function personalServer(state: State, api: Api, owner: string, serverUrl: 
       apiKey: "fake-key-0000",
       returnTo: "/",
       personal: true,
+      initialAgentIds: state.agents.map((a) => a.id),
     });
     if (r.status !== "connected") throw new Error("not connected");
     return r.server as CustomServer;
@@ -100,7 +101,7 @@ describe("Aplicativos: Equipe | Pessoal", () => {
     ]);
     // Its tools already work at the levels they came in with (ADR 0016 addendum of 2026-12-09): one notice ends it.
     expect(screen().queryAllByRole("dialog")).toEqual([]);
-    expect(toasts()).toEqual(["mcp.example.com conectado.Seus agentes só usam quando você pede.Ajustar"]);
+    expect(toasts()).toEqual(["mcp.example.com conectado.Nenhum agente pode usar ainda.Ajustar"]);
     expect(within(tabs).getByRole("radio", { name: /Pessoal/ }).textContent).toContain("1");
     expect(within(connectedList() as HTMLElement).getByRole("button", { name: /mcp\.example\.com/ })).toBeTruthy();
     await click(within(tabs).getByRole("radio", { name: /Equipe/ }));
@@ -311,9 +312,10 @@ describe("an agent's page: the team's connections, then the viewer's own, and ot
   test("own personal one with its badge and ⓘ; another person's with Desligar alone", async () => {
     const state = seedState({ connections: [] });
     const api = createFakeApi(state);
-    await teamServer(api, "https://team.example.com/mcp", "Equipe MCP");
+    const team = await teamServer(api, "https://team.example.com/mcp", "Equipe MCP");
     const mine = await personalServer(state, api, "u-walter", "https://notes.example.com/mcp", "Minhas notas");
-    (api.access as unknown as { connected: (id: string, agents: string[]) => void }).connected(mine.id, [ADA_ID]);
+    const { connected } = api.access as unknown as { connected: (id: string, agents: string[]) => void };
+    for (const { id } of [team, mine]) connected(id, [ADA_ID]);
     const theirs = await personalServer(state, api, "u-joao", "https://crm.example.com/mcp", "CRM do João");
     await renderApp(`/org/${ORG_ID}/agents/${ADA_ID}?tab=access`, { api });
     await settle(8);

@@ -309,7 +309,7 @@ export function registerConnectorTools(deps: AppsToolDeps, p: AppPrincipal, tool
         for (const id of ids) await giveConnection(deps.db, p.userId, p.orgId, id, connectionId);
         return ids;
       };
-      /** How many agents have it, whoever was named: a team connection starts as every agent's. */
+      /** How many agents have it, whoever was named. */
       const withAccess = async (id: string) => (await connectionAgents(deps.db, p.orgId, [id])).get(id)?.length ?? 0;
       /** A sign-in ends later, in the browser: the agents named aren't carried there, and the answer says so. */
       const signInFirst = (r: { authorizeUrl: string; via?: "computer" }) => ({

@@ -14,8 +14,8 @@ export const NEW_AGENT_STEPS = ["role", "identity", "instructions", "tools", "wh
 export type NewAgentStep = (typeof NEW_AGENT_STEPS)[number];
 
 /**
- * A personal workspace's walk through Criar agente (ADR 0159 §3): the technical steps start filled in (every app it
- * can use, only its owner, Automático) and are passed over; Revisar still opens each one.
+ * A personal workspace's walk through Criar agente (ADR 0159 §3): the technical steps start filled in (no connected
+ * app, only its owner, Automático) and are passed over; Revisar still opens each one.
  */
 export const PERSONAL_SKIPPED_STEPS: readonly NewAgentStep[] = ["tools", "where", "model"];
 
@@ -195,7 +195,7 @@ export function starterApps(pick: { role?: RoleId | null; starter?: string | nul
 }
 
 /**
- * The level a connected app comes onto a new agent's card at (ADR 0164): write for a person's own agent (ADR 0159
+ * The level a connected app the person adds comes onto a new agent's card at (ADR 0164): write for a person's own agent (ADR 0159
  * §3a), a team's at its role's preset (an app the role doesn't name, read); null where the role keeps it off.
  */
 export function cardLevelFor(personal: boolean, role: RoleId | null, appId: string): CardLevel | null {
@@ -207,13 +207,16 @@ export function cardLevelFor(personal: boolean, role: RoleId | null, appId: stri
 /** The look a draft starts with (before a role is picked). */
 export const BLANK_LOOK = { color: "sky", eyes: "round", accessory: "none" } as const satisfies RoleLook;
 
-/**
- * Each connection's level for a role: the preset's level for its catalog connector, else write, as every agent already
- * has it (`grantInitialAccess`) and the server gives a new one (`createAgent`), a custom server's account too.
- */
+/** The level a new agent's card starts a connected app at: what its role names, and no other app. */
+export function startLevelFor(role: RoleId | null, appId: string): CardLevel | null {
+  const level = (ROLE_DEFAULTS[role ?? "custom"].levels as Record<string, Level | undefined>)[appId];
+  return !level || level === "none" ? null : level;
+}
+
+/** Each connection's level for a role: the preset's level for its catalog connector, else none (`createAgent`). */
 export function presetLevels(role: RoleId, items: { id: string; def: { id: string } | null }[]) {
   const levels: Record<string, Level> = ROLE_DEFAULTS[role].levels;
-  return Object.fromEntries(items.map((i) => [i.id, (i.def && levels[i.def.id]) || "write"])) as Record<string, Level>;
+  return Object.fromEntries(items.map((i) => [i.id, (i.def && levels[i.def.id]) || "none"])) as Record<string, Level>;
 }
 
 /** The role's channels among the ones given (by name, accents and case ignored). */

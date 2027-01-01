@@ -174,12 +174,12 @@ export function secretHeaders(secret: ConnectionSecret, serverUrl: string): Reco
 }
 
 /**
- * A new connection starts at "Ler e escrever" (`connector:*`) for every agent: agents get the basics and people take
- * access away where they want. Sensitive tools still ask a person on every call, whatever the grant. Connecting is an
- * admin's call, as giving grants is; each agent's grant is an `agent.access_changed` audit row. A personal connection
- * goes on for its person's own agents only. Who connects may narrow that first grant to `initialAgentIds` (`[]`: no
- * agent). Always intersect the selection with the live org and ownership check. Runs in the caller's transaction,
- * which clears the org's scope cache once it commits.
+ * A new connection is no agent's until a person gives it to one: it goes at "Ler e escrever" (`connector:*`) to the
+ * `initialAgentIds` whoever connects names, and to nobody when none are named. An agent's own connection (ADR 0270) is
+ * that agent's alone. Sensitive tools still ask a person on every call, whatever the grant. Connecting is an admin's
+ * call, as giving grants is; each agent's grant is an `agent.access_changed` audit row. Always intersect the selection
+ * with the live org and ownership check. Runs in the caller's transaction, which clears the org's scope cache once it
+ * commits.
  */
 export async function grantInitialAccess(
   tx: Executor,
@@ -190,9 +190,9 @@ export async function grantInitialAccess(
   initialAgentIds?: string[] | null,
 ) {
   const owner = connection.ownerUserId ?? null;
-  // An agent's own connection (ADR 0270) goes on that agent alone.
   const only = connection.agentId ?? null;
-  if (initialAgentIds && !owner && !only) await spellOutAllTools(tx, orgId, actorId, connection, initialAgentIds);
+  const picked = only ? [only] : (initialAgentIds ?? []);
+  if (!owner && !only) await spellOutAllTools(tx, orgId, actorId, connection, picked);
   const recipients = await tx
     .select({ id: agents.id })
     .from(agents)
@@ -201,8 +201,7 @@ export async function grantInitialAccess(
         eq(agents.orgId, orgId),
         isNull(agents.archivedAt),
         owner ? and(eq(agents.ownerUserId, owner), isNull(agents.deletedAt)) : undefined,
-        initialAgentIds ? inArray(agents.id, initialAgentIds) : undefined,
-        only ? eq(agents.id, only) : undefined,
+        inArray(agents.id, picked),
       ),
     );
   if (recipients.length === 0) return;
@@ -483,7 +482,7 @@ async function storeConnection(
     oauthScopes?: string | null;
     /** A personal connection's person; null or absent: the team's. */
     owner?: string | null;
-    /** The agents a first connection is for; every one when absent. One that replaces another keeps its grants. */
+    /** The agents a first connection is for; none when absent. One that replaces another keeps its grants. */
     initialAgentIds?: string[] | null;
   },
 ): Promise<{ connection: ConnectorConnection; outcome: ConnectOutcome }> {
@@ -495,7 +494,7 @@ async function storeConnection(
   const sealed = input.secret ? await sealSecret(wrapper, JSON.stringify(input.secret), aadFor(input.orgId, id)) : null;
   const stored = await deps.db.transaction(async (tx) => {
     // One active connection per connector for the team and one for each person: a new one replaces that owner's old
-    // one (grants move over); a first one is every agent's (a personal one, its person's agents').
+    // one (grants move over); a first one is the agents' it was connected for.
     const [previous] = await tx
       .update(connectorConnections)
       .set({ revokedAt: deps.now?.() ?? new Date() })
@@ -823,6 +822,12 @@ export async function moveConnectionToTeam(db: Database, actorId: string, orgId:
       .where(eq(connectorConnections.id, c.id))
       .returning();
     if (!row) throw new Error("connection update returned nothing");
+    // "Every tool" never covered it while it was personal, and doesn't start to because it moved.
+    const held = await tx
+      .select({ id: agentScopes.agentId })
+      .from(agentScopes)
+      .where(and(eq(agentScopes.orgId, orgId), eq(agentScopes.connectionId, c.id)));
+    await spellOutAllTools(tx, orgId, actorId, row, [...new Set(held.map((a) => a.id))]);
     await recordAudit(tx, {
       orgId,
       actor: { type: "person", id: actorId },
@@ -1026,9 +1031,9 @@ async function installationAccounts(tx: Executor, orgId: string) {
 /**
  * Keeps the workspace's GitHub connection in step with its GitHub App installations (ADR 0156), in the caller's
  * transaction: with installations and no GitHub connection, the app alone is one, made by the person binding it
- * (every agent's, like any first connection: grants, rules and the git proxy work as with an account's); a row of the
- * app alone names their accounts, and ends with the last one, as disconnecting does. An account's own connection is
- * left as it is: the app's tokens are used where it is installed anyway.
+ * (no agent's until picked, like any first connection: grants, rules and the git proxy work as with an account's); a
+ * row of the app alone names their accounts, and ends with the last one, as disconnecting does. An account's own
+ * connection is left as it is: the app's tokens are used where it is installed anyway.
  */
 export async function syncGitHubAppConnection(
   tx: Executor,

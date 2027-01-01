@@ -233,9 +233,9 @@ describe("a personal workspace's sidebar", () => {
     expect(said).toContain("Oi, eu sou a");
     expect(said).toContain("Clara");
     expect(within(dialog).queryByRole("textbox", { name: "Nome" })).toBeNull();
-    // "Vai usar" holds only what is connected here (GitHub), at write; her starter's apps wait for the chat.
+    // "Vai usar" starts empty: GitHub is connected here, and hers only once picked; her starter's apps wait for the chat.
     const uses = within(dialog).getByRole("region", { name: "Vai usar" });
-    expect(within(uses).getByRole("button", { name: /GitHub/ }).textContent).toContain("Lê e escreve");
+    expect(uses.textContent).toContain("Nada por enquanto.");
     expect(uses.textContent).not.toContain("Todoist");
     // Then her card: her name, her role and how she works, each changed in place.
     await continueIn(dialog);
@@ -273,7 +273,8 @@ describe("a personal workspace's sidebar", () => {
     expect(input.audience).toMatchObject({ mode: "owner", consultable: false });
     expect(input.setup.hello).toContain("agenda");
     // The checklist suggests her starter's apps not connected yet, and keeps the card's (ADR 0164).
-    expect(input.setup.apps).toMatchObject({ "google-calendar": "write", todoist: "write", github: "write" });
+    expect(input.setup.apps).toMatchObject({ "google-calendar": "write", todoist: "write" });
+    expect(input.setup.apps).not.toHaveProperty("github");
   });
 
   test("the agent being made never reads as taken: its @ stays the one shown, though the list has it before Criar is answered", async () => {
@@ -334,9 +335,6 @@ describe("a personal workspace's sidebar", () => {
     await go(state);
     const dialog = await openNewAgent();
     await click(within(dialog).getByRole("option", { name: /Gabi/ }));
-    // Taken off the card, GitHub is one click away again.
-    await click(within(dialog).getByRole("button", { name: /GitHub/ }));
-    await click(screen().getByRole("button", { name: "Tirar GitHub" }));
     const uses = within(dialog).getByRole("region", { name: "Vai usar" });
     expect(uses.textContent).toContain("Nada por enquanto.");
     await click(within(uses).getByRole("button", { name: "Escolher apps" }));

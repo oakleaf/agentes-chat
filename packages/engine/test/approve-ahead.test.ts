@@ -108,6 +108,7 @@ async function world(fx: Fixture) {
     connect: mcp.connect,
   };
   const started = await connectCustomServer(deps, fx.owner.id, fx.org.id, {
+    initialAgentIds: [fx.agent.id],
     serverUrl: "https://backend.composio.dev/v3/mcp/composio",
     apiKey: "ck_fake_key_for_tests",
     label: "Composio",
