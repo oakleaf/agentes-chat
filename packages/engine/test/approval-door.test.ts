@@ -22,7 +22,7 @@ test("a held mail leaves no value out: what the mail has no place for comes by i
     cc: "",
     subject: "Re: Hours",
     body: "Hello",
-    in_reply_to: "<1@example.com>",
+    replyThreadId: "18d",
     threadId: "18c",
     later: { on: 1 },
     note: null,
@@ -36,19 +36,19 @@ test("a held mail leaves no value out: what the mail has no place for comes by i
     original: { subject: "Hours" },
     others: [
       { name: "to", value: "ada@example.com" },
-      { name: "in_reply_to", value: "<1@example.com>" },
+      { name: "replyThreadId", value: "18d" },
       { name: "threadId", value: "18c" },
       { name: "later", value: '{"on":1}' },
       { name: "note", value: "null" },
       { name: "label", value: '""' },
     ],
   });
-  const design = heldMail({ params: { ...params, html: "<p>Hello</p>" } }, { tool: "mail___send" });
+  const design = heldMail({ params: { ...params, htmlBody: "<p>Hello</p>" } }, { tool: "mail___send" });
   expect(design?.html).toBe("<p>Hello</p>");
-  expect(design?.others?.map(({ name }) => name)).not.toContain("html");
+  expect(design?.others?.map(({ name }) => name)).not.toContain("htmlBody");
   // not a text: still named, never dropped
-  expect(heldMail({ params: { ...params, html: 1 } }, { tool: "mail___send" })?.others).toContainEqual({
-    name: "html",
+  expect(heldMail({ params: { ...params, htmlBody: 1 } }, { tool: "mail___send" })?.others).toContainEqual({
+    name: "htmlBody",
     value: "1",
   });
 });

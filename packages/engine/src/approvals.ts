@@ -550,16 +550,20 @@ export function heldMail(row: Pick<Approval, "params">, { tool }: Pick<SaidDoor,
   const preview = previewFromParams(row.params, "", "send");
   if (!preview) return null;
   const { to, cc, bcc, subject, body } = preview;
-  const { html } = row.params;
-  const design = typeof html === "string" && html ? { html } : {};
-  const shown: Record<string, unknown> = { to, cc, bcc, subject, body, ...design };
+  const { htmlBody, replyThreadId } = row.params;
+  const design = typeof htmlBody === "string" && htmlBody ? { html: htmlBody } : {};
+  const shown: Record<string, unknown> = { to, cc, bcc, subject, body, ...(design.html && { htmlBody }) };
   const others = Object.entries(row.params)
     .filter(
       ([name, value]) =>
         !Object.hasOwn(shown, name) || (value !== "" && canonicalJson(value) !== canonicalJson(shown[name])),
     )
     .map(([name, value]) => ({ name, value: typeof value === "string" && value ? value : JSON.stringify(value) }));
-  return { ...preview, ...design, verb: "send", mailbox: preview.from, provider: null, others };
+  const original =
+    typeof replyThreadId === "string" && replyThreadId
+      ? { subject: withoutReplyPrefix(subject), from: null }
+      : preview.original;
+  return { ...preview, original, ...design, verb: "send", mailbox: preview.from, provider: null, others };
 }
 
 function previewFromParams(params: Record<string, unknown>, address: string, verb: ApprovalEmail["verb"]) {
